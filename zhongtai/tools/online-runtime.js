@@ -160,7 +160,10 @@
       url: value => resolve(value, page), install, navigate: value => navigate(value), replace: value => navigate(value, true),
       loadFrame: setFrame, retryFrame: frame => mountFrame(frame), list: () => Object.keys(files),
       async exportSources() {
-        const entries = await Promise.all(Object.keys(files).map(async path => [path, files[path].type.startsWith('text/') || files[path].type === 'application/json' ? {type: files[path].type, text: await source(path)} : {type: files[path].type, url: asset(path)}]));
+        const entries = await Promise.all(Object.keys(files).map(async path => {
+          const type = config.types[files[path].type];
+          return [path, type.startsWith('text/') || type === 'application/json' ? {type, text: await source(path)} : {type, url: asset(path)}];
+        }));
         return Object.fromEntries(entries);
       },
       attach(child, url) {

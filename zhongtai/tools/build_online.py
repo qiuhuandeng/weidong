@@ -138,7 +138,9 @@ def write_assets(resources, origins, directory):
         extension = {"text/html": "html", "text/javascript": "js", "text/css": "css", "application/json": "json", "font/woff2": "woff2", "image/webp": "webp"}[item["type"]]
         name = hashlib.sha256(body).hexdigest()[:20] + "." + extension
         (directory / name).write_bytes(body)
-        manifest[key] = {"type": item["type"], "url": "assets/" + name, "size": len(body)}
+        # The runtime needs only the resource type and hashed URL. Budget checks
+        # measure emitted bytes directly, including all lazy dependencies.
+        manifest[key] = {"type": item["type"], "url": "assets/" + name}
         visiting.remove(key)
         return manifest[key]["url"]
 
@@ -178,7 +180,11 @@ def build(output, single_file=False):
             bundle_host_styles(resources, lazy)
             origins = split_inline(resources)
             manifest = write_assets(resources, origins, target / "assets")
-            config = {"release": source_hash[:16], "resources": manifest, "lazy": lazy}
+            # Intern repeated MIME strings only in the startup payload. The build
+            # and its budget checks still work with the complete asset manifest.
+            types = sorted({item["type"] for item in manifest.values()})
+            packed = {key: {"type": types.index(item["type"]), "url": item["url"]} for key, item in manifest.items()}
+            config = {"release": source_hash[:16], "types": types, "resources": packed, "lazy": lazy}
             runtime = (PROJECT / "tools/online-runtime.js").read_text()
             runtime = "/* Generated online runtime; edit tools/online-runtime.js. */\n" + runtime.replace("/*__WEID_CONFIG__*/", compact(config))
             name = hashlib.sha256(runtime.encode()).hexdigest()[:20] + ".js"
