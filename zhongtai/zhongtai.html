@@ -250,10 +250,58 @@ body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft
     <div class="nav-item" role="button" tabindex="0" onclick="showPage('customer-segment')">客户分层视图</div>
     <div class="nav-item" role="button" tabindex="0" onclick="showPage('customer-memory')">AI 长期记忆管理</div>
   </div>
+  <div class="nav-section" id="knowledge-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1ZM12 6v14"/></svg></span><span>知识与话术中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-project')">项目知识库</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-matrix')">三维话术矩阵</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-case')">客户案例库</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-rules')">流程规则库</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-exemplar')">优秀对话库</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-obstacle')">卡点管理中心</div>
+  </div>
+  <div class="nav-section" id="policy-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h11m4 0h1M4 18h2m4 0h10M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z"/></svg></span><span>策略配置中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-stage')">销售阶段状态机配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-advance')">推进策略配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-risk')">风控与边界配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-routing')">知识路由规则配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-tags')">场景标签体系配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-prompt')">Prompt 模板管理</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-scoring')">意向评分规则配置</div>
+  </div>
   <div class="nav-section" id="sales-nav">
     <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M7 5H4v15h10v-3M7 3h7v4H7zM14 5h3v3M7 11h3m-3 4h2M13 10h8v6h-4l-3 3v-3h-1z"/></svg></span><span>人机协同工作台</span><span class="nav-group-arrow">⌄</span></div>
     <div class="nav-item" role="button" tabindex="0" onclick="showPage('sales-worktable')">销售待办工作台</div>
     <div class="nav-item" role="button" tabindex="0" onclick="showPage('sales-takeover')">销售接管对话工作台</div>
+  </div>
+  <div class="nav-section" id="revive-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg></span><span>沉默唤醒中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-pool')">沉默客户池</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-strategy-config')">唤醒策略配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-playbook')">唤醒话术库</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-analytics')">唤醒效果分析</div>
+  </div>
+  <div class="nav-section" id="insights-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 17v-4m5 4V8m5 9v-6M7 9l5-5 5 3 4-4"/></svg></span><span>数据分析中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('funnel-analysis')">转化漏斗分析</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('sticking-point-analysis')">卡点深度分析</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('quality-review')">质量抽检与标注</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('ai-performance')">AI 效果分析</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('routing-analysis')">知识路由效果分析</div>
+  </div>
+  <div class="nav-section" id="execution-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 7h3v4m-7 6H7v-4M4 17h6m4-10h6M17 4v6"/></svg></span><span>AI 执行与调度中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-trigger')">AI 接待与触发配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-output')">消息输出与拟人化配置</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-queue')">执行任务与调度队列</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-contact')">全局触达与止损管理</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-test')">全链路模拟与回归测试</div>
+  </div>
+  <div class="nav-section" id="learning-nav">
+    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6m6 4a9 9 0 0 1-16 5l-2-3m0 6v-6h6M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg></span><span>数据飞轮中心</span><span class="nav-group-arrow">⌄</span></div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-annotation')">标注与反馈中心</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-curation')">知识沉淀与审核池</div>
+    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-evolution')">AI 能力演进追踪</div>
   </div>
   <!-- 一、线上销售 -->
   <div class="nav-section">
@@ -314,54 +362,6 @@ body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft
       <span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span>
       全局设置
     </div>
-  </div>
-  <div class="nav-section" id="policy-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h11m4 0h1M4 18h2m4 0h10M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z"/></svg></span><span>策略配置中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-stage')">销售阶段状态机配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-advance')">推进策略配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-risk')">风控与边界配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-routing')">知识路由规则配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-tags')">场景标签体系配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-prompt')">Prompt 模板管理</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('policy-scoring')">意向评分规则配置</div>
-  </div>
-  <div class="nav-section" id="revive-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2"/></svg></span><span>沉默唤醒中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-pool')">沉默客户池</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-strategy-config')">唤醒策略配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-playbook')">唤醒话术库</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('revive-analytics')">唤醒效果分析</div>
-  </div>
-  <div class="nav-section" id="knowledge-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1ZM12 6v14"/></svg></span><span>知识与话术中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-project')">项目知识库</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-matrix')">三维话术矩阵</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-case')">客户案例库</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-rules')">流程规则库</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-exemplar')">优秀对话库</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('knowledge-obstacle')">卡点管理中心</div>
-  </div>
-  <div class="nav-section" id="insights-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M7 17v-4m5 4V8m5 9v-6M7 9l5-5 5 3 4-4"/></svg></span><span>数据分析中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('funnel-analysis')">转化漏斗分析</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('sticking-point-analysis')">卡点深度分析</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('quality-review')">质量抽检与标注</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('ai-performance')">AI 效果分析</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('routing-analysis')">知识路由效果分析</div>
-  </div>
-  <div class="nav-section" id="execution-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM14 7h3v4m-7 6H7v-4M4 17h6m4-10h6M17 4v6"/></svg></span><span>AI 执行与调度中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-trigger')">AI 接待与触发配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-output')">消息输出与拟人化配置</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-queue')">执行任务与调度队列</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-contact')">全局触达与止损管理</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('execution-test')">全链路模拟与回归测试</div>
-  </div>
-  <div class="nav-section" id="learning-nav">
-    <div class="nav-group-title" role="button" tabindex="0" aria-expanded="true" onclick="toggleNavSection(this);this.setAttribute('aria-expanded',!this.parentElement.classList.contains('collapsed'))" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6m6 4a9 9 0 0 1-16 5l-2-3m0 6v-6h6M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg></span><span>数据飞轮中心</span><span class="nav-group-arrow">⌄</span></div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-annotation')">标注与反馈中心</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-curation')">知识沉淀与审核池</div>
-    <div class="nav-item" role="button" tabindex="0" onclick="showPage('learning-evolution')">AI 能力演进追踪</div>
   </div>
   <!-- 三、老客营销 -->
   <div class="nav-section">
