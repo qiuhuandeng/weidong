@@ -1,6 +1,6 @@
 """Build the online middle platform without changing its single-file source.
 
-The deployment directory keeps the same public URLs for all three projects.
+The deployment directory keeps the same public URLs, including /ai/ai.htm.
 Only zhongtai/zhongtai.html is replaced in that directory; offline.html is the
 byte-for-byte source. Run with --single-file to build a rollback deployment.
 """
@@ -153,27 +153,27 @@ def copy_site(stage, output):
     shutil.copy2(ROOT / "index.html", stage / "index.html")
     def ignore(parent, names):
         return [name for name in names if name in {".DS_Store", "__pycache__", ".publish"} or (Path(parent) / name).resolve() in {stage, output}]
-    for name in ("pc", "v3", "zhongtai"):
+    for name in ("ai", "pc", "v3", "zhongtai"):
         shutil.copytree(ROOT / name, stage / name, ignore=ignore)
 
 
 def build(output, single_file=False):
     output = Path(output).resolve()
-    if output in {ROOT, PROJECT, ROOT / "pc", ROOT / "v3"} or output in SOURCE.parents or output.is_file():
+    if output in {ROOT, PROJECT, ROOT / "ai", ROOT / "pc", ROOT / "v3"} or output in SOURCE.parents or output.is_file():
         raise ValueError("发布目录不能覆盖源码目录")
     if output.exists() and not (output / ".weid-build.json").is_file():
         raise ValueError("发布目录已存在且不是本工具生成的目录，停止以保护原文件")
     output.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=".weid-build-", dir=output.parent)).resolve()
     try:
-        raw = SOURCE.read_text()
-        source_hash = hashlib.sha256(raw.encode()).hexdigest()
+        raw = SOURCE.read_bytes()
+        source_hash = hashlib.sha256(raw).hexdigest()
         copy_site(stage, output)
         target = stage / "zhongtai"
         shutil.copy2(SOURCE, target / "offline.html")
-        stats = {"source_sha256": source_hash, "single_file": single_file, "source_bytes": len(raw.encode())}
+        stats = {"source_sha256": source_hash, "single_file": single_file, "source_bytes": len(raw)}
         if not single_file:
-            resources, _ = unpack(raw)
+            resources, _ = unpack(raw.decode("utf-8"))
             lazy = lazy_modules(resources)
             policy = read_policy()
             check_boundaries(resources, lazy, policy, resource_path)
@@ -188,7 +188,7 @@ def build(output, single_file=False):
             runtime = (PROJECT / "tools/online-runtime.js").read_text()
             runtime = "/* Generated online runtime; edit tools/online-runtime.js. */\n" + runtime.replace("/*__WEID_CONFIG__*/", compact(config))
             name = hashlib.sha256(runtime.encode()).hexdigest()[:20] + ".js"
-            (target / "assets" / name).write_text(runtime)
+            (target / "assets" / name).write_bytes(runtime.encode())
             host = resources["index.html"]["text"]
             def startup_url(match):
                 key = resource_path(match[3], "index.html")
@@ -208,7 +208,7 @@ def build(output, single_file=False):
             # Runtime context must exist before shell code, while all URLs are discoverable in the first HTML.
             entry = entry.replace('<script src=', f'<script src="assets/{name}"></script><script src=', 1)
             stats["performance"] = check_sizes(resources, origins, manifest, target / "assets", entry, runtime, lazy, policy, resource_path)
-            (target / "zhongtai.html").write_text(entry)
+            (target / "zhongtai.html").write_bytes(entry.encode())
             stats.update(entry_bytes=len(entry.encode()), resources=len(manifest), runtime_bytes=len(runtime.encode()))
         if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != source_hash:
             raise ValueError("构建期间源文件发生变化，请重新构建")

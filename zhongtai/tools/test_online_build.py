@@ -16,9 +16,9 @@ class OnlineBuildTests(unittest.TestCase):
             root = Path(folder) / "weidong"
             root.mkdir()
             (root / "index.html").write_text("navigation")
-            for name in ("pc", "v3", "zhongtai"):
+            for name in ("ai", "pc", "v3", "zhongtai"):
                 (root / name).mkdir()
-                (root / name / "entry.html").write_text(name)
+                (root / name / ("ai.htm" if name == "ai" else "entry.html")).write_text(name)
             # The independently deployed sibling must never enter this release.
             sibling = Path(folder) / "wechat"
             sibling.mkdir()
@@ -33,7 +33,8 @@ class OnlineBuildTests(unittest.TestCase):
                     stage.mkdir()
                     with patch.object(build, "ROOT", root):
                         build.copy_site(stage, Path(folder) / "release")
-                    self.assertEqual({p.name for p in stage.iterdir()}, {"index.html", "pc", "v3", "zhongtai"})
+                    self.assertEqual({p.name for p in stage.iterdir()}, {"index.html", "ai", "pc", "v3", "zhongtai"})
+                    self.assertEqual((stage / "ai/ai.htm").read_text(), "ai")
                     for name in ("pc", "v3", "zhongtai"):
                         self.assertEqual((stage / name / "entry.html").read_text(), name)
 
@@ -44,6 +45,18 @@ class OnlineBuildTests(unittest.TestCase):
     def check(self, resources, modules):
         build.check_boundaries(resources, modules, build.read_policy(), build.resource_path)
 
+    def test_ai_pages_are_self_contained_and_separate(self):
+        middle, middle_modules = self.sources()
+        ai, _ = build.unpack((build.ROOT / "ai/ai.htm").read_text(encoding="utf-8"))
+        ai_modules = build.lazy_modules(ai)
+        self.check(ai, ai_modules)
+        routes = set(re.findall(r"showPage\('([^']+)'\)", ai["index.html"]["text"]))
+        self.assertEqual(routes - {"home"}, set(ai_modules))
+        self.assertTrue(ai_modules.keys().isdisjoint(middle_modules))
+        for group in ai_modules.values():
+            for path in group["html"]:
+                self.assertNotIn(path, middle)
+
     def test_build_cache_isolation_and_rollback(self):
         source = build.SOURCE.read_bytes()
         with tempfile.TemporaryDirectory(prefix="weid-build-test-") as folder:
@@ -53,7 +66,7 @@ class OnlineBuildTests(unittest.TestCase):
             self.assertEqual(stats["performance"]["startup"]["startup_requests"], 4)
             self.assertEqual(build.SOURCE.read_bytes(), source)
             self.assertEqual((output / "zhongtai/offline.html").read_bytes(), source)
-            for relative in ["index.html", "pc/pc.html", "pc/inventory.html", "v3/v3.html"]:
+            for relative in ["index.html", "ai/ai.htm", "pc/pc.html", "pc/inventory.html", "v3/v3.html"]:
                 self.assertEqual((output / relative).read_bytes(), (build.ROOT / relative).read_bytes())
             assets = output / "zhongtai/assets"
             first = {p.name: p.read_bytes() for p in assets.iterdir()}
@@ -84,6 +97,7 @@ class OnlineBuildTests(unittest.TestCase):
             self.assertEqual((output / "zhongtai/zhongtai.html").read_text(), entry)
             build.build(output, single_file=True)
             self.assertEqual((output / "zhongtai/zhongtai.html").read_bytes(), source)
+            self.assertEqual((output / "ai/ai.htm").read_bytes(), (build.ROOT / "ai/ai.htm").read_bytes())
             self.assertFalse(assets.exists())
             self.assertEqual(build.SOURCE.read_bytes(), source)
 
