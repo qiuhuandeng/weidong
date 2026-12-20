@@ -228,6 +228,40 @@ html, body, * {
 .vs-custom-entry{padding:10px 16px;border-bottom:1px solid var(--line);text-align:center}.vs-custom-entry .text-link{width:100%}.vs-custom-quantity{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}.vs-custom-entry .text-link,.vs-custom-detail-link{color:var(--action);font-size:12px;min-height:32px}.vs-custom-picked{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}.vs-custom-picked>div{flex:1;min-width:0}.vs-custom-picked strong{font-size:13px;font-weight:500}.vs-custom-picked p{font-size:11px;color:var(--muted);margin-top:5px}.vs-custom-picked .btn{flex:none}.vs-request-fields>.vs-custom-unit{flex:none;width:66px;min-width:0;font-size:13px;overflow-wrap:anywhere;text-align:center}.vs-custom-form .form-row{padding:10px 0;grid-template-columns:76px minmax(0,1fr)}.vs-custom-form .form-row label{width:auto}.vs-custom-form .form-row input,.vs-custom-form .form-row textarea{min-width:0;width:100%}.vs-custom-form input[type=number]{appearance:textfield;-moz-appearance:textfield}.vs-custom-form input::-webkit-inner-spin-button,.vs-custom-form input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.vs-custom-form .attach{display:block;color:var(--action);padding:12px 0}.vs-custom-photos{display:flex;flex-wrap:wrap;gap:12px;padding-top:12px}.vs-custom-photos>div{display:flex;flex-direction:column;gap:4px}.vs-custom-photos img{width:70px;height:70px;object-fit:cover;border-radius:5px}.vs-custom-preview{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:auto}.vs-custom-detail-images{display:grid;gap:12px}.vs-custom-detail-images img{max-width:100%;max-height:400px;object-fit:contain;margin:auto}.vs-custom-detail-link{margin-top:4px}.vs-request-item .badge,.vs-detail-material .badge,.vs-custom-picked .badge{font-size:10px;font-weight:400}
 </style>
 <style>
+/* 员工回访待办，复用门店卡片、页签和底部表单。 */
+.rv-jobs .mg-tabs{margin-top:-12px}
+.rv-jobs .rv-summary,.rv-jobs .rv-foot,.rv-jobs .rv-name,.rv-jobs .rv-point{display:flex;align-items:center;gap:8px}
+.rv-jobs .rv-summary,.rv-jobs .rv-foot{justify-content:space-between}
+.rv-jobs .rv-summary{margin:0 2px 10px;color:var(--muted);font-size:12px}
+.rv-jobs .rv-summary b{color:var(--action);font-weight:600}
+.rv-jobs .search-row{margin-bottom:12px}
+.rv-jobs .rv-name{flex-wrap:wrap;min-width:0;overflow-wrap:anywhere}
+.rv-jobs .rv-name strong{font-size:15px}
+.rv-jobs .rv-name span,.rv-jobs .rv-time{color:var(--muted)}
+.rv-jobs .rv-point{align-items:baseline;line-height:21px;margin-top:5px;overflow-wrap:anywhere}
+.rv-jobs .rv-point .mg-pill{flex-shrink:0}
+.rv-jobs .rv-foot{margin-top:11px;border-top:1px solid var(--line);padding-top:10px}
+.rv-jobs .rv-foot button{flex-shrink:0}
+.rv-jobs .rv-time svg,.rv-jobs .rv-foot button svg{width:15px;height:15px;margin-right:4px;vertical-align:-3px}
+.rv-jobs .rv-urgent{color:var(--orange)}
+.rv-jobs .rv-time small{display:block;margin-top:2px;color:var(--muted)}
+.rv-jobs .rv-tag{display:flex;gap:5px;flex-shrink:0;align-items:center}
+.rv-sheet{overflow-wrap:anywhere}
+.rv-sheet .rv-script{white-space:pre-wrap;line-height:1.7;margin-top:4px}
+.rv-sheet .rv-check{display:flex;align-items:center;gap:8px;min-height:36px}
+.rv-sheet .rv-check input{width:16px;height:16px;flex-shrink:0}
+.rv-sheet .rv-note{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:18px}
+.rv-contact{flex:1;min-width:0;overflow-wrap:anywhere}
+.rv-contact small{display:block;margin-top:4px;color:var(--muted)}
+.rv-wecom .rv-summary{min-height:28px}
+.rv-wecom .rv-chat-task{display:block;width:100%;text-align:left}
+.rv-chat-task .rv-foot .mg-text{flex-shrink:0}
+.rv-wecom .rv-script{margin-top:12px}
+.rv-wecom #rv-message-error:not(:empty){margin-top:6px;color:#e84958}
+.rv-wecom .form-footer .btn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rv-wecom .form-footer .btn:first-child{flex:0 0 33%}
+.rv-sheet .rv-entry{display:block;margin-top:10px;font-size:13px}
+.rv-sheet .rv-entry textarea,.rv-wecom textarea{display:block;width:100%;margin-top:7px;line-height:21px}
 /* 回访管理业务布局，沿用V3卡片、表单和弹层。 */
 .rvm-page p{line-height:1.75;overflow-wrap:anywhere}.rvm-page .mg-card{margin-bottom:10px}.rvm-page .rvm-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.rvm-metrics{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:12px;margin:16px 0}.rvm-metrics strong{display:block;font-size:17px;line-height:24px;color:#273a56}.rvm-metrics small{font-size:11px;color:#8b98aa}.rvm-filter{display:flex;flex-wrap:wrap;gap:8px}.rvm-filter input,.rvm-filter select{height:32px;border:1px solid #e3e9f1;border-radius:6px;padding:0 8px;min-width:0;background:#fff;font:inherit}.rvm-filter input{flex:1 1 150px}.rvm-filter select{width:90px}.rvm-line{padding:10px 0;border-top:1px solid #edf0f5;line-height:1.8;font-size:12px;overflow-wrap:anywhere}.rvm-page .mg-tabs{display:flex;background:white;margin-bottom:10px}.rvm-page .mg-tabs button{flex:1;padding:12px 4px;background:white;border-bottom:2px solid transparent;color:#7b899d;font-size:13px}.rvm-page .mg-tabs button.active{color:var(--blue,#4087f1);border-bottom-color:var(--blue,#4087f1)}
 
@@ -483,7 +517,7 @@ function currentCustomer(){return route.page==='order'?customer(order().cid):cus
 function time(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date())}
 function log(o,action,content=''){o.logs.unshift({time:time(),action,content})}
 function go(page,id=''){closeSheet(true);const h='#'+page+(id?'?id='+encodeURIComponent(id):'');if(window.VPJ&&(VPJ.owns(page)||window.VAI?.owns(page))){const target=h+(id?'&':'?')+VPJ.routeContext(page);if(location.hash===target){render();return}historyDepth++;location.hash=target;return}if(page.startsWith('recall-')&&window.RVM?.actor()){const target=h+(id?'&':'?')+'advisor='+encodeURIComponent(RVM.actor());if(location.hash===target){render();return}historyDepth++;location.hash=target;return}if(location.hash===h){render();return}historyDepth++;location.hash=h}
-function back(){if(!sheet&&route.page==='teacher-schedule'){go('workbench');return}if(!sheet&&route.page==='my-rest'){go('workbench');return}if(!sheet&&route.page==='my-rest-records'){go('my-rest',myRestMonth().key);return}if(!sheet&&window.VPJ?.owns(route.page)){VPJ.back();return}if(!sheet&&window.VAI?.owns(route.page)){VAI.back();return}if(!sheet&&route.page==='order-add-project'){go('order-products',route.id);return}if(!sheet&&route.page==='order-products'){go('order',route.id);return}if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id){if(sheet)closeSheet();else{mbUi.boundContext=null;mbExit()}return}if(MB_PAGES.includes(route.page)){mbBack();return}if(window.VStock?.owns(route.page)){VStock.back();return}if(sheet){closeSheet();return}if(route.page==='refund-transfer-result'){rfTransferResultBack();return}if(route.page==='refund-record'){go('refund-records');return}if(route.page==='refund-records'){go('workbench');return}if(sheet){closeSheet();return}if(route.page==='refund-result'){rfResultOrder();return}if(route.page==='after-sale-result'){afResultOrder();return}if(historyDepth>0){historyDepth--;history.back()}else go(MG_MANAGER_PAGES.includes(route.page)&&route.page!=='customer-assignment'?'customer-assignment':['customer','group','member-group','customer-assignment','customer-followup','wecom-clients','wecom-conversation'].includes(route.page)?'members':'orders')}
+function back(){if(!sheet&&route.page==='recall-wecom'&&RVM.jobs.inChat()){RVM.jobs.chatBack();return}if(!sheet&&['recall-tasks','recall-wecom'].includes(route.page)){go('workbench');return}if(!sheet&&route.page==='teacher-schedule'){go('workbench');return}if(!sheet&&route.page==='my-rest'){go('workbench');return}if(!sheet&&route.page==='my-rest-records'){go('my-rest',myRestMonth().key);return}if(!sheet&&window.VPJ?.owns(route.page)){VPJ.back();return}if(!sheet&&window.VAI?.owns(route.page)){VAI.back();return}if(!sheet&&route.page==='order-add-project'){go('order-products',route.id);return}if(!sheet&&route.page==='order-products'){go('order',route.id);return}if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id){if(sheet)closeSheet();else{mbUi.boundContext=null;mbExit()}return}if(MB_PAGES.includes(route.page)){mbBack();return}if(window.VStock?.owns(route.page)){VStock.back();return}if(sheet){closeSheet();return}if(route.page==='refund-transfer-result'){rfTransferResultBack();return}if(route.page==='refund-record'){go('refund-records');return}if(route.page==='refund-records'){go('workbench');return}if(sheet){closeSheet();return}if(route.page==='refund-result'){rfResultOrder();return}if(route.page==='after-sale-result'){afResultOrder();return}if(historyDepth>0){historyDepth--;history.back()}else go(MG_MANAGER_PAGES.includes(route.page)&&route.page!=='customer-assignment'?'customer-assignment':['customer','group','member-group','customer-assignment','customer-followup','wecom-clients','wecom-conversation'].includes(route.page)?'members':'orders')}
 function resolveOrderRoute(){
  if(!['order','order-products','order-add-project','refund','after-sale'].includes(route.page)||data.orders.some(o=>o.id===route.id))return;
  if(!route.id||route.id.startsWith('DEMO-')){installRefundDemoData();const scenario=route.id.match(/-(ledger|manual|expired)$/)?.[1]||'ledger',day=time().slice(0,10),o=data.orders.find(o=>o.refundDemo?.scenario===scenario&&o.day===day);if(o)route.id=o.id;else route={page:'orders',id:''}}
@@ -505,8 +539,8 @@ function orderTabContent(o){if(ui.orderTab==='项目信息')return `${VActivity.
 function paymentRows(rows){return rows.length?rows.map(x=>`<article class="record"><div class="top"><strong>${esc(x.method)}</strong><b class="money">${fmt(x.amount)}</b></div><p>${esc(x.customer||'')}</p>${VActivity.paymentHTML(x)}<small class="muted">${x.time}</small></article>`).join(''):empty('暂无支付记录')}
 function profilePage(){const c=customer();return `<div class="profile-hero profile-overview"><div class="profile-summary">${avatar()}<div class="profile-identity"><div class="profile-title"><h2>${esc(c.name)}</h2>${customerComplaintBadge(c)}</div><div class="profile-member-id">会员 ID<span>${esc(c.memberId||c.id)}</span><span class="profile-type">${esc(c.type)}</span></div></div><button type="button" class="profile-add" aria-label="更多客户操作" title="添加手机号或跟进客户" aria-haspopup="dialog" onclick="openCustomerMore()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="profile-contact"><span class="profile-phone-number">${icon('phone')}${esc(c.phone||'未添加手机号')}</span><span class="profile-store">${icon('shop')}<span>${esc(c.store||'未分配门店')}</span></span></div><div class="balances">${[['余额','balance'],['消费','consumed'],['冻结','frozen'],['欠款','debt']].map(([t,k])=>`<button onclick="balanceDetail('${k}','${t}')"><strong>${c[k]}</strong>${t}</button>`).join('')}</div><div class="quick-grid profile-actions">${quick('开单','edit','red',`go('billing','${c.id}')`)+quick('预约','calendar','',`go('booking','${c.id}')`)+quick('回访','chat','green',`go('visit','${c.id}')`)+quick('充值','phone','peach',`go('recharge','${c.id}')`)+quick('编辑','edit','sky','customerMore()')+quick('余额转交','money','peach',`go('transfer','${c.id}')`)+quick('问诊','users','green',`go('consult','${c.id}')`)}</div></div><section class="portrait"><h3>客户画像</h3>${c.portrait?`<p style="margin:20px 0;line-height:24px;color:#6d7d95">${esc(c.portrait)}</p><button class="text-link" onclick="editPortrait()">编辑画像 ›</button>`:`<div class="empty">${icon('clipboard')}<span>暂无客户画像, <button class="text-link" onclick="editPortrait()">请完善 &gt;</button></span></div>`}</section>${tabs(['订单','项目','支付','影像','回访','详情','问诊'],ui.profileTab,'profileTab')}${profileContent(c)}`}
 function profileContent(c){const orders=data.orders.filter(x=>x.cid===c.id);if(ui.profileTab==='订单')return orders.map(o=>`<button class="profile-order" onclick="openOrder('${o.id}')"><span class="status ${orderIsReturned(o)?'blue':''}">${o.status==='待服务'?'待接客':o.status}</span><div class="item-line">${icon('user')}意向：${esc(o.intent)}</div><div class="item-line">${icon('clock')}${o.arrival.replace('T',' ')}</div><div class="item-line">${icon('shop')}${esc(o.store)}</div><div class="item-line">${icon('users')}接待销售：${esc(o.sales||'-')}　服务团队：${esc(o.team||'-')}</div>${VActivity.badgeHTML(o)}<div class="profile-money"><span>预定金: <strong>${fmt(o.deposit)}</strong></span><span>已付: <strong>${fmt(o.paid)}</strong></span><span>欠款: <strong>${fmt(o.debt)}</strong></span></div></button>`).join('')||empty('暂无订单');if(ui.profileTab==='项目')return `<div class="content-pad">${orders.flatMap(o=>o.items.map(x=>`<article class="project va-order-item">${VActivity.itemHeading(x)}${VActivity.itemHTML(x)}</article>`)).join('')||empty('暂无项目')}</div>`;if(ui.profileTab==='支付')return paymentRows(orders.flatMap(o=>o.payments).concat((data.recharges||[]).filter(x=>x.cid===c.id)));if(ui.profileTab==='详情')return `<div class="details-list">${Object.entries({'客户ID':c.id,'会员 ID':c.memberId||c.id,'姓名':c.name,'手机号':c.phone||'-','微信':c.wechat||'-','会员类型':c.type,'客诉状态':customerComplaintState(c).active?'客诉客户':'暂无客诉标记','所属门店':c.store,'初始意向':c.intent,'生日':c.birthday||'-','客户标签':c.tags.join('、')||'-','所属顾问':c.owner||'未分配','备注':c.note||'-'}).map(([k,v])=>`<div class="form-row"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}</div>`;if(ui.profileTab==='影像')return `<div class="content-pad"><label class="attach" style="display:block;cursor:pointer">${icon('image')} 添加客户影像<input type="file" accept="image/*" multiple hidden onchange="addImages(this)"></label><div class="file-images">${data.images.filter(x=>x.cid===c.id).map(x=>`<button onclick="viewImage('${x.id}')"><img src="${x.src}" alt="${esc(x.name)}"></button>`).join('')}</div>${data.images.some(x=>x.cid===c.id)?'':empty('暂无客户影像')}</div>`;const list=(ui.profileTab==='回访'?data.visits:data.consults).filter(x=>x.cid===c.id);return `<div class="content-pad">${btn(ui.profileTab==='回访'?'新增回访':'新增问诊',`go('${ui.profileTab==='回访'?'visit':'consult'}','${c.id}')`,'primary')}</div>${list.map(x=>`<article class="record"><div class="top"><strong>${esc(x.type)}</strong><small>${x.time}</small></div><p>${esc(x.content)}</p></article>`).join('')||empty('暂无'+ui.profileTab+'记录')}`}
-const workGroups=[['日常工作',[['活动日历','calendar','peach'],['门店回访管理','chat','sky'],['客户管理','user','green'],['订单管理','file','sky'],['预约排客','calendar','red'],['待排客户','users','peach'],['收款明细','money','gold'],['退款记录','money','sky'],['积分','star','peach'],['AI大脑','ai','purple'],['AI助手','ai','purple'],['区经工作台','pie','purple'],['AI销冠','star','peach'],['AI学堂','file','purple']]],['人事',[['假勤','hand','sky'],['审批','user','gold'],['任务','file','green'],['合同','edit','green'],['申诉任务','file','green'],['我的排休','hand','sky']]],['门店设置',[['对话分配','settings','sky'],['老师排班','clock','purple'],['新加床位','bed','peach'],['副店设置','settings','sky'],['老师设置','user','green'],['智能排客','users','green'],['库存盘点','box','gold','99+'],['库存调拨','box','green','6'],['库存补货','box','red','4'],['门店支出','money','gold'],['库存领用','file','sky'],['内推客户','user','green'],['医美客户','users','purple'],['门店员工','settings','sky'],['退款设置','settings','sky']]],['工具',[['检查版本','box','sky'],['VConsole','file','purple']]]];
-function workbenchPage(){const tile=([t,i,c,n])=>quick(t,i,c,`workAction('${t}')`,window.VStock?VStock.badge(t,n):n);return `<div class="workbench"><div class="work-title"><span class="work-avatar">焕灯</span>邱焕灯的工作台</div><div class="work-body"><section class="work-card"><h3>常用功能</h3><div class="quick-grid" style="margin-bottom:8px">${[['活动日历','calendar','peach'],['智能排客','users','green'],['AI销冠','star','peach'],['AI学堂','file','purple'],['客户管理','users','sky'],['新加床位','bed','peach'],['顾问协助','file','purple'],['退款记录','money','sky']].filter(item=>mgManager()||item[0]!=='分配管理').map(tile).join('')}</div></section><section class="work-card all"><h3>全部应用</h3>${workGroups.map(([t,items])=>`<h4>${t}</h4><div class="quick-grid">${items.filter(item=>mgManager()||!['分配管理','门店回访管理'].includes(item[0])).map(tile).join('')}</div>`).join('')}</section></div></div>`}
+const workGroups=[['日常工作',[['活动日历','calendar','peach'],['回访任务','clipboard','green'],['门店回访管理','chat','sky'],['客户管理','user','green'],['订单管理','file','sky'],['预约排客','calendar','red'],['待排客户','users','peach'],['收款明细','money','gold'],['退款记录','money','sky'],['积分','star','peach'],['AI大脑','ai','purple'],['AI助手','ai','purple'],['区经工作台','pie','purple'],['AI销冠','star','peach'],['AI学堂','file','purple']]],['人事',[['假勤','hand','sky'],['审批','user','gold'],['任务','file','green'],['合同','edit','green'],['申诉任务','file','green'],['我的排休','hand','sky']]],['门店设置',[['对话分配','settings','sky'],['老师排班','clock','purple'],['新加床位','bed','peach'],['副店设置','settings','sky'],['老师设置','user','green'],['智能排客','users','green'],['库存盘点','box','gold','99+'],['库存调拨','box','green','6'],['库存补货','box','red','4'],['门店支出','money','gold'],['库存领用','file','sky'],['内推客户','user','green'],['医美客户','users','purple'],['门店员工','settings','sky'],['退款设置','settings','sky']]],['工具',[['企微侧边栏','chat','green'],['检查版本','box','sky'],['VConsole','file','purple']]]];
+function workbenchPage(){const due=RVM.jobs.badge();const tile=([t,i,c,n])=>t==='回访任务'?quick(t,i,c,"go('recall-tasks')").replace('</button>',`<i class="bubble" data-rv-badge aria-hidden="true" ${due?'':'hidden'}>${due}</i></button>`):quick(t,i,c,`workAction('${t}')`,window.VStock?VStock.badge(t,n):n);return `<div class="workbench"><div class="work-title"><span class="work-avatar">焕灯</span>邱焕灯的工作台</div><div class="work-body"><section class="work-card"><h3>常用功能</h3><div class="quick-grid" style="margin-bottom:8px">${[['活动日历','calendar','peach'],['智能排客','users','green'],['AI销冠','star','peach'],['AI学堂','file','purple'],['客户管理','users','sky'],['新加床位','bed','peach'],['顾问协助','file','purple'],['退款记录','money','sky'],['回访任务','clipboard','green'],['企微侧边栏','chat','green']].filter(item=>mgManager()||item[0]!=='分配管理').map(tile).join('')}</div></section><section class="work-card all"><h3>全部应用</h3>${workGroups.map(([t,items])=>`<h4>${t}</h4><div class="quick-grid">${items.filter(item=>mgManager()||!['分配管理','门店回访管理'].includes(item[0])).map(tile).join('')}</div>`).join('')}</section></div></div>`}
 // 员工个人排休示例：各余额、福利有效期、日历与申请记录共用数据；不写入其他模块。
 function myRestMonth(){
  const key=/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(route.id)?route.id:time().slice(0,7),[year,month]=key.split('-').map(Number);
@@ -621,7 +655,7 @@ function myRestPage(){
  return `<div class="my-rest-page"><section class="my-rest-profile" aria-label="员工信息">${avatar()}<h2>邱焕灯</h2></section>${myRestSummary(month,record)}<section class="my-rest-calendar" aria-label="本月汇总"><div class="my-rest-month">${btn('上月','myRestChangeMonth(-1)','primary')}<strong aria-live="polite">${month.month}月1日 ~ ${month.month}月${month.days}日</strong>${btn('下月','myRestChangeMonth(1)','primary')}</div><div class="my-rest-week" aria-hidden="true">${['日','一','二','三','四','五','六'].map(day=>`<span>${day}</span>`).join('')}</div><div class="my-rest-days" aria-label="${month.key} 每日排休状态">${days}</div><div class="my-rest-legend" aria-label="状态说明">${[['scheduled','已排班'],['unscheduled','未排班'],['leave','请假'],['unavailable','不可操作']].map(([key,label])=>`<span><i class="my-rest-mark ${key}" aria-hidden="true"></i>${label}</span>`).join('')}</div><button type="button" class="my-rest-summary-link" onclick="go('my-rest-records','${month.key}')" aria-label="查看排休明细：已排班 ${record.scheduled.length} 天，休息 ${record.rest.length} 天，请假 ${record.leave.length} 天"><span class="my-rest-stats">${[['已排班',record.scheduled.length],['休息',record.rest.length],['请假',record.leave.length]].map(([label,days])=>`<span class="my-rest-stat"><span>${label}</span><strong>${days}<small>天</small></strong></span>`).join('')}</span><span class="my-rest-summary-action">查看明细<span aria-hidden="true">›</span></span></button></section></div>`;
 }
 function myRestRecordsPage(){const month=myRestMonth(),record=myRestData(month);if(record.loadError)return empty(record.loadError);return `<div class="my-rest-records-page"><section class="my-rest-record-list"><div class="my-rest-heading"><h2>排休明细</h2><span>${month.key}</span></div>${myRestRecordRows(record.calendar.slice().reverse())}</section></div>`}
-function workAction(t){if(t==='顾问协助'&&!mgManager()){toast('当前身份无店长处理权限');return}if(t==='门店回访管理'){go('recall-manage');return}if(window.VStock?.entry(t))return;if(t==='退款记录'){go('refund-records');return}if(t==='分配管理'&&!mgManager()){go('members');return}if(t==='退款设置'){openRefundSettings();return}if(workRoutes[t]){go(workRoutes[t]);return}toast(t+'：本次仅复制工作台首页')}
+function workAction(t){if(t==='企微侧边栏'){go('recall-wecom');return}if(t==='顾问协助'&&!mgManager()){toast('当前身份无店长处理权限');return}if(t==='门店回访管理'){go('recall-manage');return}if(window.VStock?.entry(t))return;if(t==='退款记录'){go('refund-records');return}if(t==='分配管理'&&!mgManager()){go('members');return}if(t==='退款设置'){openRefundSettings();return}if(workRoutes[t]){go(workRoutes[t]);return}toast(t+'：本次仅复制工作台首页')}
 function installMemberDemoData(){
  if(data.memberDemoVersion>=1)return;
  const definitions=[['111','新客待跟进','首次咨询，待确认到店意向','user','sky'],['55','高意向客户','已沟通项目，重点跟进预约','star','peach'],['text1','老客维护','定期回访，关注后续护理需求','gift','green'],['2323','待唤醒客户','近期未到店，安排联系与回访','clock','purple']];
@@ -2360,7 +2394,7 @@ const date=(v,short=false)=>v?new Date(v).toLocaleString('sv-SE',{timeZone:'Asia
 const id=p=>p+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 const staff=[{id:'zhang',name:'张三'},{id:'li',name:'李晓'}],stores=['上海徐汇店','上海静安店'];
 function seed(){
- const now=Date.now(),names=['林婉晴','周雨桐','陈思妍','赵欣怡','陆婉清','方若曦','刘佳音','何美琳','孙悦然','顾可欣'];
+ const now=Date.now(),names=['林婉晴','周雨桐','陈思妍','赵欣怡','陆婉清','方若曦','刘佳音','何美琳','孙悦然','顾可欣','宋知夏','许安宁'];
  const customers=names.map((name,i)=>({id:'rv-c'+(i+1),sid:'rv-s'+(i+1),name,phone:'139****'+(6301+i),store:stores[0],owner:i===8?'':i===1||i===7?'li':'zhang',account:i===7?'acc3':i%2?'acc2':'acc1',channelStatus:i===7?'offline':'online',level:i===2?'A':'B',tier:i%3?'金卡':'银卡',project:i%2?'补水护理':'皮肤管理',lastService:now-(i===0?2*HOUR:i===1?28*DAY:(i+2)*DAY),totalPaid:6800+i*1280,remaining:Math.max(1,6-i%5),birthdayDays:i===4?3:90,expiryDays:i===9?15:90,riskScore:i===6?88:30,activeDays:i===6?76:10,memory:['上次提到眼周偏干，希望跟进护理后的感受','工作日午休方便联系，周六上午方便到店','重视服务效果，需要耐心解释与及时跟进'][i%3],tags:['偏好'+(i%2?'周末上午':'工作日晚间'),i===6?'近期未到店':'定期维护'],semantic:[],updatedAt:now,stop:i===5?'all':'',stopReason:i===5?'客户明确要求不再联系':'',riskId:'',needsReply:false,messages:[],touches:[],unanswered:i===6?3:0,nextAt:0,notes:[],images:[],services:[{id:'srv-'+i,at:now-(i+3)*DAY,project:i%2?'补水护理':'皮肤管理',staff:i===1?'李晓':'张三',note:'服务记录示例：关注护理后感受，客户偏好温和沟通。'}],orders:[{id:'RV-ORDER-'+(i+1),at:now-(i+3)*DAY,project:i%2?'补水护理':'皮肤管理',store:stores[0],status:'已完成',paid:i===0?6800:1280,refunded:0,deposit:0,quantity:1,staff:i===1?'李晓':'张三'}]}));
  const rules=[
   {id:'rv-r1',name:'服务完成后标准关怀',kind:'service',trigger:'event',event:'service',scene:'服务后关怀',goal:'确认服务反馈，及时处理异常',mode:'manual',nodes:[{hours:2,goal:'确认服务后感受'},{hours:72,goal:'第3天效果追踪'},{hours:168,goal:'第7天效果追踪'},{hours:336,goal:'第14天效果追踪'}],status:'active',priority:90,project:'',tag:'',threshold:80,stores:clone(stores),version:1,windowDays:3,copy:'',hook:'服务注意事项',ownerRule:'维护顾问',updatedAt:now},
@@ -2373,7 +2407,19 @@ function seed(){
  const state={schema:1,revision:0,createdAt:now,customers,rules,tasks:[],logs:[],opportunities:[],risks:[],settings:{week:2,month:5,quietStart:'21:30',quietEnd:'09:30',confidence:80,semiMinutes:30,faqAuto:false}};
  function task(i,r,node=0){const c=customers[i],rule=rules[r],t={id:'rv-t'+(state.tasks.length+1),cid:c.id,rid:rule.id,node,rule:clone(rule),owner:c.owner,goal:rule.nodes[node].goal,reason:rule.kind==='service'?'已完成服务，进入效果跟进节点':rule.scene+'条件命中',at:now-(i%3)*HOUR,due:now+DAY,status:'pending',sentAt:0,createdAt:now,source:'示例初始化',result:'',note:'',draft:''};state.tasks.push(t);return t}
  task(0,0);task(1,1);task(2,0,1);task(3,1);task(4,2);task(5,1);task(6,4);task(7,1);task(8,0);task(9,1);const future=task(0,0,1);future.at=now+3*DAY;future.due=future.at+3*DAY;state.tasks[6].due=now-HOUR;
+ // 员工端的电话、企微和同客合并示例，使用同一批门店任务。
+ const phone=task(10,0),visit=task(11,1),follow=task(11,0,1);
+ phone.method='打电话';phone.goal='了解术后恢复情况';
+ phone.script='询问护理后的感受，有无不适，记录需要门店继续跟进的问题。';
+ visit.goal='确认下次到店时间';
+ follow.scenario='客户关怀';follow.goal='跟进上次护理体验';follow.script='上次护理后的体验怎么样？有需要我们留意的地方也可以告诉我。';
+ const cut=Date.parse(date(now,true)+'T20:00:00+08:00');
+ phone.due=now<cut?cut:cut+DAY;
+ visit.due=follow.due=cut+DAY;
+ state.staffExamples=1;state.wecomExampleDays={zhang:date(now,true)};
  for(const c of customers){c.orders[0].at=c.lastService;c.services[0].at=c.lastService;}
+ // 新增的员工流程样例不计入既有门店成交金额。
+ for(const c of customers.slice(10)){c.orders=[];c.totalPaid=0;}
  for(const i of [3,4]){const c=customers[i],t=state.tasks.find(t=>t.cid===c.id);t.status='feedback';t.sentAt=now-2*HOUR;c.touches.push({at:now-2*HOUR,kind:t.rule.kind,taskId:t.id});c.messages.push({id:'demo-out-'+i,from:'agent',type:'text',text:'您好，想了解一下您近期的护理安排，方便时可以告诉我。',at:now-2*HOUR,source:'platform',actor:c.owner,taskId:t.id});}
  for(let j=0;j<2;j++)customers[7].touches.push({at:now-(j+1)*DAY,kind:'marketing',taskId:'history-'+j});
  for(let j=0;j<5;j++)customers[9].touches.push({at:now-(8+j)*DAY,kind:'marketing',taskId:'month-'+j});
@@ -2381,6 +2427,29 @@ function seed(){
  inbound(state,customers[3].id,'我想约周六上午做护理，可以安排吗？',now-40*60000);
  inbound(state,customers[4].id,'你们几点营业？',now-20*60000);
  return state;
+}
+// 只给本地演示库增加新的客户和事项。发送过的任务与原有回执保持不变。
+function appendWecomExamples(s,owner){
+ const template=seed(),now=Date.now(),offset=s.customers.filter(c=>c.wecomExample).length;
+ const names=['唐语晴','沈佳宁','许若琳','周可欣','陈思雨','何静怡'];
+ const due=Date.parse(date(now,true)+'T20:00:00+08:00')+DAY;
+ for(let i=0;i<2;i++){
+  const n=offset+i,c=template.customers[10+i],cid=id('rv-example');
+  Object.assign(c,{id:cid,sid:id('rv-session'),owner,wecomExample:true,name:names[n%names.length],phone:'138****'+(7101+n%2800),services:[],orders:[]});
+  s.customers.push(c);
+  const add=(rid,scenario,goal,script)=>{
+   const r=rule(s,rid);
+   if(!r)throw Error('本地示例缺少回访计划');
+   s.tasks.push({id:id('rv-job'),cid,rid,node:0,rule:clone(r),owner,method:'企微发送',scenario,goal,script,
+    at:now,due,createdAt:now,source:'企微回访示例',reason:goal,status:'pending',sentAt:0,note:'',result:'',draft:''});
+  };
+  if(i===0)add('rv-r1','客户关怀','确认护理后感受','您好，上次护理后这几天感觉怎么样？还有哪些地方需要我们帮您跟进吗？');
+  else{
+   add('rv-r2','疗程回访','确认下次到店时间','您好，您这周哪天方便来做下一次护理？我可以帮您看一下预约时间。');
+   add('rv-r1','客户关怀','跟进上次护理体验','上次护理后您感觉怎么样？有需要我们留意的地方也可以告诉我。');
+  }
+ }
+ (s.wecomExampleDays??={})[owner]=date(now,true);
 }
 function valid(s){if(!s||s.schema!==1||!['customers','rules','tasks','logs','opportunities','risks'].every(k=>Array.isArray(s[k]))||!s.settings)throw Error('回访数据格式异常，请保留现有数据并联系管理员');return s;}
 // IndexedDB is the single durable store. localStorage is read only for legacy migration.
@@ -2407,6 +2476,16 @@ function ready(){
    const stored=req.result?valid(req.result):null;
    if(stored?.storageVersion===2)selected=stored;
    else{const old=legacy();if(stored){selected=old.state&&old.state.createdAt===stored.createdAt&&old.state.revision>stored.revision?old.state:stored;}else{if(old.error)throw old.error;selected=old.state||seed();}selected.storageVersion=2;table.put(selected,KEY);}
+   // 旧版演示库只补两位新客户的示例，已有指派、期限和结果保持原样。
+   if(!selected.staffExamples&&selected.tasks.some(t=>t.id==='rv-t1'&&t.source==='示例初始化')&&v3Storage.getItem('weid.recall.dispatch.v1')===null){
+    const sample=seed();
+    for(const c of sample.customers.slice(10)){
+     const tasks=sample.tasks.filter(t=>t.cid===c.id);
+     if(selected.customers.some(x=>x.id===c.id)||tasks.some(t=>selected.tasks.some(x=>x.id===t.id)))continue;
+     selected.customers.push(c);selected.tasks.push(...tasks);
+    }
+    selected.staffExamples=1;selected.revision++;table.put(selected,KEY);
+   }
   }catch(e){failure=e;tx.abort();}};
   tx.oncomplete=()=>{accept(selected);resolve(get());};
   tx.onabort=()=>reject(failure||tx.error||Error('回访数据初始化未完成'));
@@ -2510,28 +2589,464 @@ function metrics(s,month=date(Date.now(),true).slice(0,7),store=''){
  const tasks=s.tasks.filter(t=>ids.has(t.cid)),recovery=new Set(tasks.filter(t=>t.rule.event==='risk'&&date(t.createdAt,true).startsWith(month)).map(t=>t.cid)),cycles=[];for(const c of cs){const ordered=c.orders.filter(o=>o.status==='已完成').sort((a,b)=>a.at-b.at);for(let i=1;i<ordered.length;i++)if(date(ordered[i].at,true).startsWith(month))cycles.push((ordered[i].at-ordered[i-1].at)/DAY);}const sent=tasks.filter(t=>t.sentAt&&date(t.sentAt,true).startsWith(month));return{gmv:cents/100,attributed:attributedCents/100,visitRate:cs.length?visitors.size/cs.length:null,averageOrder:seen.size?cents/100/seen.size:null,cycleDays:cycles.length?cycles.reduce((a,b)=>a+b,0)/cycles.length:null,recoveryRate:recovery.size?[...recovery].filter(cid=>visitors.has(cid)).length/recovery.size:null,orders:seen.size,visitors:visitors.size,customers:cs.length,tasks:tasks.length,done:tasks.filter(t=>t.status==='done').length,sent:sent.length,replies:sent.filter(t=>cust(s,t.cid).messages.some(m=>m.from==='customer'&&m.at>=t.sentAt)).length,booked:s.opportunities.filter(o=>ids.has(o.cid)&&['booked','visited','won'].includes(o.status)).length,risks:s.risks.filter(r=>ids.has(r.cid)&&r.status!=='closed').length};
 }
 const status={pending:'待执行',active:'处理中',feedback:'待客户反馈',followup:'待后续跟进',done:'已完成',cancelled:'已取消'};
-window.RV={KEY,DAY,HOUR,esc,date,id,clone,staff,stores,get,ready,refresh,isReady,storageError:()=>loadError?.message||'',change,cust,task,rule,owner,classify,inbound,blocked,suggestions,lint,send,finish,reconcile,tick,metrics,status,sla,roles};
+window.RV={KEY,DAY,HOUR,appendWecomExamples,esc,date,id,clone,staff,stores,get,ready,refresh,isReady,storageError:()=>loadError?.message||'',change,cust,task,rule,owner,classify,inbound,blocked,suggestions,lint,send,finish,reconcile,tick,metrics,status,sla,roles};
 })();
 
-/* 门店回访：V3 负责管理、资料维护与业务办理；沟通和顾问待办在聊天入口。 */
+/* 门店回访：门店管理与员工个人待办共用原有移动端路由、卡片和底部弹窗。 */
 window.RVM=(function(){
 'use strict';
-const R=RV,E=R.esc,pages=['recall-manage','recall-profile','recall-opportunity','recall-risk','recall-customers'],owns=p=>pages.includes(p),$=s=>document.querySelector(s);const advisor=new URLSearchParams(location.hash.split('?')[1]||'').get('advisor')||'';let tab='tasks',filter='全部',q='',busy=false;
+const R=RV,E=R.esc,pages=['recall-tasks','recall-wecom','recall-manage','recall-profile','recall-opportunity','recall-risk','recall-customers'],owns=p=>pages.includes(p),$=s=>document.querySelector(s);const advisor=new URLSearchParams(location.hash.split('?')[1]||'').get('advisor')||'';let tab='tasks',filter='全部',q='',busy=false;
 const stage={new:'待跟进',booked:'已预约',visited:'已到店',won:'已成交',lost:'已关闭'},money=n=>'¥'+Number(n||0).toFixed(2),tag=(t,cls='')=>`<span class="mg-pill ${cls}">${E(t)}</span>`;
+// 工作台个人待办。优先使用同源中台队列，独立打开时使用门店回访已有的本地数据。
+const jobs=(()=>{
+ const queueKey='weid.recall.dispatch.v1',policyKey='weid.recall.policy.v1',rulesKey='weid.recall.rules.v1';
+ const actor=()=>advisor||mgView.employeeId||R.staff[0].id;
+ const employee=()=>R.staff.find(x=>x.id===actor())?.name||mgStaff(actor())?.name||actor();
+ const day=ms=>R.date(ms,true),clock=(d,hm)=>Date.parse(d+'T'+hm+':00+08:00'),plus=(d,n)=>day(clock(d,'12:00')+n*R.DAY);
+ const short=ms=>{const d=day(ms),today=day(Date.now());return (d===today?'今天':d===plus(today,1)?'明天':d.slice(5).replace('-','/'))+' '+R.date(ms).slice(-5)};
+ const masked=phone=>String(phone||'').replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2');
+ const read=(key,fallback)=>JSON.parse(v3Storage.getItem(key)??'null')??fallback;
+ const scenes=['术后回访','疗程回访','客户关怀','营销活动'];
+ let view='pending',query='',rows=[],current=null,timer;
+ function policy(){
+  const p=read(policyKey,{days:3,start:'09:00',end:'20:00',limit:50,merge:true,mergeLimit:3,conflict:'priority',repeat:'defer',overflow:'defer',scenarios:[]});
+  if(!Array.isArray(p.scenarios)||!p.scenarios.every(s=>typeof s?.name==='string'&&typeof s.merge==='boolean')||![p.days,p.limit,p.mergeLimit].every(n=>Number.isSafeInteger(n)&&n>0)||p.mergeLimit<2||
+     ![p.start,p.end].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t))||p.start>=p.end||typeof p.merge!=='boolean'||
+     ![p.repeat,p.overflow].every(x=>['defer','skip'].includes(x))||!['priority','earliest'].includes(p.conflict))throw Error('触达策略异常，请联系管理员');
+  for(const name of scenes)if(!p.scenarios.some(x=>x.name===name))p.scenarios.push({name,merge:['疗程回访','客户关怀'].includes(name)});
+  return p;
+ }
+ function customerInfo(customerId,c){
+  const profile=c||data.customers.find(x=>String(x.id)===customerId);
+  return {name:profile?.name||'客户 '+customerId,phone:masked(profile?.phone),store:profile?.store||'',project:profile?.project||''};
+ }
+ function fromDispatch(queue,p,s){
+  const rules=new Map(read(rulesKey,[]).map(r=>[r.id,r])),items=[],refused=new Set(queue.pending.filter(t=>t.refused).map(t=>t.customerId));
+  const closed=new Set([...queue.ended.map(t=>t.id),...queue.contacts.flatMap(c=>c.ids)]);
+  for(const t of queue.pending){
+   if(closed.has(t.id)||!t.employeeId||!t.customerId)continue;
+   const r=rules.get(t.ruleId),node=t.nodeId?r?.nodes.find((n,i)=>(n.nodeId||'legacy-'+i)===t.nodeId):r?.nodes[t.nodeIndex||0];
+   if(!r?.enabled||!r.published||!node||!['员工手动发','企微发送','打电话'].includes(r.flow)||t.cancelled||refused.has(t.customerId)||r.stops?.some(e=>t.events?.includes(e)))continue;
+   const days=t.validDays??node.validDays??(Number.isSafeInteger(p.maxDelay)&&p.maxDelay>=0?p.maxDelay+1:4);
+   if(!Number.isSafeInteger(days)||days<1||!Number.isFinite(t.dueAt))throw Error('回访任务时间异常，请联系管理员');
+   const deadline=Math.min(t.expiresAt??Infinity,clock(plus(day(t.dueAt),days-1),p.end));
+   const profile=customerInfo(t.customerId,s&&R.cust(s,t.customerId)),vars={'客户昵称':profile.name.startsWith('客户 ')?'':profile.name,'专属顾问':employee(),'门店名称':profile.store};
+   const script=(node.messages||[]).map(m=>(m.type==='图片'?'图片素材 · ':'')+m.values.filter(Boolean).join('\n')).join('\n').replace(/\{([^{}]+)\}/g,(all,k)=>vars[k]||all);
+   items.push({id:t.id,ruleId:r.id,customerId:t.customerId,employeeId:t.employeeId,at:t.dueAt,deadline,scenario:r.scenario,method:r.flow==='打电话'?'打电话':'企微发送',label:r.name,script,profile});
+  }
+  const ended=queue.ended.filter(x=>x.expired||x.abandonedAt).map(t=>({...t,method:t.method||rules.get(t.ruleId)?.flow,at:t.dueAt,label:t.ruleName,profile:customerInfo(t.customerId,s&&R.cust(s,t.customerId))}));
+  return {items,contacts:queue.contacts,ended};
+ }
+ function fromStore(s,p){
+  const items=[],contacts=[],ended=[],seen=new Set();
+  for(const t of s.tasks){
+   const c=R.cust(s,t.cid),r=R.rule(s,t.rid);
+   if(!c||!t.owner||t.rule.mode!=='manual')continue;
+   const scenario=t.scenario||({service:'术后回访',cycle:'疗程回访',birthday:'客户关怀',expiry:'客户关怀'}[t.rule.event]||'营销活动');
+   const method=t.method||'企微发送',profile=customerInfo(t.cid,c);
+   const item={id:t.id,ruleId:t.rid,customerId:t.cid,employeeId:t.owner,at:t.at,deadline:Math.min(t.due,clock(day(t.due),p.end)),scenario,method,label:t.goal,profile,
+    script:t.script||t.rule.copy||({service:`您好，上次做完${c.project}后感觉怎么样？有需要我们跟进的地方吗？`,cycle:`您好，最近方便安排下一次${c.project}吗？我可以帮您看看合适的时间。`,birthday:'祝您生日快乐，愿您每天都有好心情！'}[t.rule.event]||t.goal)};
+   if(t.abandonedAt){ended.push({...item,abandonedAt:t.abandonedAt,abandonGroup:t.abandonGroup});continue}
+   if(t.sentAt){
+    const record=t.recallReceipt;
+    if(record){if(!seen.has(record.ids[0]))contacts.push(record);seen.add(record.ids[0]);}
+    else contacts.push({at:t.sentAt,customerId:c.id,employeeId:c.messages.find(m=>m.taskId===t.id&&m.from==='agent')?.actor||t.owner,method,items:[item],note:t.note,results:[{id:t.id,result:t.result||'已发送'}]});
+    continue;
+   }
+   if(['cancelled','done','followup'].includes(t.status)||r?.status!=='active'||!r.stores.includes(c.store)||c.owner!==t.owner||c.stop==='all'||c.stop==='marketing'&&r.kind==='marketing')continue;
+   if((r.project&&!c.project.includes(r.project))||(r.tag&&!c.tags.includes(r.tag)))continue;
+   if(c.riskId||c.needsReply||c.nextAt>Date.now()||method==='企微发送'&&c.channelStatus==='offline')continue;
+   if(r.kind==='marketing'&&s.opportunities.some(o=>o.cid===c.id&&['booked','visited','won'].includes(o.status)))continue;
+   items.push(item);
+  }
+  return {items,contacts,ended};
+ }
+ // 同客先合并，员工再限量。取完全部门店的竞争结果后才筛本人。
+ function snapshot(s,raw=v3Storage.getItem(queueKey)){
+  const p=policy(),now=Date.now(),today=day(now),start=clock(today,p.start),end=clock(today,p.end),next=clock(plus(today,1),p.start);
+  const remote=raw!==null,{items,contacts,ended}=remote?fromDispatch(JSON.parse(raw),p,s):fromStore(s,p);
+  const pending=[],done=[],expired=[],byCustomer=new Map(),used=new Map(),last=new Map(),groups=[];
+  for(const c of contacts){
+   last.set(c.customerId,Math.max(c.at,last.get(c.customerId)||0));
+   if(day(c.at)===today)used.set(c.employeeId,(used.get(c.employeeId)||0)+1);
+   if(c.employeeId!==actor())continue;
+   const list=c.items||c.results.map(r=>({id:r.id,scenario:r.scenario,label:r.ruleName||r.scenario,profile:customerInfo(c.customerId)}));
+   if(list.length)done.push({items:list,method:c.method,at:c.at,record:c});
+  }
+  if(!remote)for(const c of s.customers)for(const hit of c.touches)if(hit.at)last.set(c.id,Math.max(hit.at,last.get(c.id)||0));
+  const count=used.get(actor())||0;
+  const rank=new Map(p.scenarios.map((x,i)=>[x.name,{order:i,merge:x.merge}]));
+  const priority=(a,b)=>a.rank-b.rank||a.deadline-b.deadline||a.at-b.at||a.id.localeCompare(b.id);
+  for(const t of items){
+   if(t.deadline<=now){ended.push(t);continue}
+   const prev=last.get(t.customerId),free=prev&&plus(day(prev),p.days);
+   if(free&&(today<free||p.repeat==='skip'&&day(t.at)<free))continue;
+   if(t.at>=end||Math.max(start,t.at)>=t.deadline)continue;
+   t.rank=rank.get(t.scenario)?.order??rank.size;
+   if(!byCustomer.has(t.customerId))byCustomer.set(t.customerId,[]);
+   byCustomer.get(t.customerId).push(t);
+  }
+  // 放弃仅结束本次合并的事项，不作为客户触达或员工已联系量。
+  const abandoned=new Map();
+  for(const t of ended){
+   if(t.employeeId!==actor())continue;
+   if(!t.abandonedAt){expired.push({items:[t],method:t.method,deadline:t.deadline,reason:t.reason||'已超过有效期'});continue}
+   const key=t.abandonGroup||t.id;
+   if(!abandoned.has(key))abandoned.set(key,{items:[],method:'企微发送',at:t.abandonedAt,record:{customerId:t.customerId,abandoned:true}});
+   abandoned.get(key).items.push(t);
+  }
+  done.push(...abandoned.values());
+  for(const list of byCustomer.values()){
+   list.sort(p.conflict==='earliest'?(a,b)=>a.at-b.at||priority(a,b):priority);
+   const first=list[0],selected=[first];
+   let at=Math.max(start,first.at),deadline=first.deadline;
+   if(p.merge&&rank.get(first.scenario)?.merge)for(const t of list.slice(1)){
+    if(selected.length>=p.mergeLimit)break;
+    if(t.employeeId!==first.employeeId||!rank.get(t.scenario)?.merge||Math.max(at,t.at)>=Math.min(deadline,t.deadline))continue;
+    selected.push(t);at=Math.max(at,t.at);deadline=Math.min(deadline,t.deadline);
+   }
+   selected.sort(priority);
+   groups.push({items:selected,method:selected[0].method,at,deadline,remote});
+  }
+  groups.sort((a,b)=>priority(a.items[0],b.items[0]));
+  for(const g of groups){
+   if(g.items[0].employeeId!==actor())continue;
+   if(count+pending.length>=p.limit)break;
+   if(now>=end)g.at=next;
+   if(g.at>=g.deadline)continue;
+   pending.push(g);
+  }
+  pending.sort((a,b)=>Number(a.at>now)-Number(b.at>now)||a.deadline-b.deadline||a.at-b.at);
+  const canDemo=!remote&&!!s.staffExamples&&R.staff.some(e=>e.id===actor())&&!pending.some(g=>g.method==='企微发送');
+  return {pending,done:done.sort((a,b)=>b.at-a.at),expired:expired.sort((a,b)=>b.deadline-a.deadline),count,end,remote,
+   canDemo,room:count+pending.length<p.limit,demoToday:canDemo&&s.wecomExampleDays?.[actor()]===today};
+ }
+ function points(items){return items.map(t=>`<span class="rv-point">${tag(t.scenario||'回访')}<span>${E(t.label||t.scenario)}</span></span>`).join('')}
+ // 按合并后的最终方式展示。调度、防重复和员工额度始终使用两种人工方式的完整数据。
+ const isCall=g=>g.method==='打电话';
+ function card(g,i){
+  const {items,at,deadline,record}=g,c=items[0].profile,ready=view==='pending'&&Date.now()>=at;
+  const urgent=view==='pending'&&day(deadline)===day(Date.now());
+  const status=record?record.outcome||'已回访':g.reason?'已过期':items.length>1?'合并 '+items.length+' 项':'';
+  const timing=record?short(at)+' 回访':g.reason?short(deadline)+' 到期':short(deadline)+' 截止';
+  const action=ready?'打电话':record?'查看记录':'查看详情';
+  return `<section class="mg-card"><div class="mg-section-head"><div class="rv-name"><strong>${E(c.name)}</strong><span>${E(c.phone)}</span></div>
+   <div class="rv-tag">${status?tag(status,record&&status!=='未接通'?'green':g.reason?'':'orange'):''}</div></div>
+   ${points(items)}
+   <div class="rv-foot"><div class="rv-time ${urgent?'rv-urgent':''}">${icon('clock')}${timing}${view==='pending'&&!ready?`<small>${short(at)} 起可回访</small>`:''}</div>
+   <button class="btn ${ready?'primary':''}" onclick="RVM.jobs.open(${i})">${ready?icon('phone'):''}${action}</button></div></section>`;
+ }
+ function matches(g,q){
+  return !q||g.items.some(t=>[t.profile.name,t.profile.phone,t.customerId,t.scenario,t.label].join(' ').toLowerCase().includes(q));
+ }
+ function list(){
+  const q=query.trim().toLowerCase();
+  return rows.map((g,i)=>matches(g,q)?card(g,i):'').join('')||
+   empty(q?'没有匹配的电话任务':({pending:'今天没有待执行的电话回访',done:'暂无电话回访记录',expired:'暂无过期的电话任务'})[view],'clipboard');
+ }
+ function page(s){
+  const snap=snapshot(s),pending=snap.pending.filter(isCall),today=day(Date.now());
+  rows=view==='pending'?pending:snap[view].filter(isCall);
+  const called=snap.done.filter(g=>isCall(g)&&day(g.at)===today).length;
+  schedule(snap);
+  const tabs=[['pending','待执行'],['done','已处理'],['expired','已过期']];
+  return `<div class="rv-jobs"><div class="mg-tabs">${tabs.map(([v,t])=>`<button aria-pressed="${v===view}" class="${v===view?'active':''}" onclick="RVM.jobs.tab('${v}')">${t}${v==='pending'?' '+pending.length:''}</button>`).join('')}</div>
+   <div class="rv-summary"><span>${E(employee())} · ${snap.remote?'我的回访':'本地示例'}</span><span>今日电话回访 <b>${called}</b> 位客户</span></div>
+   <div class="search-row"><input type="search" value="${E(query)}" placeholder="搜索客户、手机号或回访事项" aria-label="搜索回访任务" oninput="RVM.jobs.search(this.value)"></div>
+   <div id="rv-job-list">${list()}</div></div>`;
+ }
+ function tab(v){view=v;query='';render()}
+ function search(q){query=q;$('#rv-job-list').innerHTML=list()}
+ function badge(){
+  view='pending';query='';current=null;chatQuery='';chatScroll=0;
+  if(!R.isReady()&&v3Storage.getItem(queueKey)===null)return '';
+  try{const snap=snapshot(R.isReady()?state():null);schedule(snap);return snap.pending.filter(isCall).length||''}catch{return ''}
+ }
+ function refresh(){
+  if(!['recall-tasks','recall-wecom','workbench'].includes(route.page))return;
+  if(route.page==='workbench'){
+   const n=badge();
+   document.querySelectorAll('[data-rv-badge]').forEach(el=>{el.hidden=!n;el.textContent=n});
+  }else{
+   const screen=$('#screen'),pos=screen?.scrollTop||0;
+   const input=document.activeElement?.matches('.rv-jobs input,#rv-wecom-message')?document.activeElement:null;
+   render();if($('#screen'))$('#screen').scrollTop=pos;
+   if(input){const el=$('.rv-jobs input,#rv-wecom-message');el?.focus({preventScroll:true});el?.setSelectionRange(input.selectionStart,input.selectionEnd)}
+  }
+ }
+ // 老版浏览器可能只剩电话任务。每天最多自动补一次，演示用完后由员工主动再体验。
+ let preparing=false,checkedDay='';
+ function demoAction(snap){
+  if(!snap.canDemo)return '';
+  if(!snap.room)return '<p class="mg-muted">今日回访名额已用完，企微任务将在有名额时重新排程。</p>';
+  return `<div class="mg-result-heading">${btn('再体验一组企微任务','RVM.jobs.moreExamples()')}</div>`;
+ }
+ async function moreExamples(auto=false){
+  if(preparing||busy||!R.isReady()||!['workbench','recall-wecom'].includes(route.page)||route.page==='recall-wecom'&&chatCustomer()!==null)return;
+  preparing=true;
+  const who=actor(),dayKey=who+':'+day(Date.now());
+  checkedDay=dayKey;
+  try{
+   await R.change('补充本地企微回访示例',s=>{
+    const snap=snapshot(s);
+    if(actor()!==who||!snap.canDemo||!snap.room||auto&&snap.demoToday)return;
+    R.appendWecomExamples(s,who);
+    if(!snapshot(s).pending.some(g=>g.method==='企微发送'))throw Error('当前回访策略未允许派发企微任务');
+   });
+   if(!auto){chatQuery='';chatScroll=0}
+   refresh();
+  }catch(e){if(!auto)err(e)}
+  finally{preparing=false}
+ }
+ function schedule(snap){
+  if(snap.canDemo&&snap.room&&!snap.demoToday&&checkedDay!==actor()+':'+day(Date.now()))moreExamples(true);
+  clearTimeout(timer);
+  const now=Date.now(),times=[snap.end,clock(plus(day(now),1),'00:00'),...snap.pending.flatMap(g=>[g.at,g.deadline])];
+  timer=setTimeout(refresh,Math.max(10,Math.min(...times.filter(t=>t>now))-now+20));
+ }
+ window.addEventListener('storage',e=>{if([queueKey,rulesKey,policyKey].includes(e.key))refresh()});
+ window.addEventListener('rv-change',()=>{if(route.page==='workbench'||['recall-tasks','recall-wecom'].includes(route.page)&&sheet)refresh()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+ // 工作台先列出所有企微待办。customer 由员工点选，id 仍用于绑定单一客户的会话。
+ let chatTask=null,chatQuery='',chatScroll=0,chatRows=[];
+ const drafts=new Map();
+ const chatParams=()=>new URLSearchParams(location.hash.split('?')[1]||'');
+ const chatCustomer=()=>chatParams().get('id')??chatParams().get('customer');
+ function chatBack(){
+  if(history.state?.fromRecallList)history.back();
+  else go('recall-wecom');
+ }
+ function chatCards(){
+  const q=chatQuery.trim().toLowerCase();
+  return chatRows.filter(g=>matches(g,q)).map(g=>{
+   const {items,at,deadline}=g,c=items[0].profile,ready=Date.now()>=at;
+   return `<button type="button" class="mg-card rv-chat-task" data-customer="${E(items[0].customerId)}" onclick="RVM.jobs.switchChat(this.dataset.customer)">
+    <span class="mg-section-head"><span class="rv-name"><strong>${E(c.name)}</strong><span>${E(c.phone)}</span></span>
+     ${items.length>1?tag('合并 '+items.length+' 项','orange'):''}</span>
+    ${points(items)}
+    <span class="rv-foot"><span class="rv-time ${day(deadline)===day(Date.now())?'rv-urgent':''}">${icon('clock')}${short(deadline)} 截止${ready?'':`<small>${short(at)} 起可发送</small>`}</span>
+     <span class="mg-text">${ready?'去处理':'查看详情'} ›</span></span>
+   </button>`;
+  }).join('')||empty(q?'没有匹配的企微任务':'暂无待发送的企微任务','chat');
+ }
+ function filterChats(value){
+  chatQuery=value;
+  $('#rv-chat-list').innerHTML=chatCards();
+ }
+ function chatList(snap,list){
+  chatTask=null;
+  chatRows=Array.from(list.values());
+  if(!list.size)chatQuery='';
+  if(chatScroll){
+   const top=chatScroll;chatScroll=0;
+   requestAnimationFrame(()=>{if($('#rv-chat-list'))$('#screen').scrollTop=top});
+  }
+  return `<div class="rv-jobs rv-wecom">
+   <div class="mg-section-head"><h2>待发送任务</h2><span class="rv-time">${list.size} 位客户</span></div>
+   ${list.size?`<div class="search-row"><input type="search" value="${E(chatQuery)}" aria-label="搜索企微任务" placeholder="搜索客户、手机号或回访事项" oninput="RVM.jobs.filterChats(this.value)"></div>`:''}
+   <div id="rv-chat-list">${chatCards()}</div>${demoAction(snap)}</div>`;
+ }
+ function conversations(snap){
+  const list=new Map();
+  for(const g of snap.pending)if(g.method==='企微发送')list.set(g.items[0].customerId,g);
+  return list;
+ }
+ function pickChat(){
+  if(route.page!=='recall-wecom'||chatParams().has('id')||busy)return;
+  const list=conversations(snapshot(state()));
+  const options=Array.from(list,([id,g])=>{
+   const c=g.items[0].profile;
+   return `<button class="pick-row" data-customer="${E(id)}" onclick="RVM.jobs.switchChat(this.dataset.customer)">
+    <span class="mg-initial">${E(c.name.slice(0,1))}</span>
+    <span class="rv-contact">${E(c.name)}　${E(c.phone)}<small>${E(g.items.map(t=>t.label).join('、'))}</small></span>
+    <span class="right">${id===chatCustomer()?tag('当前会话','green'):tag(g.at>Date.now()?'未到时间':'待发送','orange')}</span></button>`;
+  }).join('');
+  openSheet('切换客户会话',options||empty('暂无可演示的企微会话','chat'));
+ }
+ function switchChat(id){
+  const params=chatParams();
+  if(route.page!=='recall-wecom'||params.has('id')||busy||!id)return;
+  const opening=!params.has('customer');
+  params.delete('demo');
+  params.set('customer',id);
+  const hash='#recall-wecom?'+params;
+  if(opening){
+   chatScroll=$('#screen').scrollTop;
+   history.pushState({fromRecallList:true},'',hash);
+  }else history.replaceState(history.state,'',hash);
+  readRoute();
+ }
+ function editMessage(value){
+  $('#rv-message-error').textContent='';
+  if(chatTask)drafts.set(JSON.stringify(chatTask),value);
+ }
+ function sidebar(s){
+  const snap=snapshot(s),list=conversations(snap),demo=!chatParams().has('id');
+  schedule(snap);
+  if(chatCustomer()===null)return chatList(snap,list);
+  const id=chatCustomer(),g=list.get(id)||snap.done.find(x=>x.method==='企微发送'&&x.record.customerId===id),c=g?.items[0].profile;
+  chatTask=g&&!g.record?g:null;
+  const header=`<div class="rv-summary"><span>${demo?'模拟企微会话 · '+list.size+' 位客户待发送':'当前企微会话'}</span>${demo&&list.size?'<button class="mg-text" aria-label="切换会话" onclick="RVM.jobs.pickChat()">切换会话 ›</button>':''}</div>`;
+  const info=c?`<section class="mg-card mg-chat-client"><span class="mg-initial">${E(c.name.slice(0,1))}</span><div class="rv-contact"><div class="rv-name"><strong>${E(c.name)}</strong><span>${E(c.phone)}</span></div>
+   <p>${E([c.store,c.project].filter(Boolean).join(' · '))}</p></div></section>`:'';
+  let content='';
+  if(!g){
+   content=empty(demo&&!list.size?'暂无企微回访任务':'当前客户暂无待发送任务','chat');
+  }else if(g.record){
+   content=`<section class="mg-card"><div class="mg-section-head"><h2>${g.record.abandoned?'已放弃发送':'已发送'}</h2><span class="rv-time">${short(g.at)}</span></div>
+    ${points(g.items)}${g.record.text?`<div class="rvm-line rv-script">${E(g.record.text)}</div>`:''}</section>
+    <div class="mg-result-heading"><p>当前客户暂无待发送任务</p></div>`;
+  }else{
+   const ready=g.at<=Date.now(),merged=g.items.length>1;
+   const text=drafts.get(JSON.stringify(g))??[...new Set(g.items.map(t=>t.script).filter(Boolean))].join('\n');
+   content=`<section class="mg-card"><div class="mg-section-head"><h2>待发送任务</h2>${merged?tag('合并 '+g.items.length+' 项','orange'):''}</div>
+    ${points(g.items)}
+    <div class="rv-foot"><span class="rv-time ${day(g.deadline)===day(Date.now())?'rv-urgent':''}">${icon('clock')}${short(g.deadline)} 截止</span>${ready?'':tag('未到时间')}</div></section>
+    <section class="mg-card"><label for="rv-wecom-message"><strong>${merged?'合并消息':'回访消息'}</strong></label>
+     <textarea id="rv-wecom-message" name="message" aria-describedby="rv-message-error" rows="${merged?6:4}" oninput="RVM.jobs.editMessage(this.value)" placeholder="请输入回访内容">${E(text)}</textarea>
+     <div id="rv-message-error" role="alert"></div>
+     <p class="rv-note">${merged?'合并为一条消息发送。':''}本地演示，不会实际发给客户。</p></section>
+    <footer class="form-footer">${btn('放弃发送','RVM.jobs.askAbandon()')}${ready?btn('发送给 '+c.name,'RVM.jobs.submit()','primary'):`<button class="btn" disabled>${short(g.at)} 起可发送</button>`}</footer>`;
+  }
+  return `<div class="rv-jobs rv-sheet rv-wecom mg-bottom-space">${header}${info}${content}</div>`;
+ }
+ function details(g){
+  const c=g.items[0].profile;
+  return `<h3>${E(c.name)}　${E(c.phone)}</h3><p class="mg-muted">${E([c.store,c.project,g.method].filter(Boolean).join(' · '))}</p>`+
+   g.items.map(t=>{
+    const result=g.record?.results.find(x=>x.id===t.id)?.result;
+    return `<div class="rvm-line">${tag(t.scenario||'回访')}　<strong>${E(t.label)}</strong>
+     ${t.deadline?`<div class="rv-note">计划 ${short(t.at)}　截止 ${short(t.deadline)}</div>`:''}
+     ${result?`<div>${E(result)}</div>`:g.method==='打电话'?`<div class="rv-script">${E(t.script)}</div>`:''}</div>`;
+   }).join('');
+ }
+ function askAbandon(){
+  const g=chatTask;
+  if(busy||sheet||route.page!=='recall-wecom'||g?.method!=='企微发送')return;
+  try{validate(g,state(),undefined,true)}catch(e){refresh();toast(e.message);return}
+  const {items}=g,c=items[0].profile;
+  openSheet('确认放弃发送？',`<div class="rv-jobs rv-sheet">
+   <div class="rv-name"><strong>${E(c.name)}</strong><span>${E(c.phone)}</span></div>
+   ${points(items)}
+   <p class="mg-muted">${items.length>1?'以上 '+items.length+' 项将一起结束':'本次任务将结束'}，不会向客户发送消息。</p></div>`,
+   btn('取消','closeSheet()')+btn('确认放弃','RVM.jobs.submit(true)','danger'));
+  sheet.abandonGroup=g;
+ }
+ function validate(g,s,raw,abandon=false){
+  if(g.method==='企微发送'&&(route.page!=='recall-wecom'||g.items[0].customerId!==chatCustomer()))throw Error('当前会话已变化，请重新核对客户');
+  const next=snapshot(s,raw).pending.find(x=>x.items[0].customerId===g.items[0].customerId);
+  if(!next||JSON.stringify(next)!==JSON.stringify(g))throw Error('任务已变化或过期，请重新核对');
+  if(!abandon&&Date.now()<next.at)throw Error(short(next.at)+' 起才可回访');
+  return next;
+ }
+ function open(i){
+  const g=rows[i];if(!g)return;
+  const shell=html=>`<div class="rv-sheet">${details(g)}${html}</div>`;
+  if(g.record||g.reason){
+   const r=g.record;
+   openSheet(r?'回访记录':'已过期',shell(r?`<div class="rvm-line">${E(R.date(r.at))} · ${E(r.outcome||'已回访')}</div>${r.note?`<p class="rv-script">备注　${E(r.note)}</p>`:''}`:`<div class="rvm-line">${E(g.reason)}</div>`));return;
+  }
+  if(g.at>Date.now()){openSheet('回访详情',shell(`<p class="rv-note">${short(g.at)} 起可回访</p>`));return}
+  try{current=validate(g,state())}catch(e){refresh();toast(e.message);return}
+  openSheet('电话回访',shell(`<p class="rv-note">${g.items.length>1?'合并事项只联系一次。':''}本地演示，不会实际拨号。</p>`),
+   btn('取消','closeSheet()')+btn('模拟拨号','RVM.jobs.call()','primary'));
+ }
+ function call(){
+  if(route.page!=='recall-tasks'||current?.method!=='打电话')return;
+  try{validate(current,state())}catch(e){err(e);return}
+  const c=current.items[0].profile;
+  openSheet('登记通话结果',`<div class="rv-sheet"><h3>${E(c.name)}　${E(c.phone)}</h3>
+   <p class="mg-muted">本地模拟拨号，保存结果后记录一次回访。</p>
+   <div class="form-row"><label for="rv-outcome">通话结果</label><select id="rv-outcome" name="outcome" onchange="document.getElementById('rv-discussed').hidden=this.value!=='已接通'"><option>已接通</option><option>未接通</option></select></div>
+   <div id="rv-discussed"><p class="rv-note">勾选本次已沟通的事项</p>${current.items.map((t,i)=>`<label class="rv-check"><input type="checkbox" name="item${i}" checked>${E(t.label)}</label>`).join('')}</div>
+   <label class="rv-entry">回访备注<textarea name="note" placeholder="记录客户反馈或后续安排（选填）"></textarea></label></div>`,
+   btn('取消','closeSheet()')+btn('保存结果','RVM.jobs.submit()','primary'));
+ }
+ function receipt(g,v){
+  const phone=g.method==='打电话',outcome=phone?v.outcome:'已发送',text=v.message||'';
+  if(phone&&!['已接通','未接通'].includes(outcome))throw Error('请选择通话结果');
+  const results=g.items.map((t,i)=>({id:t.id,ruleId:t.ruleId,scenario:t.scenario,result:outcome==='已接通'?v['item'+i]?'已沟通':'未涉及':outcome}));
+  return {employeeId:actor(),customerId:g.items[0].customerId,method:g.method,at:Date.now(),ids:g.items.map(t=>t.id),items:g.items,results,outcome,text,note:v.note?.trim()||''};
+ }
+ function commitDispatch(g,v){
+  const raw=v3Storage.getItem(queueKey);
+  if(!raw)throw Error('任务已变化，请重新进入');
+  const queue=JSON.parse(raw),group=validate(g,state(),raw,v.abandon);
+  const ids=new Set(group.items.map(t=>t.id));
+  if(v.abandon){
+   const endedAt=Date.now();
+   for(const item of group.items){
+    const t=queue.pending.find(x=>x.id===item.id);
+    queue.ended.push({id:t.id,ruleId:t.ruleId,ruleName:item.label,nodeIndex:t.nodeIndex,customerId:t.customerId,employeeId:t.employeeId,
+     method:group.method,scenario:item.scenario,dueAt:t.dueAt,deadline:item.deadline,endedAt,reason:'员工放弃发送',expired:false,needsReview:false,
+     abandonedAt:endedAt,abandonGroup:group.items[0].id});
+   }
+  }else queue.contacts.push(receipt(group,v));
+  queue.pending=queue.pending.filter(t=>!ids.has(t.id));
+  if(v3Storage.getItem(queueKey)!==raw)throw Error('任务已更新，请重试');
+  v3Storage.setItem(queueKey,JSON.stringify(queue));
+ }
+ function commitStore(g,v,s){
+  const group=validate(g,s,undefined,v.abandon);
+  if(v.abandon){
+   const abandonedAt=Date.now(),first=group.items[0];
+   for(const item of group.items)Object.assign(R.task(s,item.id),{status:'cancelled',result:'已放弃发送',note:'员工放弃本次企微回访',abandonedAt,abandonGroup:first.id,draft:''});
+   if(s.staffExamples)(s.wecomExampleDays??={})[first.employeeId]=day(abandonedAt);
+   return first.profile.name+' · 放弃发送 '+group.items.length+' 项';
+  }
+  const r=receipt(group,v),c=R.cust(s,r.customerId);
+  const first=R.task(s,r.ids[0]);
+  for(const result of r.results){
+   const t=R.task(s,result.id);
+   Object.assign(t,{status:'done',result:result.result,sentAt:r.at,completedAt:r.at,note:r.note||result.result,recallReceipt:r});
+  }
+  if(r.text){
+   c.messages.push({id:R.id('out'),from:'agent',type:'text',text:r.text,at:r.at,source:'platform',actor:r.employeeId,taskId:first.id});
+   if(s.staffExamples)(s.wecomExampleDays??={})[r.employeeId]=day(r.at);
+  }
+  c.touches.push({at:r.at,kind:first.rule.kind,taskId:first.id});
+  c.notes.unshift({at:r.at,actor:r.employeeId,text:r.note||r.text||r.outcome,result:r.outcome});
+  c.updatedAt=r.at;c.unanswered++;
+  return c.name+' · '+r.method+' · '+r.outcome;
+ }
+ async function submit(abandon=false){
+  const chat=route.page==='recall-wecom',source=sheet,g=abandon?source?.abandonGroup:chat?chatTask:current;
+  if(busy||!g)return;
+  if(chat&&(g.method!=='企微发送'||!abandon&&(sheet||!$('#rv-wecom-message'))))return;
+  if(!chat&&(abandon||route.page!=='recall-tasks'||!sheet||g.method!=='打电话'))return;
+  const v=abandon?{abandon:true}:chat?{message:$('#rv-wecom-message').value.trim()}:sheetValues();
+  if(chat&&!abandon){
+   const issue=!v.message?'请填写企微消息':/\{(客户昵称|专属顾问|预约时间|门店名称|门店地址)\}/.test(v.message)?'请先补全消息中的变量':'';
+   if(issue){$('#rv-message-error').textContent=issue;$('#rv-wecom-message').focus();return}
+  }
+  busy=true;
+  try{
+   if(g.remote){
+    const run=()=>commitDispatch(g,v);
+    if(navigator.locks)await navigator.locks.request(queueKey,run);else run();
+   }else await R.change(abandon?'员工放弃企微发送':'员工执行回访',s=>commitStore(g,v,s));
+   if(chat){drafts.delete(JSON.stringify(g));chatQuery='';if(abandon&&sheet===source)closeSheet(true)}
+   else if(sheet===source){closeSheet(true);current=null;query=''}
+   refresh();toast(abandon?'已放弃发送':chat?'已模拟发送，回访记录已更新':'已保存通话结果');
+  }catch(e){if(sheet===source){refresh();err(e)}else toast(e.message)}
+  finally{busy=false}
+ }
+ return {page,sidebar,filterChats,chatBack,inChat:()=>chatParams().has('customer')&&!chatParams().has('id'),pickChat,switchChat,editMessage,askAbandon,moreExamples,tab,search,open,call,submit,badge,refresh};
+})();
 function state(){return R.get()}function visible(c){return c&&c.store===MG_STORE&&(advisor?R.staff.some(x=>x.id===advisor)&&c.owner===advisor:mgManager()||c.owner===mgView.employeeId)}function allowed(s,cid){const c=R.cust(s,cid);if(!visible(c))throw Error('当前岗位或门店无权操作此客户');return c;}
 function err(e){const el=$('#sheetError')||$('#rvm-error');if(el)el.textContent=e.message||e;toast(e.message||e)}
 async function change(label,fn){if(busy)return;busy=true;try{await R.change(label,fn);closeSheet(true);render();toast('已保存至本地示例');}catch(e){err(e)}finally{busy=false}}
 function card(c,html,actions=''){return `<section class="mg-card"><div class="mg-section-head"><h2>${E(c.name)}</h2>${tag(R.owner(c.owner),c.owner?'':'orange')}</div><p class="mg-muted">${E(c.phone)} · ${E(c.store)}</p>${html}${actions?`<div class="rvm-actions">${actions}</div>`:''}</section>`}
 function chat(cid){location.href='../企微/聊天移动.html#recall?customer='+encodeURIComponent(cid)}
-function render(){hideEmbeddedModules();const titles={'recall-manage':'门店回访管理','recall-profile':'维护客户档案','recall-opportunity':'回访商机','recall-risk':'回访风险处理','recall-customers':'回访客户'};document.title=titles[route.page]+' · 微动 V3';let html='';try{if(!R.isReady()){$('#app').innerHTML=subnav(titles[route.page])+`<main class="screen" id="screen"><div class="mg-page"><section class="mg-card"><p role="status">${E(R.storageError()||'正在读取回访数据…')}</p>${R.storageError()?btn('重新加载','RVM.load()'):''}</section></div></main>`;return;}const s=state();if(route.page==='recall-manage')html=mgManager()&&!advisor?manage(s):mgDenied();else if(route.page==='recall-customers')html=customers(s);else{const c=allowed(s,route.id);html=route.page==='recall-profile'?profile(s,c):route.page==='recall-opportunity'?opportunities(s,c):riskPage(s,c);}}catch(e){html=`<section class="mg-card"><p class="form-error">${E(e.message)}</p>${btn('返回工作台',"go('workbench')")}</section>`;}$('#app').innerHTML=subnav(titles[route.page])+`<main class="screen" id="screen"><div class="mg-page rvm-page">${html}<p id="rvm-error" class="form-error" role="alert"></p></div></main>`;}
+function render(){hideEmbeddedModules();const titles={'recall-tasks':'回访任务','recall-wecom':'企微回访','recall-manage':'门店回访管理','recall-profile':'维护客户档案','recall-opportunity':'回访商机','recall-risk':'回访风险处理','recall-customers':'回访客户'};document.title=titles[route.page]+' · 微动 V3';let html='';try{if(!R.isReady()){$('#app').innerHTML=subnav(titles[route.page])+`<main class="screen" id="screen"><div class="mg-page"><section class="mg-card"><p role="status">${E(R.storageError()||'正在读取回访数据…')}</p>${R.storageError()?btn('重新加载','RVM.load()'):''}</section></div></main>`;return;}const s=state();if(route.page==='recall-tasks')html=jobs.page(s);else if(route.page==='recall-wecom')html=jobs.sidebar(s);else if(route.page==='recall-manage')html=mgManager()&&!advisor?manage(s):mgDenied();else if(route.page==='recall-customers')html=customers(s);else{const c=allowed(s,route.id);html=route.page==='recall-profile'?profile(s,c):route.page==='recall-opportunity'?opportunities(s,c):riskPage(s,c);}}catch(e){html=`<section class="mg-card"><p class="form-error">${E(e.message)}</p>${btn('返回工作台',"go('workbench')")}</section>`;}$('#app').innerHTML=subnav(titles[route.page])+`<main class="screen" id="screen"><div class="mg-page ${['recall-tasks','recall-wecom'].includes(route.page)?'':'rvm-page'}">${html}<p id="rvm-error" class="form-error" role="alert"></p></div></main>`;}
 function manage(s){const cs=s.customers.filter(c=>visible(c)),ids=new Set(cs.map(c=>c.id)),ts=s.tasks.filter(t=>ids.has(t.cid)),now=Date.now(),m=R.metrics(s,undefined,MG_STORE);const tabs=[['tasks','执行管理'],['risks','风险待办'],['opps','商机进度']];let rows='';
- if(tab==='tasks'){const tasks=ts.filter(t=>{const c=R.cust(s,t.cid),open=!['done','cancelled','followup'].includes(t.status);return(!q||[c.name,R.owner(c.owner),t.goal].join(' ').includes(q))&&(filter==='全部'||filter==='未分配'&&!t.owner||filter==='超时'&&open&&t.due<now||filter==='待处理'&&open||filter==='已结束'&&['done','cancelled','followup'].includes(t.status));}).sort((a,b)=>Number(!!b.owner)-Number(!!a.owner)||a.due-b.due);rows=tasks.map(t=>{const c=R.cust(s,t.cid);return card(c,`<p>${E(t.goal)}</p><p class="mg-muted">${E(t.rule.name)} · ${E(R.status[t.status])}</p><p class="mg-muted">期限 ${R.date(t.due)}${t.due<now&&!['done','cancelled','followup'].includes(t.status)?' · 已超时':''}</p>${t.note?`<p>结论：${E(t.note)}</p>`:''}`,btn('查看详情',`RVM.detail('${t.id}')`)+btn(t.owner?'调整负责人':'分配顾问',`RVM.assign('${c.id}')`,'primary'));}).join('');}
+ if(tab==='tasks'){const tasks=ts.filter(t=>{const c=R.cust(s,t.cid),open=!['done','cancelled','followup'].includes(t.status);return(!q||[c.name,R.owner(c.owner),t.goal].join(' ').includes(q))&&(filter==='全部'||filter==='未分配'&&!t.owner||filter==='超时'&&open&&t.due<now||filter==='待处理'&&open||filter==='已结束'&&['done','cancelled','followup'].includes(t.status));}).sort((a,b)=>Number(!!b.owner)-Number(!!a.owner)||a.due-b.due);rows=tasks.map(t=>{const c=R.cust(s,t.cid);return card(c,`<p>${E(t.goal)}</p><p class="mg-muted">${E(t.rule.name)} · ${E(t.recallReceipt||t.abandonedAt?t.result:R.status[t.status])}</p><p class="mg-muted">期限 ${R.date(t.due)}${t.due<now&&!['done','cancelled','followup'].includes(t.status)?' · 已超时':''}</p>${t.note?`<p>结论：${E(t.note)}</p>`:''}`,btn('查看详情',`RVM.detail('${t.id}')`)+btn(t.owner?'调整负责人':'分配顾问',`RVM.assign('${c.id}')`,'primary'));}).join('');}
  if(tab==='risks')rows=s.risks.filter(r=>ids.has(r.cid)&&(filter==='已结束'?r.status==='closed':filter==='全部'||r.status!=='closed')&&(!q||[R.cust(s,r.cid).name,r.text,r.owner].join(' ').includes(q))).map(r=>card(R.cust(s,r.cid),`<p>${tag(r.grade,'orange')} ${r.status==='closed'?'已结案':r.respondedAt?'处理中':'首条待人工确认'}</p><p>${E(r.text)}</p><p class="mg-muted">${E(r.owner)} · ${R.date(r.at)}</p>`,btn('查看工单',`go('recall-risk','${r.cid}')`,'primary'))).join('');
  if(tab==='opps')rows=s.opportunities.filter(o=>ids.has(o.cid)&&(!q||[R.cust(s,o.cid).name,o.project,o.need].join(' ').includes(q))&&(filter==='全部'||filter==='已结束'&&['won','lost'].includes(o.status)||filter!=='已结束'&&!['won','lost'].includes(o.status))).map(o=>card(R.cust(s,o.cid),`<p>${E(o.project)} · ${stage[o.status]}</p><p class="mg-muted">${E(o.need)}</p><p>${o.status==='won'?money(o.amount-(o.refund||0)):'预约 '+R.date(o.bookingAt)}</p>`,btn('查看商机',`go('recall-opportunity','${o.cid}')`,'primary'))).join('');
  return `<section class="mg-card"><div class="mg-section-head"><h2>${E(MG_STORE)}</h2>${tag('本地示例')}</div><div class="rvm-metrics"><div><strong>${money(m.gmv)}</strong><small>本月老客到店GMV</small></div><div><strong>${ts.filter(t=>!t.owner&&!['done','cancelled'].includes(t.status)).length}</strong><small>待分配</small></div><div><strong>${ts.filter(t=>t.due<now&&!['done','cancelled','followup'].includes(t.status)).length}</strong><small>超时任务</small></div></div><p class="mg-muted">统计本地示例订单净实收；仅含到店老客，不含充值及待到店预约。</p>${btn('查看回访客户',"go('recall-customers')")}</section><div class="mg-tabs">${tabs.map(([v,n])=>`<button class="${tab===v?'active':''}" onclick="RVM.tab('${v}')">${n}</button>`).join('')}</div><section class="mg-card"><form class="rvm-filter" onsubmit="event.preventDefault();RVM.search(this)"><input name="q" placeholder="客户、顾问、事项" aria-label="搜索回访管理" value="${E(q)}"><select name="status" aria-label="任务状态">${(tab==='tasks'?['全部','待处理','未分配','超时','已结束']:['全部','待处理','已结束']).map(x=>`<option ${filter===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn" type="submit">搜索</button>${btn('重置','RVM.reset()')}</form></section>${rows||empty('暂无符合条件的记录')}`;
 }
-function customers(s){return `<section class="mg-card"><p>客户维护与业务办理</p><p class="mg-muted">顾问回访任务和客户沟通请进入独立的企微聊天入口。</p></section>`+s.customers.filter(visible).map(c=>card(c,`<p>${E(c.project)} · ${E(c.tier)}</p>`,btn('编辑档案',`go('recall-profile','${c.id}')`)+btn('商机与预约',`go('recall-opportunity','${c.id}')`))).join('');}
-function detail(id){const s=state(),t=R.task(s,id);if(!t)return;const c=allowed(s,t.cid);openSheet('回访任务详情',`<h3>${E(c.name)} · ${E(t.goal)}</h3><p class="mg-muted">${E(t.reason)}</p><div class="rvm-line">策略：${E(t.rule.name)} v${t.rule.version}</div><div class="rvm-line">计划：${R.date(t.at)}<br>期限：${R.date(t.due)}</div><div class="rvm-line">负责人：${E(R.owner(t.owner))}<br>执行状态：${E(R.status[t.status])}<br>发送状态：${t.sentAt?'已发送示例 · '+R.date(t.sentAt):'尚未发送'}</div><div class="rvm-line">结论：${E(t.note||'尚未登记')}</div><p class="mg-muted">任务执行、话术确认与结果登记在聊天端完成。</p>`,btn('关闭','closeSheet()')+btn('客户资料',`go('recall-profile','${c.id}')`,'primary'));}
+function customers(s){return `<section class="mg-card"><p>客户维护与业务办理</p><p class="mg-muted">工作台可查看本人待办并办理电话回访，企微消息请在客户会话侧边栏发送。</p></section>`+s.customers.filter(visible).map(c=>card(c,`<p>${E(c.project)} · ${E(c.tier)}</p>`,btn('编辑档案',`go('recall-profile','${c.id}')`)+btn('商机与预约',`go('recall-opportunity','${c.id}')`))).join('');}
+function detail(id){const s=state(),t=R.task(s,id);if(!t)return;const c=allowed(s,t.cid);openSheet('回访任务详情',`<h3>${E(c.name)} · ${E(t.goal)}</h3><p class="mg-muted">${E(t.reason)}</p><div class="rvm-line">策略：${E(t.rule.name)} v${t.rule.version}</div><div class="rvm-line">计划：${R.date(t.at)}<br>期限：${R.date(t.due)}</div><div class="rvm-line">负责人：${E(R.owner(t.owner))}<br>执行状态：${E(t.recallReceipt||t.abandonedAt?t.result:R.status[t.status])}<br>联系状态：${t.sentAt?E(t.recallReceipt?.outcome||'已发送')+' · '+R.date(t.sentAt):'尚未联系'}</div><div class="rvm-line">结论：${E(t.note||'尚未登记')}</div><p class="mg-muted">电话回访在工作台办理，企微消息在客户会话侧边栏发送。</p>`,btn('关闭','closeSheet()')+btn('客户资料',`go('recall-profile','${c.id}')`,'primary'));}
 function assign(cid){if(!mgManager()||advisor)return err('仅店长可调整负责人');const c=allowed(state(),cid);openSheet('调整回访负责人',`<p class="mg-muted">${E(c.name)}的所有未结束回访及接待归属将同步更新，历史执行人保留。</p>${selectRow('维护顾问','owner',R.staff.map(x=>x.name),R.owner(c.owner))}${textRow('调整原因','reason')}`,btn('取消','closeSheet()')+btn('确认调整',`RVM.saveAssign('${cid}')`,'primary'));}
 function saveAssign(cid){const v=sheetValues();if(!v.reason?.trim())return err('请填写调整原因');change('店长调整回访负责人',s=>{if(!mgManager()||advisor)throw Error('仅店长可分配');const c=allowed(s,cid),from=R.owner(c.owner),id=R.staff.find(x=>x.name===v.owner)?.id;if(!id)throw Error('请选择维护顾问');c.owner=id;c.updatedAt=Date.now();s.tasks.filter(t=>t.cid===cid&&!['done','cancelled','followup'].includes(t.status)).forEach(t=>t.owner=id);c.notes.unshift({at:Date.now(),actor:'manager',result:'负责人调整',text:from+' → '+v.owner+'；'+v.reason});return c.name+'：'+v.reason;});}
 function profile(s,c){return card(c,`<p class="mg-muted">编辑在V3提交，聊天侧客户档案同步展示。</p><form id="rvm-profile">${inputRow('姓名','name',c.name,'text',true)}${inputRow('联系电话','phone',c.phone)}${selectRow('会员等级','tier',['银卡','金卡','钻石卡'],c.tier)}${inputRow('偏好项目','project',c.project)}${textRow('服务备注','memory',c.memory)}${inputRow('客户标签','tags',c.tags.join('，'))}<p class="mg-muted">标签用中文逗号分隔；来源记为人工维护。</p>${selectRow('营销意愿','stop',['允许营销','停止营销','停止全部主动联系'],c.stop==='all'?'停止全部主动联系':c.stop?'停止营销':'允许营销')}${textRow('意愿依据','stopReason',c.stopReason)}<p class="mg-muted">恢复联系必须填写客户重新同意的依据；服务关怀不占营销次数。</p>${c.semantic.length?`<label class="pick-row"><input type="checkbox" name="confirmTags">确认当前语义标签（${c.semantic.map(x=>E(x.text)).join('、')}）</label>`:''}</form>`,btn('返回聊天',`RVM.chat('${c.id}')`)+btn('保存资料',`RVM.saveProfile('${c.id}')`,'primary'));}
@@ -2555,9 +3070,9 @@ function riskAction(id,close){const s=state(),r=s.risks.find(x=>x.id===id);if(!r
 function saveRisk(id,close){const v=sheetValues();if(!v.result.trim())return err('请填写处理内容');change(close?'回访风险结案':'回访风险跟进',s=>{const r=s.risks.find(x=>x.id===id);if(!r||r.status==='closed')throw Error('工单已结案或不存在');const c=allowed(s,r.cid);if(close&&!r.respondedAt)throw Error('首条回复尚未由人工确认，请先在聊天端联系客户');r.history.push({at:Date.now(),text:(close?'结案：':'内部跟进：')+v.result});if(close){r.status='closed';r.result=v.result;r.satisfaction=v.satisfaction;r.closedAt=Date.now();c.riskId='';c.updatedAt=Date.now();c.analysis={...c.analysis,level:'L2',reason:'风险已结案，后续沟通仍需人工确认'};}else{r.owner=v.owner;r.status='handling';}return r.id;});}
 window.addEventListener('rv-change',()=>{if(owns(route.page)&&!sheet&&route.page!=='recall-profile')render();});
 window.addEventListener('focus',()=>{if(owns(route.page)&&!sheet&&route.page!=='recall-profile')render();});
-async function load(){try{await R.ready();}catch{}if(owns(route.page))render();}
+async function load(){try{await R.ready();}catch{}if(owns(route.page))render();else if(route.page==='workbench')jobs.refresh();}
 load();
-return {load,actor:()=>advisor,pages,owns,render,chat,tab:v=>{tab=v;filter='全部';render()},search:f=>{const v=new FormData(f);q=v.get('q').trim();filter=v.get('status');render()},reset:()=>{q='';filter='全部';render()},detail,assign,saveAssign,saveProfile,newOpportunity,saveOpportunity,booking,saveBooking,visit,saveVisit,sale,saveSale,refund,saveRefund,lost,saveLost,riskAction,saveRisk};
+return {jobs,load,actor:()=>advisor,pages,owns,render,chat,tab:v=>{tab=v;filter='全部';render()},search:f=>{const v=new FormData(f);q=v.get('q').trim();filter=v.get('status');render()},reset:()=>{q='';filter='全部';render()},detail,assign,saveAssign,saveProfile,newOpportunity,saveOpportunity,booking,saveBooking,visit,saveVisit,sale,saveSale,refund,saveRefund,lost,saveLost,riskAction,saveRisk};
 })();
 
 
