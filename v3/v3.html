@@ -351,7 +351,38 @@ html, body, * {
 .dw-entry button svg,.dw-date svg{width:15px;height:15px}
 .dw-entry button>span:last-child,.dw-next{font-size:18px;line-height:17px;font-weight:400}
 .dw-next{color:var(--muted);flex:none}
-.dw-page .mg-tabs{margin-top:-12px;margin-bottom:4px}
+.dw-settings{display:flex;justify-content:flex-end;align-items:center;padding:8px 15px;color:var(--action)}
+.dw-settings svg{width:18px;height:18px}
+.dw-section .mg-section-head{margin:0;min-height:32px}
+.dw-switch,.dw-filters,.dw-selects{display:flex;align-items:center;gap:16px}
+.dw-switch button,.dw-filter{position:relative;padding:6px 1px 9px;white-space:nowrap;line-height:20px;font-size:12px;color:#6a7990}
+.dw-switch button[aria-pressed=true],.dw-filter[aria-pressed=true],.dw-filter-note{color:var(--action);font-weight:600}
+.dw-switch button[aria-pressed=true]:after{content:"";position:absolute;left:2px;right:2px;bottom:2px;height:2px;border-radius:2px;background:currentColor}
+.dw-filters{justify-content:space-between;border-bottom:1px solid var(--line);gap:6px}
+.dw-filters .dw-switch{gap:14px;flex-wrap:wrap;row-gap:0}
+.dw-filter{display:flex;align-items:center;justify-content:center;min-width:28px}
+.dw-filter svg{width:16px;height:16px}
+.dw-filter-note{padding:9px 0 0;text-align:left;font-weight:400;overflow-wrap:anywhere;max-width:100%}
+.dw-selects{gap:10px;margin:12px 0}
+.dw-selects .form-row{flex:1;margin:0;display:block}
+.dw-selects label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dw-selects select{width:100%;min-height:34px;font-size:12px;background:white}
+.dw-row.dw-employee{padding:13px 0}
+.dw-employee b{font-size:13px}
+.dw-role,.dw-state{font-size:11px;line-height:18px;color:#75839a}
+.dw-role{margin-left:5px}
+.dw-state{white-space:nowrap}
+.dw-columns{display:grid;align-items:center;text-align:left;grid-template-columns:1fr 1.45fr 46px 8px;gap:6px}
+.dw-columns>:nth-child(3){text-align:right}
+.dw-columns.dw-caption{display:grid;padding-bottom:7px;border-bottom:1px solid var(--line)}
+.dw-notes{flex-wrap:wrap;gap:2px 8px}
+.dw-step{display:inline-flex;align-items:center;gap:4px;margin-right:12px}
+.dw-passed{color:#189975}
+.dw-wait,.dw-main small.dw-wait{color:#c57812}
+.dw-issue,.dw-main small.dw-issue,.dw-metrics .dw-issue{color:#dc4656}
+.dw-date strong{min-width:0;overflow-wrap:anywhere}
+.dw-date>div{flex:none}
+@media(max-width:360px){.dw-filters .dw-switch{gap:10px}.dw-filters .dw-switch button{font-size:11px}.dw-step{margin-right:6px}}
 .dw-date{margin:0 3px 8px;min-height:36px;font-size:12px}
 .dw-date strong{font-size:13px}
 .dw-date>div{gap:3px}
@@ -360,47 +391,37 @@ html, body, * {
 .dw-date button:last-child svg{transform:rotate(180deg)}
 .dw-date button:disabled{opacity:.22}
 .dw-date label svg{color:var(--action)}
-.dw-metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:10px 0 2px}
+.dw-metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:4px 0}
 .dw-metrics>*{display:grid;gap:4px;text-align:center;color:#65738b;font-size:11px}
 .dw-metrics>*+*{border-left:1px solid var(--line)}
 .dw-metrics b{font-size:21px;line-height:26px;font-variant-numeric:tabular-nums;color:var(--ink)}
-.dw-metrics .dw-done{color:#0ba17e}.dw-metrics .dw-wait{color:var(--orange)}
-.dw-metrics .dw-issue,.dw-issue,.dw-warning .dw-heading b{color:#dc4656}
+.dw-metrics .dw-wait{color:#c57812}
 .dw-row{width:100%;padding:10px 0;text-align:left;line-height:19px;font-size:12px;overflow-wrap:anywhere}
 .dw-row+.dw-row,.dw-line+.dw-line{border-top:1px solid var(--line)}
 .dw-row:last-child{padding-bottom:2px}
 .dw-row strong{min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
-.dw-focus{padding:8px 0}
-.dw-focus i{width:6px;height:6px;border-radius:50%;background:#ff7b72}
-.dw-focus span:not(.dw-next){color:#75839a;font-size:11px;flex:1;min-width:0}
-.dw-focus strong{color:#da4854}
 .dw-main{flex:1;display:block;min-width:0}
-.dw-metric{gap:11px;padding:12px 0}
-.dw-metric .disc{align-self:flex-start;width:28px;height:28px;margin-top:3px}
+.dw-metric{gap:11px;padding:18px 0}
+.dw-metric .disc{align-self:flex-start;width:28px;height:28px;margin-top:1px}
 .dw-metric .disc svg{width:16px;height:16px}
 .dw-heading b,.dw-record b{font-size:13px}
-.dw-metric .dw-heading strong{color:var(--action);font-size:14px}
-.dw-heading:last-child,.dw-main small,.dw-heading small,.dw-caption,.dw-line span{color:#75839a;font-size:11px;font-weight:400;line-height:18px}
+.dw-metric .dw-heading strong{font-size:15px;color:var(--ink)}
+.dw-notes,.dw-main small,.dw-heading small,.dw-caption,.dw-line span{color:#75839a;font-size:11px;font-weight:400;line-height:18px}
 .dw-track,.dw-track i{display:block;height:4px;border-radius:4px;background:#edf1f9}
-.dw-track{margin:7px 0 5px}
+.dw-track{margin:9px 0 7px}
 .dw-track i{background:var(--blue)}
 .dw-main small,.dw-notice-line,.dw-caption{display:block;margin-top:4px;overflow-wrap:anywhere}
+.dw-main small:empty{display:none}
 .dw-line{padding:9px 0;line-height:19px;font-size:12px;align-items:baseline}
 .dw-line span{flex:none}
 .dw-line b{font-weight:400;text-align:right;overflow-wrap:anywhere;white-space:pre-wrap}
 .dw-notice{display:block;text-align:left;font-size:12px;line-height:20px;width:100%;color:var(--ink)}
 .dw-notice .dw-heading b{flex:1}
-.dw-warning{border-color:#ffd3d6;background:#fff9f9}
 .dw-body .mg-section-head{margin:15px 0 3px}
 .dw-body .mg-section-head:first-child{margin-top:0}
 .dw-body h2{font-size:14px}
 .dw-body .dw-line b{max-width:74%;text-align:left}
-.dw-search{margin:12px 0}
-.dw-search input,.dw-search select{min-width:0;font-size:12px;height:33px;padding:0 8px}
-.dw-search select{max-width:105px}
-.dw-search button{flex:none}
 .dw-low{margin:5px 0 8px;line-height:20px;color:#9b6616;font-size:12px}
-.dw-chips button[aria-pressed=true]{background:#eef3ff;color:var(--action);border-color:#c2d6ff}
 </style>
 </head>
 <body>
@@ -3963,7 +3984,7 @@ window.VPJ=(()=>{
  function render(){syncContext();
   if(route.page==='pj-learning'&&ui.role==='manager'){
    const q=new URLSearchParams(location.hash.split('?')[1]);
-   q.delete('role');q.delete('store');q.delete('storeId');q.set('view','learning');
+   q.delete('role');q.delete('store');q.delete('storeId');q.set('kind','study');
    history.replaceState(history.state,'','#store-daily?'+q);
    route={page:'store-daily',id:''};StoreDaily.render();return;
   }
@@ -3979,14 +4000,14 @@ window.VPJ=(()=>{
 
 
 
-/* 店务工作台：员工执行、异常明细、每日汇总共用同一份只读记录。 */
+/* 店务工作台按事项和员工查看同一份日工作记录。 */
 window.StoreDaily=(()=>{
  'use strict';
  const allowed=()=>mgManager()&&!RVM.actor()&&!new URLSearchParams(location.hash.split('?')[1]).has('advisor');
  const kinds={
   recall:['客户回访','phone','green','已执行','次'],
   record:['AI 录音','bars','sky','有效','次'],
-  study:['AI 训战','file','purple','已完成','人'],
+  study:['AI 学习日报','file','purple','已完成','人'],
   risk:['客户风险','chat','red','已结案','单']
  };
  const day=ms=>RV.date(ms,true),short=ms=>RV.date(ms).slice(5),dateAt=(date,n)=>new Date(Date.parse(date+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
@@ -4021,7 +4042,7 @@ window.StoreDaily=(()=>{
      const late=missed.some(x=>x.deadline<time())||d&&d.score==null&&time()>=date+' 23:00';
      const done=(!d||d.score!=null)&&!missed.length;
      const msg=[d?.missing,missed.length?'待完成补强 '+missed.length+' 项':''].filter(Boolean).join(' · ');
-     add('study',e.id,e.name+' · '+e.job,done?'done':late?'late':d?.note==='需重交'?'issue':'wait',done?'已完成':late?'已逾期':e.started?'学习中':'未学习',
+     add('study',e.id,e.name+' · '+e.job,done?'done':late?'late':d?.note==='需重交'||warn(e)?'issue':'wait',done?'已完成':late?'已逾期':e.started?'学习中':'未学习',
       msg||('已完成'+(d?.score!=null?' · 综合 '+d.score+' 分':'')),[],{learn:e,link:['pj-person',e.id,'查看训战记录']});
     }
     for(const r of e.records){
@@ -4119,108 +4140,159 @@ window.StoreDaily=(()=>{
  }
  function chooseDate(value){
   if(value&&value>mgDay())return toast('请选择今天或更早的日期');
-  update({date:value===mgDay()?'':value,filter:'',mode:'',query:'',job:'',staff:''});
- }
- function chips(key,options){
-  const active=params().get(key)||'';
-  return `<div class="vai-chips dw-chips">${options.map(([value,title])=>`<button aria-pressed="${value===active}" onclick="StoreDaily.filter('${key}','${value}')">${esc(title)}</button>`).join('')}</div>`;
+  update({date:value===mgDay()?'':value,filter:'',mode:'',query:'',job:'',staff:'',employee:''});
  }
  function goReport(region=false,date=mgDay(),filter=''){
-  if(!region&&isBoard()){
-   update({view:'learning',kind:'',who:'',mode:'',filter,staff:'',job:'',query:''},!!params().get('kind'));
-   return;
-  }
-  const q=new URLSearchParams(region?{role:'region'}:{view:'learning'});
+  const q=new URLSearchParams(region?{role:'region'}:{kind:'study'});
   if(date!==mgDay())q.set('date',date);
   if(filter)q.set('filter',filter);
   history.replaceState({...history.state,offset:$('#screen')?.scrollTop},'');
   historyDepth++;location.hash=(region?'#pj-learning?':'#store-daily?')+q;
  }
  let model=null;
- const lists={alerts:'重点关注',waiting:'待完成事项'};
- const openKind=(kind,who='',filter='')=>update({kind,who,filter,mode:''},true);
- function overview(m){
-  const people=m.staffRows;
-  const labels=[['','有任务',people.length],['done','已完成',count(people,e=>e.state==='done')],['wait','待完成',count(people,e=>['check','wait'].includes(e.state))],['issue','有异常',count(people,e=>['late','issue'].includes(e.state))]];
-  const summary=panel(head('员工概况',action('每日汇总',"StoreDaily.tab('summary')"))+`<div class="dw-metrics">${labels.map(([key,label,n])=>`<button onclick="StoreDaily.staff('${key}')"><b class="dw-${key}">${n}</b>${label}</button>`).join('')}</div>`);
-  const alerts=['risk','recall','record','study'].map(k=>[k,m.groups[k].filter(flagged)]).filter(([,rows])=>rows.length);
-  const focus=alerts.length?panel(head('重点关注',action('全部 '+count(m.items,flagged)+' 项',"StoreDaily.kind('alerts')"))+alerts.map(([k,rows])=>{
-   const labels=[...new Set(rows.map(r=>r.state==='late'&&r.important?'重要回访已过期':r.label))].slice(0,2).join('、');
-   return `<button class="dw-row dw-focus" onclick="StoreDaily.kind('${k}','','alert')"><i></i><b>${kinds[k][0]}</b><span>${esc(labels)}</span><strong>${rows.length}</strong>${arrow}</button>`
-  }).join('')):'';
-  return summary+focus+learningPrompt(m.learning,m.date)+panel(head('工作检查',action('员工执行',"StoreDaily.tab('staff')"))+Object.entries(m.groups).map(([k,rows])=>{
-   const [title,ic,color,verb,unit]=kinds[k],a=stats(rows);
-   const details=k==='record'?['缺失 '+count(rows,r=>r.label==='缺少录音'),'无效 '+count(rows,r=>r.label==='录音无效'),'分析中 '+count(rows,r=>r.state==='check')]:k==='recall'?['待执行 '+a.wait,'已过期 '+a.late,'放弃 '+count(rows,r=>r.label==='放弃发送')]:['待完成 '+a.wait,'异常 '+a.alert];
-   return `<button class="dw-row dw-metric" onclick="StoreDaily.kind('${k}')"><span class="disc ${color}">${icon(ic)}</span>
-    <span class="dw-main"><span class="dw-heading"><b>${title}</b><strong>${a.rate}</strong></span>
-     <span class="dw-track"><i style="width:${a.total?a.rate:'0'}"></i></span>
-     <span class="dw-heading"><span>${a.total?verb+' '+a.done+'/'+a.total+' '+unit:'暂无记录'}</span><span>${details.filter(t=>!t.endsWith(' 0')).join(' · ')}</span></span>
-    </span>${arrow}</button>`;
-  }).join(''))+panel(head('重点关注员工',action('全部员工',"StoreDaily.tab('staff')"))+(people.filter(e=>e.rows.some(flagged)).slice(0,3).map(e=>`<button class="dw-row" onclick="StoreDaily.person('${e.id}')"><b>${esc(e.name)}</b><span class="dw-main">${esc(e.job)}</span>${badge(count(e.rows,flagged)+' 项关注','red')}${arrow}</button>`).join('')||'暂无异常员工'));
+ const openKind=(kind,who='')=>update({kind,who,filter:'',mode:'',employee:''},true);
+ const employeeStatus=e=>e.state==='late'?'issue':e.state==='check'?'wait':e.state;
+ const metrics=entries=>panel(`<div class="dw-metrics">${entries.map(([title,n,tone])=>`<div><b class="${n&&tone?'dw-'+tone:''}">${n}</b>${title}</div>`).join('')}</div>`);
+ function overview(m,byStaff){
+  const views=`<div class="dw-switch" role="group" aria-label="查看方式">${[['home','按事项'],['staff','按员工']].map(([key,name])=>
+   `<button aria-pressed="${byStaff===(key==='staff')}" onclick="StoreDaily.view('${key}')">${name}</button>`).join('')}</div>`;
+  return panel(`<div class="dw-section">${head('工作检查',views)}</div>`+(byStaff?staffPage(m):Object.entries(m.groups).map(([key,rows])=>metricRow(key,rows,m.learning)).join('')));
+ }
+ function parts(pairs){
+  return pairs.filter(([,n])=>n).map(([text,n,tone])=>`<span class="${tone?'dw-'+tone:''}">${text} ${n}</span>`).join('　');
+ }
+ function breakdown(key,rows){
+  const a=stats(rows),number=t=>count(rows,r=>r.label===t);
+  if(key==='recall')return parts([['待执行',a.wait],['逾期',a.late,'issue'],['放弃',number('放弃发送'),'issue'],['需跟进',count(rows,r=>r.follow),'wait']]);
+  if(key==='record')return parts([['缺失',number('缺少录音'),'issue'],['无效',number('录音无效'),'issue'],['分析中',count(rows,r=>r.state==='check')]]);
+  if(key==='risk')return parts([['响应超时',a.late,'issue'],['待响应',number('待响应'),'wait'],['处理中',number('处理中')]]);
+  return '';
+ }
+ function metricRow(key,rows,learning){
+  const [title,ic,color,verb,unit]=kinds[key];
+  let {done,total,rate}=stats(rows),note=breakdown(key,rows);
+  if(key==='study'){
+   const g=groups(learning);
+   done=g.finished.length;total=g.assigned.length;rate=g.rate;
+   note=parts([['学习中',total-done-g.none.length],['未学',g.none.length,g.warnings.length?'issue':'wait']]);
+  }
+  return `<button class="dw-row dw-metric" onclick="StoreDaily.kind('${key}')">
+   <span class="disc ${color}">${icon(ic)}</span>
+   <span class="dw-main"><span class="dw-heading"><b>${title}</b><strong>${rate}</strong></span>
+    <span class="dw-track"><i style="width:${total?rate:'0'}"></i></span>
+    <span class="dw-heading dw-notes"><span>${total?verb+' '+done+'/'+total+' '+unit:key==='study'?'无必学任务':'暂无记录'}</span>${note?`<span>${note}</span>`:''}</span>
+   </span>${arrow}</button>`;
+ }
+ function staffNote(e){
+  const rows=e.rows,notes=[];
+  const labels={recall:'回访',record:'录音',risk:'风险'};
+  for(const key of ['risk','recall','record']){
+   const group=rows.filter(r=>r.kind===key);
+   if(!group.length)continue;
+   for(const label of new Set(group.filter(flagged).map(r=>r.label))){
+    const prefix=label.includes(labels[key])?'':labels[key];
+    notes.push(prefix+label+' '+count(group,r=>r.label===label)+' 项');
+   }
+  }
+  const study=rows.find(r=>r.learn);
+  if(study&&flagged(study))notes.push(warn(study.learn)?'连续 '+study.learn.streak+' 天未学习':study.info||study.label);
+  if(notes.length)return notes.join(' · ');
+  const pending=rows.filter(r=>r.state==='wait'&&!r.learn);
+  if(pending.length)notes.push('回访待执行 '+pending.length+' 项');
+  if(study?.state==='wait')notes.push(study.learn.started?study.info:'尚未学习');
+  if(e.rows.some(r=>r.state==='check'))notes.push('录音分析中');
+  return notes.join(' · ');
  }
  function staffPage(m){
   const q=params(),job=q.get('job'),f=q.get('staff'),words=q.get('query')||'';
-  const roles=[...new Set(m.staffRows.map(e=>e.job))];
-  const people=m.staffRows.filter(e=>(!words||e.name.includes(words))&&(!job||job===e.job)&&(!f||(f==='issue'?['late','issue'].includes(e.state):f==='wait'?['check','wait'].includes(e.state):f===e.state)));
-  const form=`<form class="search-row dw-search" onsubmit="event.preventDefault();StoreDaily.filter('query',this.elements.words.value.trim())"><input type="search" name="words" aria-label="员工姓名" placeholder="搜索员工姓名" value="${esc(words)}" onsearch="StoreDaily.filter('query',this.value.trim())"><select aria-label="岗位" onchange="StoreDaily.filter('job',this.value)"><option value="">全部岗位</option>${roles.map(j=>`<option ${job===j?'selected':''}>${esc(j)}</option>`).join('')}</select><button class="btn primary">搜索</button></form>`;
-  return form+chips('staff',[['','全部'],['issue','有异常'],['late','有逾期'],['wait','待完成'],['done','已完成']])+(people.map(e=>panel(head(e.name+' · '+e.job,badge(status[e.state],tone(e.state)))+Object.entries(kinds).map(([key,[name]])=>{
+  const people=m.staffRows.filter(e=>(!words||e.name.includes(words))&&(!job||job===e.job)&&(!f||employeeStatus(e)===f));
+  const nav=filters('staff',[['','全部'],['issue','有异常'],['wait','待完成'],['done','已完成']],job||words)+
+   (job||words?`<button class="dw-filter-note" onclick="StoreDaily.clearPeople()">${esc([words,job].filter(Boolean).join(' · '))} ×</button>`:'');
+  return nav+(people.map(e=>`<button class="dw-row dw-employee" onclick="StoreDaily.person('${e.id}')">
+    <span class="dw-main"><b>${esc(e.name)}</b> <span class="dw-role">${esc(e.job)}</span><small>${esc(staffNote(e))}</small></span>
+    ${tagStatus(status[e.state],e.state)}${arrow}</button>`).join('')||empty('没有符合条件的员工','users'));
+ }
+ const tagStatus=(text,state)=>`<span class="dw-state dw-${state==='late'?'issue':state}">${esc(text)}</span>`;
+ function personPage(m,id){
+  const e=m.people.get(id);
+  if(!e?.rows.length)return panel(empty('该员工当日暂无任务','users'));
+  return panel(Object.entries(kinds).map(([key,[name]])=>{
    const rows=e.rows.filter(r=>r.kind===key);
    if(!rows.length)return '';
-   const a=stats(rows),hint=a.late?'逾期 '+a.late:a.alert?'关注 '+a.alert:a.wait?'待完成 '+a.wait:a.done===a.total?'已完成':'分析中';
-   return `<button class="dw-row" onclick="StoreDaily.kind('${key}','${e.id}')"><span class="dw-main">${name}</span><b>${a.done} / ${a.total}</b>${badge(hint,a.alert?'red':a.wait?'gold':a.done===a.total?'green':'blue')}${arrow}</button>`;
-  }).join(''))).join('')||empty('没有符合条件的员工','users'))+action('重置筛选',"StoreDaily.staff('')");
+   const a=stats(rows),entry=rows[0],learning=entry.learn;
+   const onClick=learning?`StoreDaily.study(${entry.index})`:`StoreDaily.kind('${key}','${id}')`;
+   const hint=learning?esc(learning.score!=null?'综合 '+learning.score+' 分 · '+learning.match.label:entry.info):breakdown(key,rows);
+   return `<button class="dw-row dw-employee" onclick="${onClick}"><span class="dw-main"><b>${name}</b>
+    ${hint?`<small>${hint}</small>`:''}</span>
+    ${learning?tagStatus(entry.label,entry.state):`<b>${a.done} / ${a.total}</b>`}${arrow}</button>`;
+  }).join(''));
  }
- function employeeList(m,key,rows,fromSummary=false){
-  const byEmployee=new Map(),filtered=!!params().get('filter');
+ function employeeList(m,key,rows){
+  const byEmployee=new Map();
   for(const r of rows){
    if(!byEmployee.has(r.id))byEmployee.set(r.id,[]);
    byEmployee.get(r.id).push(r);
   }
   const order=group=>Math.min(...group.map(r=>flagged(r)?Math.min(rank[r.state],1):rank[r.state]));
   const sorted=[...byEmployee.entries()].sort(([,a],[,b])=>order(a)-order(b)||count(b,flagged)-count(a,flagged)||b.length-a.length);
-  return sorted.map(([id,group])=>{
-   const e=m.people.get(id),a=stats(group),focus=Object.hasOwn(lists,key);
-   const note=focus?[...new Set(group.map(r=>kinds[r.kind][0]))].join('、'):
-    [...new Set(group.map(r=>r.label))].map(label=>label+' '+count(group,r=>r.label===label)).join(' · ');
-   const result=focus||filtered?a.total+' 项':kinds[key][3]+' '+a.done+'/'+a.total;
-   const go=fromSummary?`StoreDaily.kind('${key}','${id}')`:key==='study'?`StoreDaily.study(${group[0].index})`:`StoreDaily.selectStaff('${id}')`;
-   return `<button class="dw-row dw-employee" onclick="${go}">
-    <span class="dw-main"><b>${esc(e?.name||'未分配')}</b>${e?'　'+esc(e.job):''}
-     <small>${esc(note)}</small></span>${badge(result,a.alert?'red':a.wait?'gold':a.done===a.total?'green':'blue')}${arrow}</button>`;
-  }).join('');
+  const verb={recall:'执行',record:'有效',risk:'结案'}[key];
+  return `<div class="dw-columns dw-caption"><span>员工</span><span>${verb}情况</span><span>${verb}率</span></div>`+
+   sorted.map(([id,group])=>{
+    const e=m.people.get(id),a=stats(group),note=breakdown(key,group);
+    return `<button class="dw-row dw-employee dw-columns" onclick="StoreDaily.selectStaff('${id}')">
+     <span class="dw-main"><b>${esc(e?.name||'未分配')}</b>${e?`<small>${esc(e.job)}</small>`:''}</span>
+     <span class="dw-main"><b>${a.done} / ${a.total}</b>${note?`<small>${note}</small>`:''}</span>
+     <strong>${a.rate}</strong>${arrow}</button>`;
+   }).join('');
  }
- function summaryPage(m){
-  const staff=m.staffRows;
-  const detail=Object.entries(m.groups).map(([k,rows])=>{
-   const a=stats(rows);
-   return `<button class="dw-row" onclick="StoreDaily.kind('${k}')"><b class="dw-main">${kinds[k][0]}</b><span>${a.total?kinds[k][3]+' '+a.done+'/'+a.total:'暂无记录'}</span><strong>${a.rate}</strong>${arrow}</button>`;
-  }).join('');
-  const byStatus=(key,rows)=>panel(head(lists[key],badge(rows.length+' 项',!rows.length?'green':key==='alerts'?'red':'gold'))+
-   (rows.length?employeeList(m,key,rows,true):'暂无记录'));
-  return panel(head('店务日报',badge(m.date,'blue'))+`<p>有任务 ${staff.length} 人，全部完成 ${count(staff,e=>e.state==='done')} 人，需关注 ${count(staff,e=>e.rows.some(flagged))} 人。</p>`+detail)+
-   byStatus('alerts',m.items.filter(flagged))+byStatus('waiting',m.items.filter(r=>r.state==='wait'))+learningPrompt(m.learning,m.date);
+ function filters(key,options,extra=false,more=true){
+  const active=params().get(key)||'';
+  return `<div class="dw-filters"><div class="dw-switch" role="group" aria-label="状态">${options.map(([value,title])=>`<button aria-pressed="${value===active}" onclick="StoreDaily.filter('${key}','${value}')">${esc(title)}</button>`).join('')}</div>
+   ${more?`<button class="dw-filter" aria-label="筛选" aria-pressed="${!!extra}" onclick="StoreDaily.options()">${icon('filter')}</button>`:''}</div>`;
  }
- function rowButton(r,mixed){
-  const description=(mixed?kinds[r.kind][0]+' · ':'')+r.info;
-  return `<button class="dw-row dw-record" onclick="StoreDaily.detail(${r.index})"><span class="dw-main"><b>${esc(r.title)}</b><small>${esc(description)}</small></span>${badge(r.label,r.follow?'gold':tone(r.state))}${arrow}</button>`;
+ function select(label,key,options){
+  const v=params().get(key)||'';
+  return `<div class="form-row"><label for="dw-${key}">${label}</label><select id="dw-${key}" name="${key}">${options.map(([value,title])=>`<option value="${esc(value)}" ${value===v?'selected':''}>${esc(title)}</option>`).join('')}</select></div>`;
+ }
+ const channels=[['','全部渠道'],['电话','电话'],['企微','企微']];
+ const learningFilters=[['','全部'],['optional','自主学习'],['unused','未发现应用'],['used','已应用'],['unknown','待验证'],['warn','连续未学']];
+ function options(){
+  const q=params(),key=q.get('kind');
+  let html='';
+  if(!isBoard()||key==='study'||q.get('view')==='learning'){
+   html=select('学习情况','filter',learningFilters);
+  }else if(key){
+   html=select('回访渠道','mode',channels);
+  }else{
+   const roles=[...new Set(model.staffRows.map(e=>e.job))];
+   html=`<div class="form-row"><label for="dw-name">员工姓名</label><input name="query" id="dw-name" value="${esc(q.get('query')||'')}" placeholder="请输入姓名"></div>`+select('岗位','job',[['','全部岗位'],...roles.map(r=>[r,r])]);
+  }
+  openSheet('筛选',`<form id="dwFilters" onsubmit="event.preventDefault();StoreDaily.apply()">${html}</form>`,btn('重置','StoreDaily.apply(true)')+btn('确定','StoreDaily.apply()','primary'));
+ }
+ function apply(reset=false){
+  const data=Object.fromEntries([...new FormData($('#dwFilters'))].map(([key,value])=>[key,reset?'':value.trim()]));
+  closeSheet(true);update(data);
  }
  function itemPage(m,key){
-  const q=params(),who=q.get('who'),mode=q.get('mode'),filter=q.get('filter'),isRecall=key==='recall',mixed=Object.hasOwn(lists,key);
-  const rows=key==='alerts'?m.items.filter(flagged):key==='waiting'?m.items.filter(r=>r.state==='wait'):m.groups[key];
-  const base=rows.filter(r=>(!who||who===r.id)&&(!isRecall||!mode||mode===r.method));
-  const a=stats(base);
-  const list=base.filter(r=>mixed||!filter||(filter==='alert'?flagged(r):filter===r.state)).sort((a,b)=>rank[a.state]-rank[b.state]||Number(!!b.important)-Number(!!a.important));
-  const title=mixed?lists[key]:kinds[key][0],name=m.people.get(who)?.name||'未分配';
-  const people=new Set(list.filter(r=>m.people.has(r.id)).map(r=>r.id));
-  const label=who?name+' · '+title:'员工执行';
-  const amount=(!who?people.size+' 人 · ':'')+list.length+' 项';
-  return panel(head(label,badge(amount,'blue'))+
-    (isRecall?chips('mode',[['','全部渠道'],['电话','电话'],['企微','企微']]):'')+
-    (!mixed?chips('filter',[['','全部'],['alert','关注 '+a.alert],['wait','待完成 '+a.wait],['done',kinds[key][3]+' '+a.done],...(key==='record'?[['check','分析中']]:[])]):'')+
-    (isRecall?'<p class="mg-muted">合并回访按一次执行统计。未接通或有事项未沟通的记录同时列入关注。</p>':'')+
-    (key==='record'?'<p class="mg-muted">按已发生的接待统计，包含独立的录音异常示例。分析中的录音单独列出。</p>':'')+
-    (key==='study'?action('查看学习日报',"StoreDaily.goReport(false,'"+m.date+"')"):'')+
-    (list.length?(who?list.map(r=>rowButton(r,mixed)).join(''):employeeList(m,key,list)):empty('暂无符合条件的记录')));
+  const q=params(),who=q.get('who'),mode=q.get('mode'),isRecall=key==='recall';
+  const chosen=who||q.get('employee');
+  const base=m.groups[key].filter(r=>(!chosen||chosen===r.id)&&(!isRecall||!mode||mode===r.method));
+  const a=stats(base),num=label=>count(base,r=>r.label===label);
+  if(!who){
+   const top=key==='recall'?[['应回访',a.total],['已执行',a.done],['待执行',a.wait,'wait'],[num('放弃发送')?'过期或放弃':'已过期',a.late+num('放弃发送'),'issue']]:
+    key==='record'?[['应录音',a.total],['有效录音',a.done],['缺失',num('缺少录音'),'issue'],['无效',num('录音无效'),'issue']]:
+    [['风险工单',a.total],['已结案',a.done],['待处理',a.total-a.done-a.late,'wait'],['响应超时',a.late,'issue']];
+   const employees=[...new Set(m.groups[key].map(r=>r.id))];
+   const selection=`<div class="dw-selects" onchange="StoreDaily.filter(event.target.name,event.target.value)">${isRecall?select('回访渠道','mode',channels):''}${select('员工','employee',[['','全部员工'],...employees.map(id=>[id,m.people.get(id)?.name||'未分配'])])}</div>`;
+   return metrics(top)+selection+panel(base.length?employeeList(m,key,base):empty('暂无符合条件的记录'));
+  }
+  const filter=q.get('filter')||'';
+  const options=[['','全部 '+base.length],['wait','待执行 '+a.wait],['late','逾期 '+a.late],['done','已执行 '+a.done]];
+  if(num('放弃发送'))options.splice(3,0,['issue','放弃 '+num('放弃发送')]);
+  const sets=key==='recall'?options:key==='record'?[['','全部'],['issue','缺失或无效'],['check','分析中'],['done','有效']]:[['','全部'],['late','响应超时'],['issue','待处理'],['done','已结案']];
+  const list=base.filter(r=>!filter||(filter==='alert'?flagged(r):filter===r.state)).sort((a,b)=>rank[a.state]-rank[b.state]||Number(!!b.important)-Number(!!a.important));
+  return panel(filters('filter',sets,mode,isRecall)+(mode?`<span class="dw-caption">${esc(mode)}回访</span>`:'')+
+   (list.map(r=>`<button class="dw-row dw-record" onclick="StoreDaily.detail(${r.index})"><span class="dw-main"><b>${esc(r.title)}</b><small>${esc(r.info)}</small></span>${tagStatus(r.label,r.follow?'wait':r.state)}${arrow}</button>`).join('')||empty('暂无符合条件的记录')));
  }
  function source(link,date){
   const [p,id]=link;
@@ -4258,14 +4330,14 @@ window.StoreDaily=(()=>{
   return {assigned,finished,none,rate:percent(finished.length,assigned.length),unused:rows.filter(e=>e.match.state==='unused'),warnings:assigned.filter(warn)};
  };
  const names=rows=>rows.map(e=>e.name).join('、')||'无';
- function learningPrompt(rows,date,push=false){
+ function learningPrompt(rows,date){
   const g=groups(rows);
   if(!g.assigned.length&&!rows.some(e=>e.started))return '';
   return `<button class="mg-card dw-notice" onclick="StoreDaily.goReport(false,'${date}')">
-    <span class="dw-heading"><b>${push?'今日学习提醒':'AI 学习检查'}</b>${push?badge('钉钉推送预览','blue'):badge('完成 '+g.finished.length+'/'+g.assigned.length,'blue')}${arrow}</span>
-    ${push?`<span class="dw-caption">${date} · 应学 ${g.assigned.length} 人，已完成 ${g.finished.length} 人</span>`:''}
-    <span class="dw-notice-line">${g.none.length?`<strong class="dw-issue">未学习 ${g.none.length} 人</strong>　${esc(names(g.none))}`:'暂无未学习员工'}</span>
-    ${g.unused.length||g.warnings.length?`<span class="dw-caption">${[g.unused.length?'未发现应用 '+names(g.unused):'',g.warnings.length?'连续未学 '+names(g.warnings):''].filter(Boolean).map(esc).join('　')}</span>`:''}
+    <span class="dw-heading"><b>今日学习提醒</b>${badge('钉钉推送预览','blue')}${arrow}</span>
+    <span class="dw-caption">${date} · 应学 ${g.assigned.length} 人，已完成 ${g.finished.length} 人</span>
+    <span class="dw-notice-line">${g.none.length?`<strong class="dw-issue">未学习 ${g.none.length} 人</strong>　${esc(g.none.map(e=>warn(e)?e.name+'（连续 '+e.streak+' 天）':e.name).join('、'))}`:'暂无未学习员工'}</span>
+    ${g.unused.length?`<span class="dw-caption">未发现应用 ${esc(names(g.unused))}</span>`:''}
    </button>`;
  }
  function storeRank(rows){
@@ -4290,7 +4362,7 @@ window.StoreDaily=(()=>{
   if(!allowed())return '';
   try{
    const rows=VPJ.dailyWork(mgDay(),region);
-   if(!region)return learningPrompt(rows,mgDay(),true);
+   if(!region)return learningPrompt(rows,mgDay());
    const list=storeRank(rows).filter(s=>s.value>=0);
    const low=list.filter(s=>s.value===list.at(-1)?.value);
    return `<button class="mg-card dw-notice" onclick="StoreDaily.goReport(true)"><span class="dw-heading"><b>区域学习日报</b>${badge('钉钉推送预览','blue')}${arrow}</span><span class="dw-notice-line">${low.length?(low.length===list.length?'各店完成率持平 ':'完成率最低　'+esc(names(low))+' ')+low[0].rate:'今日暂无必学任务'}</span><span class="dw-caption">查看各店完成率排名</span></button>`;
@@ -4323,21 +4395,28 @@ window.StoreDaily=(()=>{
  }
  function learningList(scope){
   const g=groups(scope),filter=params().get('filter')||'';
-  const opts=[['','全部'],['none','未学习'],['started','学习中'],['done','已完成'],['optional','自主学习'],['unused','未发现应用'],['used','已应用'],['unknown','待验证'],['warn','连续未学']];
-  const matches=e=>!filter||({none:e.required&&!e.started,started:e.required&&e.started&&e.score==null,done:e.required&&e.score!=null,optional:!e.required&&e.started,warn:warn(e)})[filter]||e.match.state===filter;
-  learningRows=scope.filter(e=>(e.required||e.started)&&matches(e)).sort((a,b)=>Number(warn(b))-Number(warn(a))||Number(a.started)-Number(b.started)||Number(b.match.state==='unused')-Number(a.match.state==='unused'));
-  const summary=panel(head('学习概况',action('预警设置 · '+limit()+' 天','StoreDaily.threshold()'))+
-    `<div class="dw-metrics">${[['应学',g.assigned.length],['已完成',g.finished.length],['未学习',g.none.length],['完成率',g.rate]].map(([t,n])=>`<div><b class="${t==='未学习'?'dw-issue':''}">${n}</b>${t}</div>`).join('')}</div>`+
-    line('未学习',names(g.none))+line('未发现应用',names(g.unused))+(g.warnings.length?line('连续未学习',names(g.warnings)):'')+
-    '<p class="mg-muted">按必学任务统计。听完指定录音、笔记通过并完成陪练计为完成。实战应用采用学完后的接待转写做关键词匹配演示，缺少可判断的录音时列为待验证。</p>');
-  return summary+chips('filter',opts)+(learningRows.map((e,i)=>{
-   const result=!e.required?'自主学习':e.score!=null?'已完成':e.started?'学习中':'未学习';
-   return `<button class="mg-card dw-notice ${warn(e)?'dw-warning':''}" onclick="StoreDaily.learn(${i})">
-    <span class="dw-heading"><b>${esc(e.name)}　<small>${esc(e.job)}</small></b>${badge(warn(e)?'连续 '+e.streak+' 天未学':result,warn(e)?'red':e.score!=null?'green':'gold')}${arrow}</span>
-    <span class="dw-notice-line">听录音 ${e.listen.length} 条　笔记 ${esc(e.note?.score!=null?e.note.score+' 分':e.training?.note||'未提交')}　陪练 ${e.exercises.reduce((n,x)=>n+x.rounds,0)} 轮</span>
-    ${e.score!=null?`<span class="dw-caption">${esc(e.match.dim)}　${badge(e.match.label,e.match.state==='used'?'green':e.match.state==='unused'?'gold':'')}</span>`:''}
-   </button>`;
-  }).join('')||empty('暂无符合条件的员工','users'));
+  const state=e=>!e.required?'optional':!e.started?'none':e.score==null?'started':'done';
+  const labels={optional:'自主学习',none:'未学习',started:'学习中',done:'已完成'};
+  const other=learningFilters.find(([key])=>key===filter&&key);
+  const matches=e=>!filter||state(e)===filter||e.match.state===filter||filter==='warn'&&warn(e);
+  const order=e=>warn(e)?0:state(e)==='none'?1:state(e)==='started'?2:e.match.state==='unused'?3:4;
+  learningRows=scope.filter(e=>(e.required||e.started||e.extra.length)&&matches(e)).sort((a,b)=>order(a)-order(b));
+  const summary=metrics([['应学习',g.assigned.length],['已完成',g.finished.length],['学习中',g.assigned.length-g.finished.length-g.none.length],['未学习',g.none.length,g.warnings.length?'issue':'wait']]);
+  const nav=filters('filter',[['','全部'],['none','未学习'],['started','学习中'],['done','已完成']],!!other);
+  const active=other?`<button class="dw-filter-note" onclick="StoreDaily.filter('filter','')">${other[1]} ×</button>`:'';
+  const list=learningRows.map((e,i)=>{
+   const progress=state(e);
+   const info=progress==='none'?(warn(e)?'连续 '+e.streak+' 天未学习':''):e.training?
+     [['听录音',e.training.listen>=95],['复盘',e.note?.status==='passed'],['陪练',e.training.practice]].map(([label,done])=>
+      `<span class="dw-step">${label} <span aria-label="${done?'已完成':'未完成'}" class="${done?'dw-passed':''}">${done?'✓':label==='听录音'&&e.training.listen>0?Math.floor(e.training.listen)+'%':'—'}</span></span>`).join(''):
+     '听录音 '+e.listen.length+' 条 · 陪练 '+e.exercises.reduce((n,x)=>n+x.rounds,0)+' 轮';
+   const usage=e.score!=null?`<small class="${e.match.state==='unused'?'dw-wait':''}">实战应用 · ${esc(e.match.label)}</small>`:'';
+   return `<button class="dw-row dw-employee" onclick="StoreDaily.learn(${i})"><span class="dw-main">
+    <b>${esc(e.name)}</b> <span class="dw-role">${esc(e.job)}</span>
+    ${info?`<small class="${warn(e)?'dw-issue':''}">${info}</small>`:''}${usage}</span>
+    ${tagStatus(labels[progress],warn(e)?'issue':progress==='none'?'wait':'done')}${arrow}</button>`;
+  }).join('');
+  return summary+panel(nav+active+(list||empty('暂无符合条件的员工','users')));
  }
  let targetDate;
  function studyDetail(e,date){
@@ -4361,26 +4440,30 @@ window.StoreDaily=(()=>{
  }
  function render(){
   hideEmbeddedModules();
-  const q=params(),key=q.get('kind'),view=q.get('view')||'home',date=dailyDate(),isDetail=Object.hasOwn(kinds,key)||Object.hasOwn(lists,key);
-  const title=isDetail?(kinds[key]?.[0]||lists[key]):'店务工作台';
+  const q=params(),view=q.get('view'),kind=q.get('kind'),who=q.get('who'),profile=q.get('person');
+  const key=Object.hasOwn(kinds,kind)?kind:view==='learning'?'study':'';
+  const date=dailyDate(),byStaff=view==='staff'||kind==='alerts'||kind==='waiting';
+  const ok=allowed();
+  model=ok?build(date):null;
+  const owner=who&&key&&key!=='study'?model?.people.get(who)?.name||'未分配':'';
+  const title=!ok?'店务工作台':key?(owner?owner+'的':'')+kinds[key][0]:profile?'员工工作详情':'店务工作台';
   document.title=title+' · 微动 V3';
-  let html='';
-  if(!allowed()){model=null;html=empty('仅限本店店长查看')+btn('返回工作台',"go('workbench')")}
+  let html,nav=subnav(title);
+  if(!ok)html=empty('仅限本店店长查看')+btn('返回工作台',"go('workbench')");
   else{
-   model=build(date);
-   const tabs=[['home',model.live?'今日检核':'当日检核'],['staff','员工执行'],['learning','学习日报'],['summary','每日汇总']];
-   html=(isDetail?'':`<div class="mg-tabs">${tabs.map(([v,t])=>`<button aria-pressed="${v===view}" class="${v===view?'active':''}" onclick="StoreDaily.tab('${v}')">${t}</button>`).join('')}</div>`)+dateBar(MG_STORE,date)+
-    (model.errors.length?panel(model.errors.map(esc).join('<br>')+action('刷新','StoreDaily.reload()')):'')+
-    (model.live?'':'<p class="mg-muted">历史日期只展示已有记录，未保留的当日待办不计入统计。</p>')+
-    (isDetail?itemPage(model,key):view==='staff'?staffPage(model):view==='learning'?learningList(model.learning):view==='summary'?summaryPage(model):overview(model))+
-    '<p class="mg-muted">本地原型 · 含录音异常示例。未分配事项只计入门店。</p>';
+   if(key==='study')nav=nav.replace('</header>',`<button class="dw-settings" aria-label="预警设置" onclick="StoreDaily.threshold()">${icon('settings')}</button></header>`);
+   const person=profile&&!key?model.people.get(profile):null;
+   const heading=person?person.name+' · '+person.job:MG_STORE;
+   html=dateBar(heading,date)+(model.errors.length?panel(model.errors.map(esc).join('<br>')+action('刷新','StoreDaily.reload()')):'')+
+    (key==='study'?learningList(model.learning):key?itemPage(model,key):profile?personPage(model,profile):overview(model,byStaff))+
+    (!model.live&&!profile&&!key?'<p class="mg-muted">历史日期仅统计已留存的记录。</p>':'');
   }
-  $('#app').innerHTML=subnav(title)+`<main class="screen" id="screen" aria-label="${title}"><div class="mg-page dw-page">${html}</div></main><div class="watermark" aria-hidden="true"></div>`;
+  $('#app').innerHTML=nav+`<main class="screen" id="screen" aria-label="${esc(title)}"><div class="mg-page dw-page">${html}</div></main><div class="watermark" aria-hidden="true"></div>`;
   const offset=history.state?.offset;
   if(offset)requestAnimationFrame(()=>{if(isBoard())$('#screen').scrollTop=offset});
  }
  function refresh(){
-  if(sheet||document.hidden||document.activeElement?.closest('.dw-search,.dw-date'))return;
+  if(sheet||document.hidden||document.activeElement?.closest('.dw-selects,.dw-date'))return;
   if(route.page==='workbench'){
    const preview=$('#dwReminder');
    if(preview)preview.innerHTML=reminder();
@@ -4407,11 +4490,13 @@ window.StoreDaily=(()=>{
  document.addEventListener('visibilitychange',schedule);
  const ready=()=>{if(isBoard())refresh();schedule()};
  RV.ready().then(ready,ready);
- const staff=key=>update({view:'staff',staff:key,query:'',job:'',filter:''});
- return {allowed,render,match,message,reminder,report,goReport,threshold,saveLimit,detail,staff,kind:openKind,date:chooseDate,
+ return {allowed,render,match,message,reminder,report,goReport,threshold,saveLimit,detail,kind:openKind,date:chooseDate,options,apply,
   reload(){RV.refresh().then(refresh,e=>toast(e.message))},
-  filter:(k,v)=>update({[k]:v}),tab:v=>update({view:v,staff:'',job:'',query:'',filter:'',who:'',kind:'',mode:''}),
-  person:id=>openKind('alerts',id),selectStaff:id=>update({who:id},true),
+  filter:(k,v)=>update({[k]:v}),
+  view:v=>update({view:v==='staff'?v:'',staff:'',job:'',query:'',filter:'',who:'',kind:'',mode:'',employee:'',person:''}),
+  clearPeople:()=>update({query:'',job:''}),
+  person:id=>update({person:id,kind:'',who:'',filter:'',mode:'',employee:''},true),
+  selectStaff:id=>update({who:id,filter:''},true),
   store:id=>update({storeId:id,filter:''},true),learn:i=>studyDetail(learningRows[i],dailyDate()),
   study:i=>studyDetail(model.items[i]?.learn,model.date),
   source:()=>source(currentLink,isBoard()?model.date:targetDate),
