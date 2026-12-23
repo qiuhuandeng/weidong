@@ -96,6 +96,18 @@ const OA = (() => {
           : file;
       routes[name] = { group, file: module, name, url: '#/' + (prefix ? prefix + '/' : '') + path };
     }
+  // 二级页面共用所属菜单的业务脚本，不进入左侧导航与权限树。
+  const children = {
+    档案详情: ['员工档案', 'staff/staffProfileInfo'],
+    新增计薪规则: ['计薪规则', 'salary/addSalaryRule'],
+    新增薪酬核算: ['薪酬方案', 'salary/addSalaryAccount'],
+    排班: ['排班组', 'attendance/addScheduling'],
+    排班详情: ['排班组', 'attendance/schedulingInfo'],
+  };
+  const links = { ...routes };
+  for (const [name, [parent, path]] of Object.entries(children))
+    links[name] = { ...routes[parent], name, parent, url: '#/' + path };
+  const lastUrl = { 首页: routes.首页.url };
   const page = $('#page'),
     nav = $('nav'),
     historyBar = $('#history');
@@ -142,9 +154,9 @@ const OA = (() => {
           r.name +
           '" class="' +
           cls +
-          (current === r ? ' active' : '') +
+          (current === r || current.parent === r.name ? ' active' : '') +
           '" ' +
-          (current === r ? 'aria-current="page"' : '') +
+          (current === r || current.parent === r.name ? 'aria-current="page"' : '') +
           '>' +
           html +
           '</a>';
@@ -170,7 +182,7 @@ const OA = (() => {
           '<a class="' +
           (current.name === n ? 'selected' : '') +
           '" href="' +
-          routes[n].url +
+          esc(lastUrl[n] || links[n].url) +
           '">' +
           n +
           (n === '首页'
@@ -208,7 +220,7 @@ const OA = (() => {
     e.preventDefault();
     const i = recent.indexOf(name);
     recent.splice(i, 1);
-    if (current.name === name) location.hash = routes[recent[i] || recent[i - 1]].url;
+    if (current.name === name) location.hash = lastUrl[recent[i] || recent[i - 1]];
     navigation();
   };
   $('#user').insertAdjacentHTML('beforeend', icon('down'));
@@ -237,18 +249,24 @@ const OA = (() => {
   let seq = 0;
   async function route() {
     const step = ++seq;
-    const r = (current = Object.values(routes).find((x) => x.url === location.hash) || routes.首页);
+    const [path, query] = location.hash.split('?');
+    const profile = path.match(/^#\/staff\/staffProfileInfo\/([^/]+)\/\d+$/);
+    const r = (current = profile ? links.档案详情 : Object.values(links).find((x) => x.url === path) || routes.首页);
+    lastUrl[r.name] = path === r.url || profile ? location.hash : r.url;
+    api.params = new URLSearchParams(query);
+    if (profile) api.params.set('id', profile[1]);
     $$('dialog')
       .reverse()
       .forEach((d) => d.close());
     if (!recent.includes(r.name)) recent.push(r.name);
     if (r.group !== r.name) expanded.add(r.group);
-    document.title = r.name + ' - OA系统';
+    const title = r.parent && r.file === 'pay' && api.params.has('id') ? r.name.replace(/^新增/, '修改') : r.name;
+    document.title = title + ' - OA系统';
     $('#crumb').innerHTML = r.file
       ? '<a href="#/dashboard">OA</a><i>/</i>' +
         (r.group === r.name ? '' : r.group + '<i>/</i>') +
         '<span>' +
-        r.name +
+        title +
         '</span>'
       : '首页';
     navigation();
@@ -265,6 +283,7 @@ const OA = (() => {
       const paths = ['css/ui.css', 'js/ui.js', 'js/list.js'];
       if (r.file === 'sheets') paths.push('pages/pay.js');
       paths.push('pages/' + r.file + '.js');
+      if (r.parent && r.file === 'pay') paths.push('pages/pay-forms.js');
       await Promise.all(paths.map(load));
       if (step === seq) handlers[r.name]();
     } catch (e) {
@@ -285,7 +304,17 @@ const OA = (() => {
     routes,
     handlers,
     groups,
-    navigate: (n) => (location.hash = routes[n].url),
+    navigate: (n, params) => {
+      if (n === '档案详情' && params?.id) {
+        const { id, ...other } = params;
+        location.hash =
+          links[n].url +
+          '/' +
+          encodeURIComponent(id) +
+          '/0' +
+          (Object.keys(other).length ? '?' + new URLSearchParams(other) : '');
+      } else location.hash = links[n].url + (params ? '?' + new URLSearchParams(params) : '');
+    },
   };
   queueMicrotask(route);
   return api;

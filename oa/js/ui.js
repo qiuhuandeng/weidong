@@ -25,22 +25,22 @@
     员工状态: '试用 在职 转正 离职',
     薪酬方案: '总部标准 门店标准 市场标准',
     薪酬包: '门店绩效 市场提成 总部绩效',
-    核对状态: '未发送 待核对 已核对 有反馈',
+    核对状态: '未发送 未查看 待核对 已核对',
     业务系统: '微动 业务中台 微动老师岗位',
     角色: '管理员 人事专员 业务主管 财务专员 员工',
     招聘组: '招聘一组 招聘二组 总部招聘组 市场招聘组 营销招聘组',
     招聘大区: '银育区 招聘三区 招聘四区',
     招聘渠道: 'BOSS直聘 智联招聘 内推 线下招聘 其他',
-    面试结果: '待定 通过 不合适 未到面',
+    面试结果: '合适 不合适 待定 未面试 通过 未到面 待面试',
     面试状态: '已投递 已邀约 已面试 待入职 未入职',
     未入职原因: '个人原因 薪资原因 岗位不匹配 其他',
-    在职状态: '在职 试用 转正 离职',
+    在职状态: '在职 试用 转正 离职 未入职',
     审批状态: '已完成 审批中 已撤销 已拒绝',
     考勤组: '总部考勤组 门店考勤组 市场考勤组',
     班次: '常规班 早班 晚班 休息',
     假期类型: '福利假 上月余休 年假 正常休息 事假 病假 婚假 丧假 加班调休',
     钱包状态: '未开通 已开通 已冻结',
-    合同状态: '已签署 未签署 已过期 即将到期',
+    合同状态: '已签署 未签署 已过期 即将到期 未上传',
     登记表状态: '未填写 已填写 已提交',
     四要素验证: '未验证 已通过 未通过 已跳过',
   };
@@ -150,13 +150,13 @@
         esc(placeholder || label) +
         '</label>';
     else if (type === 'file') control = '<input type="file"' + attr + '>';
-    else if (type === 'view') control = '<output>' + esc(val || '—') + '</output>';
+    else if (type === 'view') control = '<output>' + esc(val === '' ? '—' : val) + '</output>';
     else if (type.startsWith('@'))
       control =
         '<div class="picker"><input readonly ' +
         attr +
-        ' placeholder="请选择' +
-        n +
+        ' placeholder="' +
+        esc(placeholder || '请选择' + label) +
         '" value="' +
         v +
         '">' +
@@ -373,6 +373,125 @@
       }
     );
   }
+  function scopePicker(input) {
+    const chosen = new Set(input.value.split('、').filter(Boolean));
+    const items = OA.directory();
+    dialog(
+      '选择部门或人员',
+      '<p class="note">提示：如果只对下属部门或人员独立设置，则其上级部门不要选择。</p>' +
+        '<div class="scope-columns"><section><div class="tools"><b class="push">选择人员</b>' +
+        button('批量选择', '', 'data-batch') +
+        '</div><input type="search" placeholder="搜索部门、姓名或 ID" aria-label="搜索部门或人员"><div data-tree></div></section>' +
+        '<section><div class="tools"><b class="push" data-count></b>' +
+        button('清空', 'link', 'data-empty') +
+        '</div><div data-picked></div></section></div>',
+      () => {
+        input.value = [...chosen].join('、');
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+      {
+        width: 860,
+        init(f) {
+          const tree = $('[data-tree]', f),
+            search = $('input[type=search]', f);
+          const check = (n) =>
+            '<label class="check"><input type="checkbox" value="' +
+            esc(n) +
+            '" ' +
+            (chosen.has(n) ? 'checked' : '') +
+            '>' +
+            esc(n) +
+            '</label>';
+          function draw() {
+            const q = search.value.trim();
+            tree.innerHTML =
+              depts
+                .map((d) => {
+                  const rows = items.filter((x) => x.dept === d && [x.name, x.dept, x.id].some((z) => z.includes(q)));
+                  return !rows.length && !d.includes(q)
+                    ? ''
+                    : '<details ' +
+                        (q ? 'open' : '') +
+                        '><summary>' +
+                        check(d) +
+                        '</summary>' +
+                        rows.map((x) => check(x.name)).join('') +
+                        '</details>';
+                })
+                .join('') || '<p class="muted">暂无符合条件的数据</p>';
+            selected();
+          }
+          function selected() {
+            $('[data-count]', f).textContent = '已选（' + chosen.size + '）';
+            $('[data-picked]', f).innerHTML = [...chosen]
+              .map((n) => button(n + ' ×', 'link', 'data-remove="' + esc(n) + '"'))
+              .join('');
+            $$('input', tree).forEach((el) => (el.checked = chosen.has(el.value)));
+          }
+          tree.onchange = (e) => {
+            const el = e.target;
+            if (el.type !== 'checkbox') return;
+            if (el.checked) chosen.add(el.value);
+            else chosen.delete(el.value);
+            selected();
+          };
+          search.oninput = draw;
+          search.onkeydown = (e) => {
+            if (e.key === 'Enter') e.preventDefault();
+          };
+          $('[data-empty]', f).onclick = () => {
+            chosen.clear();
+            selected();
+          };
+          $('[data-picked]', f).onclick = (e) => {
+            if (e.target.dataset.remove) {
+              chosen.delete(e.target.dataset.remove);
+              selected();
+            }
+          };
+          $('[data-batch]', f).onclick = () =>
+            dialog(
+              '批量选择',
+              '<div class="form">' +
+                fields('批量输入:~ID|名称', { 批量输入: '名称' }) +
+                '<textarea name="关键词" required rows="8" maxlength="500" placeholder="请输入关键字，最多支持100个，请使用换行符进行分割"></textarea><small class="muted" data-limit></small></div>',
+              (v) => {
+                const lines = [
+                  ...new Set(
+                    v.关键词
+                      .split(/\r?\n/)
+                      .map((x) => x.trim())
+                      .filter(Boolean)
+                  ),
+                ];
+                if (lines.length > 100) {
+                  toast('最多支持100个关键字', true);
+                  return false;
+                }
+                const names = lines.map((x) => {
+                  const exact = items.find((p) => p[v.批量输入 === 'ID' ? 'id' : 'name'] === x);
+                  return (exact || (v.批量输入 === '名称' && items.find((p) => p.original === x)))?.name;
+                });
+                if (names.some((x) => !x)) {
+                  toast('未匹配到人员：' + lines.filter((_, i) => !names[i]).join('、'), true);
+                  return false;
+                }
+                names.forEach((n) => chosen.add(n));
+                selected();
+              },
+              {
+                init(form) {
+                  const el = $('textarea', form);
+                  el.oninput = () => ($('[data-limit]', form).textContent = el.value.length + ' / 500');
+                  el.oninput();
+                },
+              }
+            );
+          draw();
+        },
+      }
+    );
+  }
   document.addEventListener('change', (e) => {
     if (!e.target.matches('.quick-select') || !e.target.value) return;
     const area = e.target.closest('.dates');
@@ -395,6 +514,7 @@
       input.dispatchEvent(new Event('change', { bubbles: true }));
     } else if (b.dataset.pick) {
       const key = b.dataset.pick.replace(/^\+/, '');
+      if (key === '范围') return scopePicker(input);
       picker(
         input.name,
         choices[key] || people,

@@ -811,3 +811,233 @@ dd {
 .split > .tree + .panel {
   margin-top: 0;
 }
+
+/* 组合表单与二级选择 */
+.scope-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.scope-columns section {
+  padding: 16px;
+  min-height: 320px;
+  overflow-wrap: anywhere;
+}
+.scope-columns section + section {
+  border-left: 1px solid var(--line);
+}
+.scope-columns input[type='search'] {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.scope-columns [data-tree],
+.scope-columns [data-picked] {
+  max-height: 48vh;
+  overflow: auto;
+}
+.scope-columns summary .check {
+  display: inline-flex;
+  vertical-align: middle;
+  font-weight: normal;
+}
+.scope-columns details > label {
+  padding: 6px 0 6px 32px;
+}
+.scope-columns [data-picked] button {
+  display: flex;
+  margin: 6px 0;
+}
+.dbody summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+  color: var(--title);
+}
+.dbody details + details {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+}
+.form small[data-count],
+.form small[data-limit] {
+  text-align: right;
+  margin-top: -12px;
+}
+.capacity input[type='number'] {
+  min-width: 64px;
+  max-width: 94px;
+}
+.timeline {
+  list-style: none;
+  padding: 0 0 0 16px;
+  margin: 16px 0 0 6px;
+  border-left: 1px solid var(--border);
+}
+.timeline li {
+  position: relative;
+  padding-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.timeline li:before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+.timeline p {
+  margin: 6px 0;
+}
+.form .switch-input {
+  appearance: none;
+  width: 34px;
+  height: 18px;
+  border-radius: 14px;
+  background: var(--border);
+  padding: 2px;
+}
+.form .switch-input:checked {
+  background: var(--blue);
+}
+.form .switch-input:after {
+  display: block;
+  content: '';
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.form .switch-input:checked:after {
+  margin-left: auto;
+}
+.roster-scroll {
+  overflow: auto;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  background: var(--grid);
+  gap: 1px;
+  min-width: 910px;
+  border: 1px solid var(--grid);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.roster > b {
+  background: #f6f8fb;
+  text-align: center;
+  padding: 9px;
+}
+.roster section {
+  background: white;
+  padding: 12px 10px;
+  min-height: 96px;
+}
+.roster section:focus-within {
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.roster label {
+  margin-top: 12px;
+  gap: 0;
+}
+.roster select {
+  min-width: 0;
+  flex: 1;
+  height: 28px;
+  padding: 0 3px;
+}
+.roster [data-kind] {
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.roster .work {
+  background: var(--light);
+  color: #257eda;
+}
+.roster .rest {
+  background: #eef8eb;
+  color: #479526;
+}
+.send-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(540px, 100%);
+  gap: 8px;
+}
+.send-days label {
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.send-days label:has(:checked) {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--light);
+}
+.send-days input {
+  position: absolute;
+  opacity: 0;
+}
+.send-days label:focus-within {
+  outline: 1px solid var(--blue);
+}
+@media (max-width: 640px) {
+  .scope-columns {
+    grid-template-columns: 1fr;
+  }
+  .scope-columns section {
+    min-height: 0;
+  }
+  .send-days {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.form.triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --label: 72px;
+}
+.setup-name,
+.line > .form {
+  max-width: 640px;
+  margin-top: 12px;
+}
+.line > .form.triple {
+  max-width: none;
+}
+.interval {
+  margin-top: 12px;
+}
+.interval input,
+.interval select {
+  width: 104px;
+}
+@media (max-width: 760px) {
+  .form.triple {
+    grid-template-columns: 1fr;
+  }
+}
+.padded .tools h3.push,
+.padded .hstack h3.push {
+  margin: 0 auto 0 0;
+}
+.line > .hstack + .grid {
+  margin-top: 12px;
+}
+.dbody .scope-columns details + details {
+  margin: 0;
+  border: 0;
+}
+.scope-columns summary {
+  padding: 6px 0;
+}
+.form .capacity > input {
+  flex: 0 1 86px;
+}

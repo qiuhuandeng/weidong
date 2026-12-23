@@ -220,15 +220,37 @@
       计算: compute,
     },
   }));
-  register('报表数据', () => {
+  OA.handlers.报表数据 = () => {
     choices.薪酬包 = dataset('薪酬包', packs())
       .all()
       .map((r) => r.薪酬包名称);
-    return {
+    const rows = seed(12, (i) => ({ ...person(i), 薪酬包: cycle(choices.薪酬包, i), 绩效提成: 800 + i * 50 }));
+    const summary = {
+      columnKey: '绩效总览',
       filters: '月份:month 关键字 部门:@部门 岗位 薪酬包',
       search: '查看',
       cols: '序号 姓名 手机 部门 职位 薪酬包 月份 绩效提成',
-      rows: seed(12, (i) => ({ ...person(i), 薪酬包: cycle(choices.薪酬包, i), 绩效提成: 800 + i * 50 })),
+      rows,
     };
-  });
+    return OA.views('报表数据', {
+      绩效总览: () => summary,
+      报表明细: () => {
+        const sourceRows = dataset('数据源', source()).all();
+        const reports = dataset('报表数据', rows)
+          .all()
+          .map((r) => ({ ...sourceRows.find((x) => x.姓名 === r.姓名 && x.月份 === r.月份), ...r }));
+        return {
+          store: '报表明细',
+          columnKey: '报表明细',
+          rows: reports,
+          search: '确定',
+          filters: '展示报表:薪酬包:请选择展示报表 筛选月份:month 关键字 部门:@部门 岗位',
+          alias: { 展示报表: '薪酬包', 筛选月份: '月份' },
+          tools: '导出 自定义列',
+          cols: summary.cols + ' ' + dataFields,
+          filter: (r, c) => !!c.q.展示报表,
+        };
+      },
+    });
+  };
 })();

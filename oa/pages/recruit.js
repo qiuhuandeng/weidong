@@ -153,7 +153,8 @@
       恢复: (r, c) => c.save(r, { 状态: '待确认' }),
     },
   }));
-  const stages = '已投递 已面试 待入职 超期未入职 入职试用 转正 试用离职 待转正离职 删除 不合适 未入职';
+  const stages =
+    '已投递 已面试 待入职 超期未入职 入职试用 转正 试用离职 待转正离职 删除 不合适 未入职 待面试 待定 合适 转正离职 未面试';
   const candidates = () =>
     seed(29, (i) => ({
       ...common(i),
@@ -169,6 +170,7 @@
       面试官: cycle(people, i + 4),
       面试时间: date(3 - i) + 'T10:30',
       邀约时间: date(1 - i),
+      招聘者: i === 1 ? people[0] : cycle(people, i + 3),
       预计入职日期: date(6 - i),
       招聘渠道: cycle(choices.招聘渠道, i),
       未入职原因: i % 11 === 10 ? '个人原因' : '',
@@ -176,17 +178,164 @@
       跟进情况: i % 2 ? '电话沟通' : '已发送邀约',
       在职状态: cycle(choices.在职状态, i),
     }));
+  function candidateStep(r, c, b, after) {
+    const command = b.dataset.act || b.dataset.child;
+    const name = { 安排面试: '面试', 面试结果: '面试', 添加跟进: '跟进' }[command] || command;
+    const specs = {
+      跟进: '!跟进类型:~面试|试用期|转正|离职 !跟进内容:area 上传文件:file',
+      面试: '!类型选择:~面试安排|面试结果反馈 !面试结果:~合适|不合适|待定|未面试 !面试时间:datetime-local !面试官:@+人员 面试内容:area 面试反馈:area 上传文件:file',
+      入职: '!入职结果:~入职试用|未入职 !入职时间:date !未入职原因 备注:area',
+      转正: '!转正时间:date 备注:area',
+      离职: '!离职类型:~试用期离职|转正离职 !离职时间:date !离职原因:area',
+    };
+    const initial = {
+      类型选择: command === '面试结果' ? '面试结果反馈' : '面试安排',
+      面试时间: r.面试时间,
+      面试官: r.面试官,
+      入职时间: date(),
+      转正时间: date(),
+      离职时间: date(),
+      离职类型: r.状态 === '转正' ? '转正离职' : '试用期离职',
+    };
+    edit(
+      name === '面试' ? '面试结果' : name,
+      specs[name],
+      initial,
+      (v) => {
+        const patch = { ...v };
+        if (name === '跟进') {
+          patch.跟进情况 = v.跟进内容;
+          patch._notes = [
+            { 时间: date(), 跟进人: people[0], 跟进情况: v.跟进内容, ...v },
+            ...(r._notes || (r.跟进情况 ? [{ 时间: r.邀约时间, 跟进人: r.招聘者, 跟进情况: r.跟进情况 }] : [])),
+          ];
+        }
+        if (name === '面试') {
+          const scheduled = v.类型选择 === '面试安排',
+            history = r._interviews || [];
+          const pending = history[0]?.面试结果 === '待面试' && !scheduled;
+          patch.面试结果 = scheduled ? '待面试' : v.面试结果;
+          patch.面试状态 = scheduled ? '已邀约' : '已面试';
+          patch.状态 = patch.面试结果;
+          patch.面试次数 = Number(r.面试次数 || 0) + (pending ? 0 : 1);
+          patch._interviews = [
+            {
+              ...(pending ? history[0] : {}),
+              ...v,
+              面试岗位: r.面试岗位,
+              面试评价: v.面试反馈 || v.面试内容,
+              面试结果: patch.面试结果,
+            },
+            ...history.slice(pending ? 1 : 0),
+          ];
+        }
+        if (name === '入职') {
+          const joined = v.入职结果 === '入职试用';
+          Object.assign(patch, {
+            状态: v.入职结果,
+            在职状态: joined ? '试用' : '未入职',
+            入职次数: Number(r.入职次数 || 0) + Number(joined),
+            入职时间: v.入职时间 || '',
+            未入职原因: v.未入职原因 || '',
+            转正时间: '',
+            离职时间: '',
+            _entries: [v, ...(r._entries || [])],
+          });
+        }
+        if (name === '转正') patch.状态 = patch.在职状态 = '转正';
+        if (name === '离职') {
+          patch.状态 = v.离职类型 === '转正离职' ? '转正离职' : '试用离职';
+          patch.在职状态 = '离职';
+        }
+        if (
+          r._staff &&
+          ['离职', '转正'].includes(name) &&
+          !dataset('员工档案', []).change([{ _id: r._staff }], { ...v, 状态: patch.在职状态 })
+        )
+          return false;
+        if (!c.save(r, patch)) return false;
+        after?.(name === '跟进' ? '跟进记录' : '面试记录');
+      },
+      {
+        init(f) {
+          const show = (key, on) => {
+            for (const el of $$('[name="' + key + '"]', f)) {
+              el.closest('.field').hidden = !on;
+              el.disabled = !on;
+            }
+          };
+          function refresh() {
+            const v = values(f);
+            if (name === '面试') {
+              show('面试内容', v.类型选择 === '面试安排');
+              for (const key of ['面试结果', '面试反馈', '上传文件']) show(key, v.类型选择 === '面试结果反馈');
+            }
+            if (name === '入职') {
+              show('入职时间', v.入职结果 === '入职试用');
+              show('未入职原因', v.入职结果 === '未入职');
+            }
+          }
+          f.onchange = refresh;
+          refresh();
+        },
+      }
+    );
+  }
+  function candidateOps(r) {
+    if (r.状态 === '删除') return '查看 恢复';
+    const extra =
+      {
+        入职试用: '转正 离职',
+        转正: '离职',
+        合适: '入职',
+        待入职: '入职',
+        超期未入职: '入职',
+        已面试: '面试 入职',
+        待定: '面试',
+        已投递: '面试',
+        待面试: '面试',
+        未面试: '面试',
+      }[r.状态] || '';
+    return '查看 跟进 ' + extra + ' 编辑' + (['待面试', '已投递'].includes(r.状态) ? ' 删除' : '');
+  }
   const candidateForm =
     '!姓名 !手机号:tel 性别:女|男 年龄:number 学历:高中|大专|本科|硕士|其他 工作年限:number !招聘部门:@部门 !面试岗位:岗位 招聘渠道 招聘组 招聘者:@人员 投递时间:date 邀约时间:date 面试时间:datetime-local 面试官:@+人员 简历:file 备注:area';
-  function editPerson(r, c) {
+  function startEntry(_, c) {
+    edit(
+      '添加招聘信息',
+      '!手机:tel:请输入手机号',
+      {},
+      (v) => {
+        if (!/^1\d{10}$/.test(v.手机)) {
+          toast('请输入正确的手机号', true);
+          return false;
+        }
+        editPerson(
+          c.data.find((x) => x.手机号 === v.手机),
+          c,
+          v.手机
+        );
+      },
+      { ok: '确认', cancel: '返回' }
+    );
+  }
+  function editPerson(r, c, phone) {
     return edit(
-      r ? '编辑应聘者' : '录入',
+      '填写招聘信息',
       candidateForm,
-      r || { 投递时间: date(), 招聘者: people[0] },
+      r || { 手机号: phone, 投递时间: date(), 招聘者: people[0] },
       (v) => {
         if (!v.简历) v.简历 = r?.简历 || '';
         return c.save(r, {
-          ...(!r ? { 状态: '已投递', 投递次数: 1, 面试次数: 0, 入职次数: 0, 面试状态: '已投递' } : {}),
+          ...(!r
+            ? {
+                状态: v.面试时间 ? '待面试' : '已投递',
+                投递次数: 1,
+                面试次数: 0,
+                入职次数: 0,
+                面试状态: v.面试时间 ? '已邀约' : '已投递',
+              }
+            : {}),
           ...v,
           岗位: v.面试岗位,
           部门: v.招聘部门,
@@ -195,7 +344,7 @@
       { width: 860 }
     );
   }
-  function details(r, c) {
+  function details(r, c, first = '基本信息') {
     const tabs = '基本信息 面试记录 跟进记录 入职记录';
     const data = () => c.find(r._id);
     dialog('应聘者详情', tabBar(tabs, '基本信息', 'detail') + '<div data-detail-body></div>', null, {
@@ -215,12 +364,13 @@
                 )
               : n === '跟进记录'
                 ? table(
-                    '时间 跟进人 跟进情况',
+                    '时间 跟进人 跟进类型 跟进情况 上传文件',
                     row._notes || [{ 时间: row.邀约时间, 跟进人: row.招聘者, 跟进情况: row.跟进情况 }]
                   )
                 : n === '面试记录'
-                  ? table('面试时间 面试岗位 面试官 面试结果 面试评价', row._interviews || [row])
-                  : info(row, '入职次数 预计入职日期 入职时间 转正时间 离职时间 未入职原因');
+                  ? table('面试时间 面试岗位 面试官 面试结果 面试评价', row._interviews || (+row.面试次数 ? [row] : []))
+                  : info(row, '入职次数 预计入职日期 入职时间 转正时间 离职时间 未入职原因') +
+                    table('入职结果 入职时间 未入职原因 备注', row._entries || []);
         }
         f.onclick = (e) => {
           const b = e.target.closest('button');
@@ -233,56 +383,41 @@
             d.close();
             return editPerson(row, c);
           }
-          const specs = {
-            安排面试: '!面试时间:datetime-local !面试官:@+人员 !面试岗位:岗位 面试地点 备注:area',
-            面试结果: '!面试结果 面试评价:area',
-            添加跟进: '!跟进情况:area',
-            设为待入职: '!预计入职日期:date !招聘部门:@部门 !面试岗位:岗位 备注:area',
-          };
-          edit(n, specs[n], n === '添加跟进' ? {} : row, (v) => {
-            let patch = { ...v };
-            if (n === '添加跟进') patch._notes = [{ 时间: date(), 跟进人: people[0], ...v }, ...(row._notes || [])];
-            if (n === '安排面试')
-              Object.assign(patch, {
-                面试状态: '已邀约',
-                面试次数: +row.面试次数 + 1,
-                _interviews: [{ ...v, 面试结果: '待定' }, ...(row._interviews || [])],
-              });
-            if (n === '面试结果')
-              Object.assign(patch, {
-                面试状态: '已面试',
-                状态: v.面试结果 === '不合适' ? '不合适' : '已面试',
-                _interviews: [
-                  { 面试时间: row.面试时间, 面试官: row.面试官, 面试岗位: row.面试岗位, ...v },
-                  ...(row._interviews || []).slice(1),
-                ],
-              });
-            if (n === '设为待入职') {
-              patch.状态 = '待入职';
-              let onboard = dataset('入职管理', []),
-                key = 'ncandidate' + row._id;
-              if (
-                !onboard.change([{ _id: key }], {
-                  姓名: row.姓名,
-                  手机号: row.手机号,
-                  部门: v.招聘部门,
-                  岗位: v.面试岗位,
-                  录用日期: date(),
-                  预计入职日期: v.预计入职日期,
-                  四要素验证: '未验证',
-                  入职登记表: '未填写',
-                  实人认证: '未认证',
-                  状态: '待入职',
-                  _candidate: row._id,
-                })
-              )
-                return false;
-            }
+          if (n !== '设为待入职') return candidateStep(row, c, b, show);
+          edit(n, '!预计入职日期:date !招聘部门:@部门 !面试岗位:岗位 备注:area', row, (v) => {
+            const patch = {
+              ...v,
+              状态: '待入职',
+              邀约时间: row.邀约时间,
+              面试时间: row.面试时间,
+              招聘者: row.招聘者,
+              跟进情况: row.跟进情况,
+              简历: row.简历,
+            };
+            let onboard = dataset('入职管理', []),
+              key = 'ncandidate' + row._id;
+            if (
+              !onboard.change([{ _id: key }], {
+                姓名: row.姓名,
+                手机号: row.手机号,
+                部门: v.招聘部门,
+                岗位: v.面试岗位,
+                录用日期: date(),
+                预计入职日期: v.预计入职日期,
+                四要素验证: '未验证',
+                入职登记表: '未填写',
+                实人认证: '未认证',
+                状态: '待入职',
+                _candidate: row._id,
+                _count: row.入职次数,
+              })
+            )
+              return false;
             if (!c.save(row, patch)) return false;
-            show(n === '添加跟进' ? '跟进记录' : n === '设为待入职' ? '入职记录' : '面试记录');
+            show('入职记录');
           });
         };
-        show('基本信息');
+        show(first);
       },
     });
   }
@@ -294,13 +429,20 @@
       k === '姓名'
         ? action(r.姓名, 'link', '详情')
         : k === '简历' && r.简历
-          ? action('查看', 'link', '简历')
-          : k === '投递次数'
-            ? action(r[k], 'link', '投递记录')
-            : undefined,
+          ? action('简历', 'link', '简历')
+          : ['面试次数', '入职次数'].includes(k)
+            ? action(r[k] || 0, 'link', k.slice(0, 2) + '记录')
+            : k === '投递次数'
+              ? action(r[k], 'link', '投递记录')
+              : undefined,
     actions: {
-      录入: editPerson,
-      详情: details,
+      录入: startEntry,
+      编辑: (r, c) => editPerson(r, c),
+      详情: (r, c) => details(r, c),
+      查看: (r, c) => details(r, c),
+      面试记录: (r, c) => details(r, c, '面试记录'),
+      入职记录: (r, c) => details(r, c, '入职记录'),
+      ...Object.fromEntries(split('跟进 面试 入职 转正 离职').map((k) => [k, candidateStep])),
       简历: (r) => dialog('简历 · ' + r.姓名, info(r, '姓名 手机号 性别 学历 工作年限 面试岗位 简历 备注')),
       投递记录: (r) =>
         dialog(
@@ -337,6 +479,7 @@
   }));
   register('招聘明细', () => ({
     ...commonCandidate,
+    ops: candidateOps,
     rows: candidates(),
     filters:
       '面试状态 面试结果 在职状态 招聘部门:@部门 面试岗位:岗位 招聘组 招聘者:@人员 招聘渠道 未入职原因 应聘者 应聘者手机 邀约时间:range 面试时间:range 入职时间:range 转正时间:range 离职时间:range 面试次数:number 入职次数:number',
@@ -349,7 +492,7 @@
     tools: '',
     ops: null,
     filters: '范围:我负责的|全部 时间:range',
-    defaults: { 范围: '我负责的' },
+    defaults: { 范围: '我负责的', 时间: date(), 时间止: date() },
     search: '查看',
     alias: { 范围: (r) => (r.招聘者 === people[0] || r.面试官 === people[0] ? '我负责的' : '全部'), 应聘者: '姓名' },
     cols: '序号 邀约时间 应聘者 手机号 性别 应聘岗位 招聘部门 面试人 简历',
@@ -377,14 +520,16 @@
     return totals;
   }
   function dimensions(c) {
-    if (c.tab === '按岗位') return ['招聘岗位', '招聘部门'];
+    if (c.tab === '按岗位') return ['岗位'];
     if (c.state === '按招聘员') return ['招聘者', '招聘组'];
-    return c.state === '按招聘组' ? ['招聘组', '招聘大区'] : ['招聘大区'];
+    return c.state === '按招聘组' ? ['招聘组'] : ['招聘大区'];
   }
   register('招聘报表', () => ({
     tabs: '按招聘 按岗位',
     states: '按招聘员 按招聘组 按招聘大区',
     byState: () => true,
+    showStates: (c) => c.tab === '按招聘',
+    defaults: { 统计时间: date(), 统计时间止: date() },
     filters: sharedFilters + ' 内推:check:包含内推',
     search: '查看',
     extra: area,
@@ -450,37 +595,133 @@
     form: '!大区名称 !负责人:@人员 招聘小组:@+招聘组 !状态:~启用|禁用',
     initial: { 创建时间: date() },
   }));
+  function capacityStatus(r) {
+    return r.编制状态 === '禁用' ? '禁用' : '启用';
+  }
+  const capacityInfo = (r) => ({ ...r, 当前编制: r.编制人数, 所属部门: r.招聘部门, 编制状态: capacityStatus(r) });
+  function adjustCapacity(r, c) {
+    const line = (n) =>
+      '<label class="check"><input type="radio" name="调整方式" value="' +
+      n +
+      '" ' +
+      (n === '增加' ? 'checked' : '') +
+      '>' +
+      n +
+      '</label>' +
+      '<input type="number" required name="' +
+      n +
+      '" aria-label="' +
+      n +
+      '人数" min="1" step="1" ' +
+      (n === '减少' ? 'disabled max="' + Number(r.编制人数) + '"' : '') +
+      '> 人';
+    dialog(
+      '更新配置',
+      '<div class="form">' +
+        fields('所属部门:view 岗位名称:view 当前编制:view 在职人数:view', capacityInfo(r)) +
+        '<div class="field"><span class="label required">编制调整：</span><div class="control capacity">' +
+        line('增加') +
+        line('减少') +
+        '</div></div>' +
+        fields('!编制调整说明:area') +
+        '<small class="muted" data-count></small></div>',
+      (v) => {
+        const delta = Number(v[v.调整方式]),
+          total = Number(r.编制人数) + (v.调整方式 === '增加' ? delta : -delta);
+        if (!Number.isSafeInteger(total) || total < 0 || !Number.isInteger(delta) || delta < 1) {
+          toast('请填写有效的调整人数，编制不能小于零', true);
+          return false;
+        }
+        const time = date() + ' ' + new Date().toTimeString().slice(0, 8);
+        const log = {
+          时间: time,
+          说明: v.编制调整说明,
+          内容: r.岗位名称 + '编制' + v.调整方式 + delta + '人，调整后编制为' + total + '人',
+        };
+        return c.save(r, {
+          编制人数: total,
+          缺编人数: Math.max(0, total - Number(r.在职人数)),
+          操作人: people[0],
+          操作时间: time,
+          _history: [log, ...(r._history || [])],
+        });
+      },
+      {
+        init(f) {
+          const el = $('textarea', f);
+          el.maxLength = 18;
+          el.oninput = () => ($('[data-count]', f).textContent = el.value.length + ' / 18');
+          el.oninput();
+          f.onchange = (e) => {
+            if (e.target.name === '调整方式')
+              $$('input[type=number]', f).forEach((x) => (x.disabled = x.name !== e.target.value));
+          };
+        },
+      }
+    );
+  }
+  function capacityHistory(r) {
+    const history = (r._history || [])
+      .map(
+        (x) =>
+          '<li><b>编制更新</b>　' + esc(x.时间) + '<p>' + esc(x.内容) + '</p>编制调整说明：' + esc(x.说明) + '</li>'
+      )
+      .join('');
+    dialog(
+      '查看',
+      '<h3>岗位编制情况</h3>' +
+        table('岗位名称 编制人数 在职人数 缺编人数 所属部门 负责人 编制状态 操作时间', [capacityInfo(r)]) +
+        '<h3>操作记录</h3><ol class="timeline">' +
+        history +
+        '<li><b>创建岗位编制</b>　' +
+        esc(r.创建时间 || '') +
+        '</li></ol>',
+      null,
+      { width: 860 }
+    );
+  }
+  function positions() {
+    const defaults = jobs.map((name, i) => ({ 岗位名称: name, 所属部门: depts[i], 状态: '启用' }));
+    return dataset('岗位管理', defaults)
+      .all()
+      .map((job) => {
+        const added = job._id.startsWith('n'),
+          i = added ? 0 : Number(job._id) - 1;
+        const count = added || i % 3 === 2 ? 0 : 10;
+        const active = added ? 0 : [7, 10, 0][i % 3];
+        return {
+          ...common(i),
+          _id: added ? 'job-' + job._id : job._id,
+          岗位名称: job.岗位名称,
+          编制人数: count,
+          在职人数: active,
+          缺编人数: count - active,
+          招聘部门: job.所属部门,
+          编制状态: job.状态,
+          创建时间: job.创建时间 || job.更新时间 || date(-i - 1),
+          操作时间: job.更新时间 || date(-i),
+        };
+      });
+  }
   register('编制管理', () => ({
     filters: '统计时间:range 招聘部门:@部门',
     extra: area,
     filter: within,
     search: '查询',
     states: '全部 有缺编 无缺编 空编制',
-    stateKey: '编制状态',
-    tools: '导入 导出 添加岗位',
-    hint: '<span class="note">新岗位编制请先添加岗位</span>',
+    byState: (r, c) => c.state === (+r.编制人数 === 0 ? '空编制' : +r.编制人数 > +r.在职人数 ? '有缺编' : '无缺编'),
+    cell: (r, k) => (k === '编制状态' ? OA.status(capacityStatus(r)) : undefined),
+    disabled: (r, a) => a === '更新配置' && capacityStatus(r) === '禁用',
+    tools: '导入 导出',
+    hint: '<span class="note">新岗位编制请先 ' + action('添加岗位') + '</span>',
     cols: '序号 岗位名称 编制人数 在职人数 缺编人数 招聘部门 负责人 操作人 编制状态 操作时间',
-    rows: seed(jobs.length, (i) => ({
-      ...common(i),
-      岗位名称: jobs[i],
-      编制人数: i % 3 === 2 ? 0 : 10,
-      在职人数: [7, 10, 0][i % 3],
-      缺编人数: i % 3 ? 0 : 3,
-      编制状态: cycle('有缺编 无缺编 空编制', i),
-    })),
+    rows: positions(),
     ops: '查看 更新配置',
     actions: {
       ...areas,
       添加岗位: () => navigate('岗位管理'),
-      更新配置: (r, c) =>
-        edit('更新配置', '岗位名称:view !编制人数:number 在职人数:view !招聘部门:@部门 !负责人:@人员', r, (v) =>
-          c.save(r, {
-            ...v,
-            缺编人数: Math.max(0, +v.编制人数 - r.在职人数),
-            编制状态: +v.编制人数 === 0 ? '空编制' : v.编制人数 > r.在职人数 ? '有缺编' : '无缺编',
-            操作时间: date(),
-          })
-        ),
+      更新配置: adjustCapacity,
+      查看: capacityHistory,
     },
   }));
 })();

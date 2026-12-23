@@ -68,6 +68,45 @@
       银行卡号: '**** **** **** ' + (5301 + i),
     };
   }
+  function staffBase(i) {
+    return {
+      ...person(i),
+      性别: i % 3 ? '女' : '男',
+      有效合同状态: i % 4 === 1 ? '未上传' : cycle(choices.合同状态, i),
+      状态: cycle('在职 试用 转正 在职 离职', i),
+      离职时间: i % 5 === 4 ? date(-i) : '',
+      转正时间: i % 5 === 1 ? '' : date(-270 - i * 20),
+      开户银行: '招商银行',
+      开户支行: '广州分行',
+      银行行号: '****2080',
+    };
+  }
+  // 按稳定的员工标识保存范围，旧版按名称保存的配置仍可读取。
+  function directory() {
+    const stored = read('rows.员工档案', {});
+    return people.map((original, i) => {
+      const p = stored[String(i + 1)];
+      return { original, id: String(1001 + i), name: p?.姓名 || original, dept: p?.部门 || cycle(depts, i) };
+    });
+  }
+  function scopeKeys(value) {
+    const rows = directory();
+    return (value || '')
+      .split('、')
+      .filter(Boolean)
+      .map((n) => {
+        const found = rows.find((p) => p.name === n) || rows.find((p) => p.original === n);
+        return found ? { id: found.id } : { dept: n };
+      });
+  }
+  function scopeValue(r, fallback, rows = directory()) {
+    return r?._scope
+      ? r._scope
+          .map((x) => x.dept || rows.find((p) => p.id === x.id)?.name)
+          .filter(Boolean)
+          .join('、')
+      : fallback;
+  }
   function seed(n, fn) {
     return Array.from({ length: n }, (_, i) => ({ ...fn(i), _id: String(i + 1) }));
   }
@@ -170,6 +209,7 @@
       const prop = alias[k] || (k in r ? k : aliases[k] || k);
       let value = typeof prop === 'function' ? prop(r) : (r[prop] ?? '');
       if (val === '全部') return true;
+      if (type.startsWith('@+')) return val.split('、').some((v) => String(value).split('、').includes(v));
       if (/^关键[字词]$/.test(k) && !alias[k])
         value = [r.姓名, r.名字, r.手机号, r.手机, r.钉钉ID, r.岗位, r.部门].join(' ');
       if (type === 'range' || type === 'quick')
@@ -202,7 +242,7 @@
       remove,
       reset,
       update,
-      all: store.all,
+      all: cfg.all || store.all,
       find: (id) => ctx.all().find((r) => r._id === id),
     };
     let widths = {},
@@ -246,9 +286,10 @@
       filters = get('filters') || '';
       ctx.cols = columns;
       ctx.data = ctx.all();
-      const locked = read('columns.' + name, null);
+      const locked = read('columns.' + (cfg.columnKey || name), null);
       visible = columns.filter((c) => !locked || locked.includes(c) || c === '序号');
       const tools = split(get('tools'));
+      const toolMenus = get('toolMenus') || {};
       const mainTabs = tabs.length ? tabBar(tabs, ctx.tab) : '';
       const qry = filters
         ? '<form class="filters"><div class="conditions">' +
@@ -283,18 +324,26 @@
             (get('hint') || '') +
             tools
               .map((n, i) =>
-                button(
-                  n,
-                  i === 0 && !cfg.plain ? 'primary' : '',
-                  'data-act="' + n + '"',
-                  /^(新增|新建|添加|录入)/.test(n)
-                    ? 'plus'
-                    : /^(导出|下载|批量导出)/.test(n)
-                      ? 'download'
-                      : /^(导入|上传|批量导入)/.test(n)
-                        ? 'upload'
-                        : ''
-                )
+                toolMenus[n]
+                  ? '<select data-tool="' +
+                    esc(n) +
+                    '" aria-label="' +
+                    esc(n) +
+                    '">' +
+                    OA.opts(toolMenus[n], '', n) +
+                    '</select>'
+                  : button(
+                      n,
+                      i === 0 && !cfg.plain ? 'primary' : '',
+                      'data-act="' + n + '"',
+                      /^(新增|新建|添加|录入)/.test(n)
+                        ? 'plus'
+                        : /^(导出|下载|批量导出)/.test(n)
+                          ? 'download'
+                          : /^(导入|上传|批量导入)/.test(n)
+                            ? 'upload'
+                            : ''
+                    )
               )
               .join('') +
             '</div>'
@@ -320,7 +369,7 @@
         '" style="min-width:' +
         (widths[c] || Math.max(c.length * 13 + 24, c === '序号' ? 54 : 76)) +
         'px">' +
-        esc(c) +
+        esc(cfg.label?.(c, ctx) ?? c) +
         '<span class="drag"></span></th>';
       const groups = get('groups') || {},
         group = (c) => Object.keys(groups).find((k) => split(groups[k]).includes(c));
@@ -375,7 +424,11 @@
               (actions
                 ? '<td class="pin"><div class="row-actions">' +
                   (ops(r)
-                    .map((a) => action(a, /删除|停用/.test(a) ? 'link danger' : 'link'))
+                    .map((a) =>
+                      cfg.disabled?.(r, a)
+                        ? button(a, 'link', 'disabled')
+                        : action(a, /删除|停用/.test(a) ? 'link danger' : 'link')
+                    )
                     .join('') || '—') +
                   '</div></td>'
                 : '') +
@@ -410,7 +463,7 @@
         (mainTabs || qry ? '<section class="panel">' + mainTabs + qry + '</section>' : '') +
         (get('middle') || '') +
         '<section class="panel">' +
-        (states.length ? tabBar(states, ctx.state, 'state') : '') +
+        (states.length && get('showStates') !== false ? tabBar(states, ctx.state, 'state') : '') +
         toolbar +
         '<div class="listing">' +
         tableHtml +
@@ -476,12 +529,16 @@
             toast('请至少选择一列', true);
             return false;
           }
-          if (!write('columns.' + name, v.split('、'))) return false;
+          if (!write('columns.' + (cfg.columnKey || name), v.split('、'))) return false;
           render();
         });
       if (/导出|^下载/.test(a)) return download(name + '-' + a, visible, selected.length ? selected : ctx.filtered);
       if (/导入|上传/.test(a)) return importRows(a, ctx);
-      if (a === '一键同步' || a === '同步考勤数据' || a === '一键更新' || a === '刷新')
+      if (a === '刷新') {
+        render();
+        return toast('已刷新');
+      }
+      if (a === '一键同步' || a === '同步考勤数据' || a === '一键更新')
         return confirm(a, '将更新本地演示记录，不连接业务系统。', () =>
           update(ctx.filtered, { 同步时间: date(), 更新时间: date() }, '已更新 ' + ctx.filtered.length + ' 条本地记录')
         );
@@ -510,12 +567,17 @@
         render();
         $('.listing .grid', page).scrollTop = 0;
       } else if (d.tab || d.state || d.metric) {
+        if (d.tab && cfg.switchTab) return cfg.switchTab(d.tab);
         if (d.tab) {
+          cfg.selectTab?.(ctx, d.tab);
           ctx.tab = d.tab;
           ctx.q = { ...cfg.defaults };
         }
         if (d.state) ctx.state = d.state;
-        if (d.metric) ctx.metric = d.metric;
+        if (d.metric) {
+          ctx.metric = d.metric;
+          cfg.selectMetric?.(ctx, d.metric);
+        }
         reset();
       } else if (d.dept) {
         ctx.dept = d.dept;
@@ -531,6 +593,11 @@
     };
     page.onchange = (e) => {
       let el = e.target;
+      if (el.matches('[data-tool]') && el.value) {
+        const choice = el.value;
+        el.value = '';
+        return run(el.dataset.tool, undefined, { dataset: { act: el.dataset.tool, choice } });
+      }
       if (el.matches('[data-size]')) {
         ctx.size = +el.value;
         reset(false);
@@ -620,5 +687,31 @@
     );
   }
   const register = (name, cfg) => (OA.handlers[name] = () => list(name, typeof cfg === 'function' ? cfg() : cfg));
-  Object.assign(OA, { list, register, seed, cycle, person, dataset, stats, toggle, status, importRows });
+  // 表结构或数据源不同的页签切换时重新创建各自的列表，避免串用筛选、选中行与操作。
+  function views(name, sections, initial) {
+    const tabs = Object.keys(sections);
+    function switchTab(tab) {
+      page.onclick = page.onsubmit = page.onchange = null;
+      const cfg = sections[tab]({ tabs, tab, switchTab });
+      if (cfg) return list(name, { ...cfg, tabs, defaultTab: tab, switchTab });
+    }
+    return switchTab(tabs.includes(initial) ? initial : tabs[0]);
+  }
+  Object.assign(OA, {
+    views,
+    list,
+    staffBase,
+    directory,
+    scopeKeys,
+    scopeValue,
+    register,
+    seed,
+    cycle,
+    person,
+    dataset,
+    stats,
+    toggle,
+    status,
+    importRows,
+  });
 })();

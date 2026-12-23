@@ -96,30 +96,43 @@
       },
     });
   }
+  function bulkOptions(verify, perf) {
+    return verify
+      ? [perf ? '批量发绩效条' : '批量发工资条', '批量核对完成']
+      : ['批量计算完成', '批量允许发放', '批量停止发放', '批量算税'];
+  }
   function batch(r, c, b) {
     const selected = r ? [r] : c.selected;
-    const verify = c.name.includes('核对'),
-      perf = c.name.includes('绩效');
-    const opts = verify
-      ? ['发送核对', '确认核对', '撤回核对']
-      : ['允许发放', '禁止发放', perf ? '确认绩效' : '重新计算'];
-    const act = b.dataset.act === '批量操作' ? null : b.dataset.act;
+    const perf = c.name.includes('绩效');
+    const act = b.dataset.choice || b.dataset.act;
+    const batch = act.startsWith('批量');
+    const sent = { 核对状态: '未查看', 发送时间: date() };
+    const verified = { 核对状态: '已核对', 最近核对人员: people[0], 最近核对完成时间: date() };
     const patches = {
-      发送核对: { 核对状态: '待核对' },
-      确认核对: { 核对状态: '已核对', 最近核对人员: people[0], 最近核对完成时间: date() },
+      批量发工资条: sent,
+      批量发绩效条: sent,
+      发送核对: sent,
+      批量核对完成: verified,
+      确认核对: verified,
       撤回核对: { 核对状态: '未发送' },
-      允许发放: { 允许发放: '是' },
-      禁止发放: { 允许发放: '否' },
+      批量允许发放: { 允许发放: '是' },
+      批量停止发放: { 允许发放: '否' },
       确认绩效: { 确认绩效: '是', 绩效异常: '否' },
-      重新计算: { 计算完成: '是', 最近计算时间: date() },
+      批量计算完成: {
+        计算完成: '是',
+        计算状态: '已完成',
+        最近计算人员: people[0],
+        最近计算时间: date(),
+        最近计算完成时间: date(),
+      },
     };
     const all = selected.length ? selected : c.filtered;
     dialog(
-      act || '批量操作',
+      act,
       '<div class="form">' +
-        (act
+        (!batch
           ? ''
-          : fields('!操作:' + opts.join('|') + ' 处理范围:~已选记录|筛选结果', {
+          : fields('处理范围:~已选记录|筛选结果', {
               处理范围: selected.length ? '已选记录' : '筛选结果',
             })) +
         fields('备注:area') +
@@ -127,17 +140,30 @@
         selected.length +
         ' 条，筛选结果 ' +
         c.filtered.length +
-        ' 条。仅更新本地记录。</p>',
+        ' 条。仅更新本地记录。' +
+        (act === '批量算税' ? '按个税页面同月的演示扣税记录回填，无匹配记录时沿用原扣款。' : '') +
+        '</p>',
       (v) => {
-        const op = act || v.操作,
-          rs = act ? all : v.处理范围 === '已选记录' ? selected : c.filtered;
+        const rs = !batch ? all : v.处理范围 === '已选记录' ? selected : c.filtered;
         if (!rs.length) {
           toast('请先选择记录', true);
           return false;
         }
+        const taxes = act === '批量算税' ? dataset('个税', OA.taxRows()).all() : [];
         return c.update(
           rs,
-          { ...patches[op], ...(v.备注 ? { 备注: v.备注 } : {}) },
+          (row) => {
+            const patch = { ...patches[act], ...(v.备注 ? { 备注: v.备注 } : {}) };
+            if (act === '批量算税') {
+              const match = taxes.find((t) => t.个税税期 === row.发薪时间 && t.姓名 === row.姓名);
+              const tax = Number(match?.本期应扣个税 ?? row.个税扣款 ?? 0);
+              const key = perf ? '应发绩效' : '实发工资';
+              patch.个税扣款 = tax;
+              patch[key] = Number((Number(row[key] || 0) + Number(row.个税扣款 || 0) - tax).toFixed(2));
+              patch.最近计算时间 = date();
+            }
+            return patch;
+          },
           '已处理 ' + rs.length + ' 条本地记录'
         );
       }
@@ -217,14 +243,25 @@
         filters: isSheet
           ? sheetFilters +
             (perf
-              ? '确认绩效:是否 底薪核对:待核对|已核对 应发绩效:number 允许发放:是否 绩效异常:是否'
-              : '薪酬方案 计算完成:是否 计薪天数:number 实际出勤:number 实发工资:number 允许发放:是否')
-          : verifyFilters,
-        alias: { 底薪核对: '底薪核对状态' },
+              ? '确认绩效:是否 底薪核对:已核对|未核对 应发绩效:等于0|大于0|小于0 允许发放:是否 绩效异常:是否'
+              : '薪酬方案 计算完成:是否 计薪天数:等于0|大于0 实际出勤:等于0|大于0 实发工资:等于0|大于0|小于0 允许发放:是否')
+          : finance
+            ? verifyFilters
+            : verifyFilters.replace(' 核对状态 ', ' 核对状态:@+核对状态 '),
+        alias: {
+          底薪核对: (r) => (r.底薪核对状态 === '已核对' ? '已核对' : '未核对'),
+          ...Object.fromEntries(
+            ['计薪天数', '实际出勤', '实发工资', '应发绩效'].map((k) => [
+              k,
+              (r) => (Number(r[k]) > 0 ? '大于0' : Number(r[k]) < 0 ? '小于0' : '等于0'),
+            ])
+          ),
+        },
+        toolMenus: finance ? {} : { 批量操作: bulkOptions(!isSheet, perf) },
         defaults: {
           发薪时间: period || month(-1),
           ...(isSheet ? {} : { 计算完成: '是' }),
-          ...(finance ? { 核对状态: '已核对' } : {}),
+          ...(finance ? { 核对状态: '已核对' } : isSheet ? {} : { 核对状态: '未发送、未查看、待核对' }),
         },
         tools: finance
           ? '复制通用链接 下载工资表 上传发放记录 自定义列'
@@ -241,7 +278,11 @@
                 ? '详情 编辑 确认绩效'
                 : '详情 编辑 重新计算'
               : '详情 编辑 ' +
-                (r.核对状态 === '未发送' ? '发送核对' : r.核对状态 === '待核对' ? '确认核对' : '撤回核对'),
+                (r.核对状态 === '未发送'
+                  ? '发送核对'
+                  : ['未查看', '待核对'].includes(r.核对状态)
+                    ? '确认核对'
+                    : '撤回核对'),
         cell: (r, k) => (k === '姓名' ? action(r.姓名, 'link', '详情') : undefined),
         actions: {
           详情: detail,

@@ -184,8 +184,30 @@
       状态: i === 4 ? '离职' : '在职',
       ...Object.fromEntries(types.map((k, j) => [k, (i + j) % 8])),
     })),
-    ops: '修改 变更记录',
+    ops: '详情 修改 变更记录',
     actions: {
+      详情: (r, c) =>
+        dialog(
+          '假期余额详情',
+          OA.info(r, '姓名 部门 入职日期') +
+            table(
+              '假期类型 余额',
+              types.map((k) => ({ 假期类型: k, 余额: r[k] }))
+            ) +
+            '<h3>变更记录</h3>' +
+            table('假期类型 原余额 新余额 修改原因 操作人 操作时间', r._log || []),
+          null,
+          {
+            width: 860,
+            footer: OA.button('修改', 'primary', 'data-adjust'),
+            init(f, d) {
+              $('[data-adjust]', f).onclick = () => {
+                d.close();
+                adjust(r, c);
+              };
+            },
+          }
+        ),
       批量修改: batch,
       修改: adjust,
       变更记录: (r) =>

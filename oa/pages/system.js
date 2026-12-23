@@ -516,10 +516,12 @@
   }));
   handlers.人员信息字段 = () => {
     const data = read('required', { 姓名: '是', 手机号: '是', 银行卡号: '是', 身份证: '是' });
+    const required = (n) =>
+      data[n] ?? data[{ 手机: '手机号', 所属部门: '部门', 入职时间: '入职日期', 银行卡: '银行卡号' }[n]] ?? '否';
     page.innerHTML =
       '<section class="panel padded"><h2>人员信息字段</h2>' +
       Object.entries({
-        基本信息: '姓名 手机号 身份证 钉钉ID 性别 出生日期 入职日期 部门 岗位 银行卡号 银行支行 银行行号',
+        基本信息: '姓名 手机 身份证 所属部门 岗位 性别 入职时间 状态 银行卡 银行支行 银行行号',
         劳动合同: '有效合同状态',
       })
         .map(
@@ -529,7 +531,7 @@
             '</h3>' +
             table(
               '序号 字段名称 发薪必填字段 操作',
-              split(arr).map((n, i) => ({ 序号: i + 1, 字段名称: n, 发薪必填字段: data[n] || '否' })),
+              split(arr).map((n, i) => ({ 序号: i + 1, 字段名称: n, 发薪必填字段: required(n) })),
               (r, col) => (col === '操作' ? button('编辑', 'link', 'data-edit="' + r.字段名称 + '"') : esc(r[col]))
             )
         )
@@ -539,8 +541,11 @@
       (b) =>
         (b.onclick = () => {
           const n = b.dataset.edit;
-          edit('编辑', '字段名称:view !发薪必填字段:~是|否', { 字段名称: n, 发薪必填字段: data[n] || '否' }, (v) => {
-            if (!write('required', { ...data, [n]: v.发薪必填字段 })) return false;
+          edit('编辑', '字段名称:view !发薪必填字段:~是|否', { 字段名称: n, 发薪必填字段: required(n) }, (v) => {
+            const updated = { ...data, [n]: v.发薪必填字段 };
+            const previous = { 手机: '手机号', 所属部门: '部门', 入职时间: '入职日期', 银行卡: '银行卡号' }[n];
+            if (previous) delete updated[previous];
+            if (!write('required', updated)) return false;
             handlers.人员信息字段();
           });
         })

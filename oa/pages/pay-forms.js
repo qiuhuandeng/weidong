@@ -1,0 +1,302 @@
+'use strict';
+(() => {
+  const {
+    $,
+    $$,
+    page,
+    handlers,
+    esc,
+    toast,
+    split,
+    choices,
+    button,
+    fields,
+    values,
+    tabBar,
+    table,
+    opts,
+    dataset,
+    navigate,
+    toggle,
+  } = OA;
+  function editPage(title, body, row, back, submit) {
+    page.innerHTML =
+      '<form class="panel" autocomplete="off"><div class="toolbar"><h3>' +
+      title +
+      '</h3>' +
+      button('取消', '', 'data-back') +
+      '<button class="btn primary" type="submit">保存</button></div>' +
+      '<div class="padded"><div class="field"><span class="label required">状态：</span>' +
+      toggle(row.状态 === '启用') +
+      '</div>' +
+      body +
+      '</div></form>';
+    const form = $('form', page),
+      sw = $('.switch', form);
+    $('.setup-name', form).prepend(sw.closest('.field'));
+    sw.type = 'button';
+    sw.onclick = () => sw.setAttribute('aria-checked', sw.getAttribute('aria-checked') !== 'true');
+    $('[data-back]', form).onclick = back;
+    page.onsubmit = (e) => {
+      e.preventDefault();
+      const v = values(form);
+      v.状态 = sw.getAttribute('aria-checked') === 'true' ? '启用' : '禁用';
+      if (submit(v, form)) {
+        toast('保存成功');
+        back();
+      }
+    };
+    return form;
+  }
+  const groups = split(
+    '迟到扣款 早退扣款 请假扣款 旷工扣款 漏打卡扣款 不计薪规则 全勤奖 工龄工资 病假工资 婚假工资 丧假工资'
+  );
+  const policy = '!规则:~扣款|事假|旷工 !比例（%）:number';
+  function ruleSpec(n) {
+    return (
+      {
+        请假扣款: '指定请假日期:~周末请假|节假日请假 ' + policy,
+        旷工扣款: '!扣款比例（%）:number',
+        漏打卡扣款: policy,
+        不计薪规则: '!入职天数:number',
+        全勤奖: '!全勤奖:number 漏打卡:check 补卡:check 迟到:check 早退:check 请假:check 调休:check 中途离职:check',
+        工龄工资: '!每满1年（元）:number !上限（元）:number',
+      }[n] || '!规则:~按薪资标准算|按最低工资算|固定金额 !比例（%）:number'
+    );
+  }
+  function interval(row = {}) {
+    return (
+      '<div class="hstack interval"><input type="number" min="0" required aria-label="区间（分钟）" value="' +
+      esc(row.分钟 || 0) +
+      '"> 分钟以上' +
+      '<input type="number" min="0" required aria-label="次数" value="' +
+      esc(row.次数 || 0) +
+      '"> 次以上<select aria-label="规则">' +
+      opts('扣款 事假 旷工', row.规则 || '扣款', '') +
+      '</select>' +
+      '<input type="number" step="any" min="0" required aria-label="比例" value="' +
+      esc(row.比例 || 0) +
+      '"> %' +
+      button('添加', 'link', 'data-more') +
+      button('删除', 'link danger', 'data-remove') +
+      '</div>'
+    );
+  }
+  function legacyInfo(r) {
+    if (!r) return '';
+    const names = split('计薪方式 计薪天数 加班核算 迟到扣款 早退扣款 旷工扣款 漏打卡扣款 事假扣款 备注').filter(
+      (n) => r[n] != null && r[n] !== ''
+    );
+    if (!names.length) return '';
+    return (
+      '<details class="line"><summary>原计薪设置</summary><div class="form double">' +
+      fields(
+        names.map(
+          (n) =>
+            n +
+            ':' +
+            (n === '计薪方式'
+              ? '按月计薪|按日计薪'
+              : n === '加班核算'
+                ? '按小时|按天'
+                : n === '备注'
+                  ? 'area'
+                  : 'number')
+        ),
+        r
+      ) +
+      '</div></details>'
+    );
+  }
+  handlers.新增计薪规则 = () => {
+    const db = dataset('计薪规则', OA.rules()),
+      id = OA.params.get('id'),
+      r = db.all().find((x) => x._id === id);
+    const rules = r?._rules || {};
+    if (r && !r._rules) {
+      if (r.满勤奖) rules.全勤奖 = { 全勤奖: r.满勤奖 };
+      for (const name of ['病假工资', '婚假工资', '丧假工资']) {
+        const value = r[name.replace('工资', '薪资')];
+        if (value) rules[name] = { 规则: '固定金额', '比例（%）': value };
+      }
+    }
+    const markup =
+      '<div class="form setup-name">' +
+      fields('!名称', r || {}) +
+      '</div>' +
+      legacyInfo(r) +
+      groups
+        .map(
+          (n, i) =>
+            '<section class="line" data-section="' +
+            i +
+            '"><div class="hstack"><h3>' +
+            n +
+            '</h3>' +
+            button('添加', 'link', 'data-rule') +
+            '</div><div data-body></div></section>'
+        )
+        .join('');
+    const form = editPage(
+      r ? '修改规则包' : '新增规则包',
+      markup,
+      r || {},
+      () => navigate('计薪规则'),
+      (v, f) => {
+        if (!v.名称) {
+          toast('请输入规则名称', true);
+          return false;
+        }
+        const rules = {};
+        for (const el of $$('[data-section]', f)) {
+          const k = groups[el.dataset.section];
+          if (!el.hasAttribute('data-on')) continue;
+          if (+el.dataset.section < 2) {
+            const records = $$('.interval', el).map((line) => {
+              const [minutes, times, rule, rate] = $$('input,select', line);
+              return { 分钟: minutes.value, 次数: times.value, 规则: rule.value, 比例: rate.value };
+            });
+            if (new Set(records.map((x) => x.分钟)).size !== records.length) {
+              toast(k + '的起始分钟不能相同', true);
+              return false;
+            }
+            rules[k] = records;
+          } else {
+            rules[k] = {};
+            for (const input of $$('input,select', el)) {
+              if (input.matches('[type=radio],[type=checkbox]') && !input.checked) continue;
+              rules[k][input.name.split('.')[1]] = input.value;
+            }
+          }
+        }
+        return db.change([r], {
+          ...Object.fromEntries(Object.entries(v).filter(([k]) => !k.includes('.'))),
+          _rules: rules,
+        });
+      }
+    );
+    for (const section of $$('[data-section]', form)) {
+      const i = +section.dataset.section,
+        n = groups[i],
+        body = $('[data-body]', section),
+        btn = $('[data-rule]', section);
+      function paint(on, existing) {
+        section.toggleAttribute('data-on', on);
+        btn.textContent = on ? '删除' : '添加';
+        btn.classList.toggle('danger', on);
+        if (!on) {
+          body.innerHTML = '<p class="note">默认不启用，点击“添加”设置' + n + '。</p>';
+          return;
+        }
+        if (i < 2) {
+          body.innerHTML = (existing || [{}]).map(interval).join('');
+          return;
+        }
+        body.innerHTML =
+          '<div class="form">' +
+          fields(ruleSpec(n), existing || {}) +
+          '</div>' +
+          (i === 5 ? '<p class="note">入职天数以内（含）发生离职不计薪。</p>' : '');
+        for (const input of $$('input,select', body)) {
+          input.name = i + '.' + input.name;
+          if (input.type === 'number') input.min = 0;
+        }
+        if (i >= 8) {
+          const amount = $('input[type=number]', body);
+          const sync = () =>
+            ($('.label', amount.closest('.field')).textContent =
+              $('input:checked', body).value === '固定金额' ? '金额（元）：' : '比例（%）：');
+          body.onchange = sync;
+          sync();
+        }
+      }
+      btn.onclick = () => paint(!section.hasAttribute('data-on'));
+      body.onclick = (e) => {
+        if (e.target.hasAttribute('data-more'))
+          e.target.closest('.interval').insertAdjacentHTML('afterend', interval());
+        if (e.target.hasAttribute('data-remove')) {
+          e.target.closest('.interval').remove();
+          if (!$('.interval', body)) paint(false);
+        }
+      };
+      paint(!!rules[n], rules[n]);
+    }
+  };
+  handlers.新增薪酬核算 = () => {
+    const db = OA.planStore(),
+      r = db.all().find((x) => x._id === OA.params.get('id'));
+    choices.计薪规则列表 = dataset('计薪规则', OA.rules())
+      .all()
+      .filter((x) => x.状态 === '启用' || x.名称 === r?.考勤计薪规则)
+      .map((x) => x.名称);
+    const items = OA.itemRows(),
+      tabs = '基本信息 工资条设置';
+    const markup =
+      tabBar(tabs, '基本信息') +
+      '<section class="line" data-basic><div class="form setup-name">' +
+      fields('!方案名称 !考勤计薪规则:计薪规则列表 !适用范围:@范围:点击上面选择按钮选择部门或人员', {
+        ...r,
+        适用范围: OA.scopeValue(r, r?.适用范围),
+      }) +
+      '</div><p class="note">适用范围默认优先级为人员 ＞ 部门</p></section>' +
+      '<section class="line" data-items hidden>' +
+      table('选择 序号 薪酬核算项目 规则 数据来源', items, (row, k, i) => {
+        if (k === '选择')
+          return (
+            '<input type="checkbox" value="' +
+            i +
+            '" aria-label="' +
+            esc(row.薪酬核算项目) +
+            '" ' +
+            (r?._items?.includes(i) ? 'checked' : '') +
+            '>'
+          );
+        return k === '序号' ? i + 1 : esc(row[k]);
+      }) +
+      '</section>';
+    const form = editPage(
+      r ? '修改薪酬核算' : '新增薪酬核算',
+      markup,
+      r || { 状态: '启用' },
+      () => navigate('薪酬方案', { tab: '薪酬方案' }),
+      (v, f) => {
+        if (!v.方案名称 || !v.适用范围 || !v.考勤计薪规则) {
+          show(true);
+          toast('请填写方案名称、考勤计薪规则和适用范围', true);
+          return false;
+        }
+        if (db.all().some((x) => x.方案名称 === v.方案名称 && x._id !== r?._id)) {
+          toast('方案名称已存在', true);
+          return false;
+        }
+        return db.change([r], {
+          ...v,
+          核算进度: '未核算',
+          _scope: OA.scopeKeys(v.适用范围),
+          _items: $$('tbody input:checked', f).map((x) => +x.value),
+        });
+      }
+    );
+    function show(basic) {
+      $('[data-basic]', form).hidden = !basic;
+      $('[data-items]', form).hidden = basic;
+      $('.switch', form).closest('.field').hidden = !basic;
+      $$('[data-tab]', form).forEach((b) => b.setAttribute('aria-selected', (b.dataset.tab === '基本信息') === basic));
+    }
+    form.noValidate = true;
+    $$('[data-tab]', form).forEach((b) => (b.onclick = () => show(b.dataset.tab === '基本信息')));
+    $('th', form).innerHTML = '<input type="checkbox" aria-label="全选项目">';
+    const all = $('th input', form),
+      checks = $$('tbody input', form);
+    const selected = () => {
+      all.checked = checks.every((x) => x.checked);
+      all.indeterminate = !all.checked && checks.some((x) => x.checked);
+    };
+    all.onchange = () => {
+      checks.forEach((x) => (x.checked = all.checked));
+      selected();
+    };
+    $('tbody', form).onchange = selected;
+    selected();
+  };
+})();

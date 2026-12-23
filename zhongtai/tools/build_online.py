@@ -23,6 +23,7 @@ from online_checks import check_boundaries, check_sizes, read_policy
 PROJECT = Path(__file__).resolve().parents[1]
 ROOT = PROJECT.parent
 SOURCE = PROJECT / "zhongtai.html"
+SITE_DIRS = ("ai", "oa", "pc", "v3", "zhongtai")
 TABLE = re.compile(r'<script[^>]*id="weid-embedded-files"[^>]*>([\s\S]*?)</script>')
 MODULES = "host/modules.json"
 
@@ -153,13 +154,13 @@ def copy_site(stage, output):
     shutil.copy2(ROOT / "index.html", stage / "index.html")
     def ignore(parent, names):
         return [name for name in names if name in {".DS_Store", "__pycache__", ".publish"} or (Path(parent) / name).resolve() in {stage, output}]
-    for name in ("ai", "pc", "v3", "zhongtai"):
+    for name in SITE_DIRS:
         shutil.copytree(ROOT / name, stage / name, ignore=ignore)
 
 
 def build(output, single_file=False):
     output = Path(output).resolve()
-    if output in {ROOT, PROJECT, ROOT / "ai", ROOT / "pc", ROOT / "v3"} or output in SOURCE.parents or output.is_file():
+    if output in {ROOT / name for name in SITE_DIRS} or output in SOURCE.parents or output.is_file():
         raise ValueError("发布目录不能覆盖源码目录")
     if output.exists() and not (output / ".weid-build.json").is_file():
         raise ValueError("发布目录已存在且不是本工具生成的目录，停止以保护原文件")

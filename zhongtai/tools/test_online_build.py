@@ -16,7 +16,7 @@ class OnlineBuildTests(unittest.TestCase):
             root = Path(folder) / "weidong"
             root.mkdir()
             (root / "index.html").write_text("navigation")
-            for name in ("ai", "pc", "v3", "zhongtai"):
+            for name in ("ai", "oa", "pc", "v3", "zhongtai"):
                 (root / name).mkdir()
                 (root / name / ("ai.htm" if name == "ai" else "entry.html")).write_text(name)
             # The independently deployed sibling must never enter this release.
@@ -33,9 +33,9 @@ class OnlineBuildTests(unittest.TestCase):
                     stage.mkdir()
                     with patch.object(build, "ROOT", root):
                         build.copy_site(stage, Path(folder) / "release")
-                    self.assertEqual({p.name for p in stage.iterdir()}, {"index.html", "ai", "pc", "v3", "zhongtai"})
+                    self.assertEqual({p.name for p in stage.iterdir()}, {"index.html", "ai", "oa", "pc", "v3", "zhongtai"})
                     self.assertEqual((stage / "ai/ai.htm").read_text(), "ai")
-                    for name in ("pc", "v3", "zhongtai"):
+                    for name in ("oa", "pc", "v3", "zhongtai"):
                         self.assertEqual((stage / name / "entry.html").read_text(), name)
 
     def sources(self):
@@ -67,6 +67,8 @@ class OnlineBuildTests(unittest.TestCase):
             self.assertEqual(build.SOURCE.read_bytes(), source)
             self.assertEqual((output / "zhongtai/offline.html").read_bytes(), source)
             for relative in ["index.html", "ai/ai.htm", "pc/pc.html", "pc/inventory.html", "v3/v3.html"]:
+                self.assertEqual((output / relative).read_bytes(), (build.ROOT / relative).read_bytes())
+            for relative in ["oa/oa.html", "oa/js/app.js", "oa/css/ui.css", "oa/pages/pay-forms.js"]:
                 self.assertEqual((output / relative).read_bytes(), (build.ROOT / relative).read_bytes())
             assets = output / "zhongtai/assets"
             first = {p.name: p.read_bytes() for p in assets.iterdir()}
