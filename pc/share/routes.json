@@ -250,7 +250,13 @@
       ],
       "requiresUI": false
     },
+    "sheet-exchange": {
+      "scripts": ["pages/sheet-exchange/index.js"],
+      "styles": [],
+      "routes": []
+    },
     "stock-management": {
+      "dependencies": ["sheet-exchange"],
       "scripts": [
         "pages/stock-management/model.js",
         "pages/stock-management/storage.js",
@@ -488,8 +494,17 @@
         "management-core"
       ]
     },
+    "pos-import": {
+      "scripts": ["pages/pos-import/index.js"],
+      "styles": [],
+      "routes": [],
+      "dependencies": ["sheet-exchange"]
+    },
     "finance": {
       "scripts": [
+        "pages/finance/pos-ledger.js",
+        "pages/finance/pos.js",
+        "pages/finance/receipts.js",
         "pages/finance/index.js"
       ],
       "styles": [],

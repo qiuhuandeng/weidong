@@ -138,6 +138,122 @@
 .pj-coach-tabs{flex:none}.pj-coach-period{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.pj-coach-status{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}.pj-score .pj-coach-status{justify-content:flex-start;margin-top:5px}.pj-coach-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.pj-coach-heading h2{margin:0;min-width:0}.pj-coach-date{width:142px;max-width:48%;flex:none}.pj-coach-overview .pj-metrics{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}.pj-coach-overview .pj-metrics b{color:var(--ink)}.pj-coach-card{display:block;color:var(--ink);text-decoration:none}.pj-coach-card .vai-head{margin-bottom:6px}.pj-coach-card .pj-coach-status{flex:none;flex-wrap:nowrap}.pj-coach-identity{display:flex;gap:6px;align-items:baseline;min-width:0}.pj-coach-identity h2{margin:0;flex:none}.pj-coach-identity .vai-muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pj-coach-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.pj-coach-row>*{white-space:nowrap}.pj-coach-progress .vai-row:last-child{border-bottom:0;padding-bottom:0}.pj-coach-progress .pj-coach-step-state{flex:none}.pj-coach-progress .vai-row p{overflow-wrap:anywhere}.pj-coach-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.pj-coach-toolbar>.btn{flex:none}.pj-coach-filters{margin:0;min-width:0}.pj-coach-detail{display:block;color:inherit;text-decoration:none}.pj-coach-actions{margin-top:8px}.pj-coach-remove{display:grid;place-items:center;width:28px;height:28px;padding:6px;flex:none;color:#a6a6a6}.pj-coach-remove svg{width:14px;height:14px}.pj-coach-empty{text-align:center}.pj-coach-empty .text-link{margin-top:8px}
 
 
+/* POS 业绩认领 */
+.pos-page .tabs{border-radius:10px 10px 0 0;margin:0 0 8px}
+.pos-page .pos-search{margin:10px 0}
+.pos-flow-search{display:flex;align-items:center;flex:1;min-width:0;border:1px solid #e4e7ef;border-radius:22px;background:#fff;overflow:hidden}
+.pos-flow-search:focus-within{border-color:var(--action)}
+.pos-search-type,.pos-channel{position:relative;display:flex;align-items:center;justify-content:space-between;min-width:0;height:33px;padding:0 6px 0 12px;outline-offset:-3px;white-space:nowrap;font-size:12px}
+.pos-search-type{flex:none;width:64px}
+.pos-channel{flex:1;padding:0 10px}
+.pos-search-type svg,.pos-channel svg{width:14px;height:14px;color:#738197}
+.sheet:has(.pos-options) .sheet-body{padding:4px 17px}
+.sheet:has(.pos-options) .sheet-foot .btn{max-width:none;min-height:40px;font-size:13px}
+.pos-options .pick-row{font-size:14px;min-height:48px}
+.pos-options .pick-row:last-child{border-bottom:0}
+.pos-options .pick-row[aria-pressed=true]{color:var(--action);font-weight:600}
+.pos-options .right{width:18px;height:18px}
+.pos-options .next{color:var(--muted);transform:rotate(180deg)}
+.pos-search-type::after{content:"";position:absolute;right:0;top:9px;height:15px;width:1px;background:#e4e7ef}
+.pos-search .pos-flow-search input{min-height:33px;padding:6px 8px;border:0;outline:none;border-radius:0}
+@media(max-width:370px){.pos-page .pos-flow-search~.btn{padding-inline:6px}.pos-flow-search .pos-search-type{width:57px;padding-left:8px}.pos-search .pos-flow-search input{font-size:11px;padding-inline:5px}}
+.pos-page .pos-record{overflow-wrap:anywhere}
+.pos-page .text-link{overflow-wrap:anywhere;text-align:left}
+.pos-page .pos-ticket{padding:7px 14px 4px;font-variant-numeric:tabular-nums}
+.pos-ticket .pos-pick{min-height:34px;cursor:pointer}
+.pos-pick strong,.pos-claim-head strong{min-width:0;font-size:13px;line-height:19px;font-weight:600}
+.pos-progress,.pos-available{flex:none;color:#738197;font-size:11px}
+.pos-flow .pos-pick{flex-wrap:wrap;row-gap:2px}
+.pos-available{margin-left:auto;display:flex;gap:5px;align-items:baseline}
+.pos-available b,.pos-claim-head b{color:var(--ink);font-size:14px;line-height:20px;font-weight:600;white-space:nowrap}
+.pos-facts{display:flex;flex-wrap:wrap;gap:3px 10px;color:#738197;font-size:11px;line-height:19px}
+.pos-facts:empty{display:none}
+.pos-facts b{font-size:12px;margin-left:2px;color:#465469;font-weight:400}
+.pos-ticket .pos-order{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:0;min-height:34px;width:100%;font-size:11px;color:#738197;text-align:left}
+.pos-order span{display:flex;align-items:center;gap:4px}
+.pos-order svg,.pos-ref svg{flex:none;width:13px;height:13px}
+.pos-order .pos-order-number{color:var(--action);gap:2px;margin-left:auto;max-width:100%;overflow-wrap:anywhere}
+.pos-order-number svg,.pos-ref svg{transform:rotate(180deg)}
+.pos-order:active .pos-order-number{text-decoration:underline}
+.pos-ticket[data-pos-order]{position:relative;isolation:isolate}
+.pos-page .pos-picked,.pos-ticket[data-pos-order]:has(:checked){border-color:var(--action);background:#f7faff}
+.pos-ticket[data-pos-order]:has(input:focus-visible){outline:2px solid var(--action);outline-offset:2px}
+.pos-ticket[data-pos-order] .pos-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pos-ticket[data-pos-order] .pos-order-number{position:relative;z-index:1;display:flex;align-items:center;min-height:34px;padding:0;font:inherit}
+.pos-order-foot>div{min-width:0;color:#738197;font-size:12px}
+.pos-foot .btn:disabled{opacity:.45;cursor:default}
+.pos-page .pos-source{padding:6px 14px 12px;overflow-wrap:anywhere}
+.pos-source .rf-result-line b{font-size:13px;line-height:19px;font-weight:600}
+.pos-source .text-link{min-height:34px;flex:none}
+.pos-source .mg-muted{margin:0;font-variant-numeric:tabular-nums}
+.pos-source .pos-guidance{font-size:12px;line-height:19px;margin-top:5px;color:#53627b}
+.pos-guidance b{font-weight:500;white-space:nowrap}
+.pos-source .pos-hidden-flow{display:block;overflow-wrap:anywhere;text-align:left;padding:8px 0 0;font-size:12px}
+.pos-hidden-flow span,.pos-flow-tip .text-link,.pos-flow-foot .text-link{color:var(--action)}
+.pos-flow-tip{display:flex;gap:10px;align-items:center;padding:0 6px 10px;font-size:12px;color:#8f5314;line-height:18px}
+.pos-flow-tip .text-link{flex:none;min-height:36px;font-size:12px}
+.pos-empty{text-align:center;padding:26px 18px}
+.pos-empty strong{font-size:14px;font-weight:600}
+.pos-empty p{color:#65728a;font-size:13px;line-height:21px;margin:8px 0 16px}
+.pos-flow.pos-blocked .pos-pick{cursor:default}
+.pos-blocked .pos-pick strong,.pos-blocked .pos-available b{color:#798599}
+.pos-line{display:flex;gap:8px;align-items:center}
+.pos-line input{margin:0;flex:none;width:18px;height:18px;accent-color:var(--action)}
+.pos-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;padding:7px 14px calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--line);font-size:12px;line-height:18px;flex:none;font-variant-numeric:tabular-nums}
+.pos-foot b{font-size:14px;font-weight:600;color:var(--action)}
+.pos-order-foot b{color:#e84958;overflow-wrap:anywhere}
+.pos-foot .btn{min-height:34px;min-width:80px;padding:6px 14px;flex:none}
+.pos-foot button{position:relative}
+.pos-foot button::after{content:"";position:absolute;inset:-6px 0}
+.pos-flow-foot #posTotal{min-width:0;flex:1}
+.pos-flow-foot #posTotal b span{white-space:nowrap}
+.pos-flow-foot .text-link{flex:none;font-size:12px;min-width:44px;min-height:36px}
+.pos-flow-foot #posHint{color:#58657d}
+.pos-flow-foot #posHint.pos-short{color:#a14d09}
+@media(max-width:359px){
+  .pos-page .pos-ticket{padding-inline:12px}
+  .pos-facts{column-gap:8px}
+  .pos-foot{padding-inline:10px;gap:4px}
+}
+/* 认领记录 */
+.pos-claim{font-variant-numeric:tabular-nums}
+.pos-claim-head{margin-bottom:6px}
+.pos-claim-head b{margin-left:auto}
+.pos-state{flex:none;font-size:12px;font-weight:600;line-height:18px;padding:2px 7px;border-radius:4px;color:#9b5e10;background:#fff6e8}
+.pos-state.checked{color:#087956;background:#e9f8f1}
+.pos-state.rejected{color:#c32f42;background:#fff1f2}
+.pos-claim-meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:11px;line-height:19px;color:#8997ab}
+.pos-claim-meta time{flex:none}
+.pos-claim-meta b{font-size:12px;color:#465469;font-weight:400}
+.pos-refs{border-top:1px solid #edf1f6;margin-top:8px;padding-top:2px}
+.pos-ref{display:flex;gap:8px;align-items:baseline;font-size:12px;line-height:19px;min-height:23px;color:#64748a}
+.pos-ref>span:first-child{flex:0 0 46px;color:#738197;font-size:11px}
+.pos-ref b{margin-left:auto;white-space:nowrap;font-weight:500}
+.pos-ref .text-link{display:inline-flex;align-items:center;min-height:34px;gap:2px;min-width:0}
+.pos-claim-note,.pos-return{margin-top:8px;white-space:pre-wrap;color:#465469}
+.pos-return{padding:9px 11px;border-radius:6px;color:#b63243;background:#fff4f4}
+.pos-return>div+div{margin-top:4px;font-size:11px;color:#6e6066}
+.pos-alert{color:#db5736;margin:6px 0}
+.pos-allocation{overflow-wrap:anywhere;padding:9px 0;border-top:1px solid var(--line);color:#64748a;font-size:11px;line-height:19px}
+.pos-allocation b{font-size:13px;color:var(--ink)}
+/* POS 底部弹窗 */
+.app:has(.pos-page)~#layers .form-error:empty{display:none}
+.pos-confirm{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pos-confirm .rf-review-section{padding:12px 0}
+.pos-confirm .rf-review-section h3{margin-bottom:6px}
+.pos-confirm .rf-result-line{font-size:13px;color:var(--ink)}
+.pos-confirm .rf-result-line strong,.pos-total-line strong{font-size:14px;font-weight:600;flex:none;white-space:nowrap}
+.pos-confirm-number,.pos-confirm .rf-review-line small{font-size:11px;line-height:19px;color:#738197}
+.pos-confirm .pos-facts{margin-top:6px;column-gap:18px}
+.pos-confirm .rf-review-line{padding:4px 0}
+.pos-confirm .rf-review-line strong{font-size:13px;color:var(--ink)}
+.pos-total-line{display:flex;align-items:center;gap:8px;border-top:1px solid #edf1f6;padding-top:10px;font-size:13px;color:var(--ink)}
+.pos-total-line span{display:inline-flex;gap:3px;align-items:center;font-size:12px;color:#087956}
+.pos-total-line svg{width:15px;height:15px}
+.pos-total-line strong{margin-left:auto}
+.pos-confirm p{margin:6px 0 0;line-height:19px}
+.pos-confirm .form-row.textarea{padding:12px 0 0;grid-template-columns:62px minmax(0,1fr);border:0}
+.pos-confirm textarea{min-height:54px;height:54px;padding:7px 10px;line-height:19px}
 </style>
 <style>
 /* Member lists share selection and advisor assignment inside the fixed mobile shell. */
@@ -434,7 +550,7 @@ html, body, * {
 // Local prototype storage: keep the current session usable when browser storage is blocked or full.
 const v3Storage=(()=>{const memory=new Map(),pending=new Set();return {
  getItem(key){if(pending.has(key))return memory.get(key)??null;try{const value=window.localStorage.getItem(key);if(value===null)memory.delete(key);else memory.set(key,value);return value}catch{return memory.get(key)??null}},
- setItem(key,value){value=String(value);memory.set(key,value);try{window.localStorage.setItem(key,value);pending.delete(key)}catch{pending.add(key)}},
+ setItem(key,value,requireSaved=false){value=String(value);try{window.localStorage.setItem(key,value);pending.delete(key)}catch(err){if(requireSaved)throw err;pending.add(key)}memory.set(key,value)},
  removeItem(key){memory.delete(key);try{window.localStorage.removeItem(key);pending.delete(key)}catch{pending.add(key)}}
 }})();
 
@@ -597,14 +713,14 @@ function currentCustomer(){return route.page==='order'?customer(order().cid):cus
 function time(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date())}
 function log(o,action,content=''){o.logs.unshift({time:time(),action,content})}
 function go(page,id=''){closeSheet(true);const h='#'+page+(id?'?id='+encodeURIComponent(id):'');if(window.VPJ&&(VPJ.owns(page)||window.VAI?.owns(page))){const target=h+(id?'&':'?')+VPJ.routeContext(page);if(location.hash===target){render();return}historyDepth++;location.hash=target;return}if(page.startsWith('recall-')&&window.RVM?.actor()){const target=h+(id?'&':'?')+'advisor='+encodeURIComponent(RVM.actor());if(location.hash===target){render();return}historyDepth++;location.hash=target;return}if(location.hash===h){render();return}historyDepth++;location.hash=h}
-function back(){if(!sheet&&route.page==='store-daily'&&!historyDepth){go('workbench');return}if(!sheet&&route.page==='recall-wecom'&&RVM.jobs.inChat()){RVM.jobs.chatBack();return}if(!sheet&&['recall-tasks','recall-wecom'].includes(route.page)){go('workbench');return}if(!sheet&&route.page==='teacher-schedule'){go('workbench');return}if(!sheet&&route.page==='my-rest'){go('workbench');return}if(!sheet&&route.page==='my-rest-records'){go('my-rest',myRestMonth().key);return}if(!sheet&&window.VPJ?.owns(route.page)){VPJ.back();return}if(!sheet&&window.VAI?.owns(route.page)){VAI.back();return}if(!sheet&&route.page==='order-add-project'){go('order-products',route.id);return}if(!sheet&&route.page==='order-products'){go('order',route.id);return}if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id){if(sheet)closeSheet();else{mbUi.boundContext=null;mbExit()}return}if(MB_PAGES.includes(route.page)){mbBack();return}if(window.VStock?.owns(route.page)){VStock.back();return}if(sheet){closeSheet();return}if(route.page==='refund-transfer-result'){rfTransferResultBack();return}if(route.page==='refund-record'){go('refund-records');return}if(route.page==='refund-records'){go('workbench');return}if(sheet){closeSheet();return}if(route.page==='refund-result'){rfResultOrder();return}if(route.page==='after-sale-result'){afResultOrder();return}if(historyDepth>0){historyDepth--;history.back()}else go(MG_MANAGER_PAGES.includes(route.page)&&route.page!=='customer-assignment'?'customer-assignment':['customer','group','member-group','customer-assignment','customer-followup','wecom-clients','wecom-conversation'].includes(route.page)?'members':'orders')}
+function back(){if(!sheet&&route.page==='pos-claims'){VPos.back();return}if(!sheet&&route.page==='store-daily'&&!historyDepth){go('workbench');return}if(!sheet&&route.page==='recall-wecom'&&RVM.jobs.inChat()){RVM.jobs.chatBack();return}if(!sheet&&['recall-tasks','recall-wecom'].includes(route.page)){go('workbench');return}if(!sheet&&route.page==='teacher-schedule'){go('workbench');return}if(!sheet&&route.page==='my-rest'){go('workbench');return}if(!sheet&&route.page==='my-rest-records'){go('my-rest',myRestMonth().key);return}if(!sheet&&window.VPJ?.owns(route.page)){VPJ.back();return}if(!sheet&&window.VAI?.owns(route.page)){VAI.back();return}if(!sheet&&route.page==='order-add-project'){go('order-products',route.id);return}if(!sheet&&route.page==='order-products'){go('order',route.id);return}if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id){if(sheet)closeSheet();else{mbUi.boundContext=null;mbExit()}return}if(MB_PAGES.includes(route.page)){mbBack();return}if(window.VStock?.owns(route.page)){VStock.back();return}if(sheet){closeSheet();return}if(route.page==='refund-transfer-result'){rfTransferResultBack();return}if(route.page==='refund-record'){go('refund-records');return}if(route.page==='refund-records'){go('workbench');return}if(sheet){closeSheet();return}if(route.page==='refund-result'){rfResultOrder();return}if(route.page==='after-sale-result'){afResultOrder();return}if(historyDepth>0){historyDepth--;history.back()}else go(MG_MANAGER_PAGES.includes(route.page)&&route.page!=='customer-assignment'?'customer-assignment':['customer','group','member-group','customer-assignment','customer-followup','wecom-clients','wecom-conversation'].includes(route.page)?'members':'orders')}
 function resolveOrderRoute(){
  if(!['order','order-products','order-add-project','refund','after-sale'].includes(route.page)||data.orders.some(o=>o.id===route.id))return;
  if(!route.id||route.id.startsWith('DEMO-')){installRefundDemoData();const scenario=route.id.match(/-(ledger|manual|expired)$/)?.[1]||'ledger',day=time().slice(0,10),o=data.orders.find(o=>o.refundDemo?.scenario===scenario&&o.day===day);if(o)route.id=o.id;else route={page:'orders',id:''}}
  else route={page:'orders',id:''};
  history.replaceState(null,'','#'+route.page+(route.id?'?id='+encodeURIComponent(route.id):''));
 }
-function readRoute(){let [p,q]=location.hash.slice(1).split('?');if(p==='member-bind-create'){p='member-bind-select';history.replaceState(null,'','#'+p+(q?'?'+q:''))}route={page:['orders','order','customer','workbench','store-daily','my-rest','my-rest-records','teacher-schedule','activity-calendar','activity-detail','order-products','order-add-project','members','data','receipts','checkout','add-member','edit-member','booking','billing','visit','consult','recharge','transfer','group','member-group','refund','refund-records','refund-record','refund-transfer-result','refund-result','after-sale','after-sale-result','assignment-list','assignment-rules','assignment-records','assignment-result','customer-followup','wecom-clients','wecom-conversation',...MB_PAGES,...(window.VPJ?.pages||[]),...(window.VAI?.pages||[]),...(window.VStock?.pages||[]),...(window.RVM?.pages||[]),...Object.keys(embeddedModules)].includes(p)?p:'orders',id:new URLSearchParams(q||'').get('id')||''};if(route.page==='refund-records'&&route.id){route.id='';history.replaceState(null,'','#refund-records')}resolveOrderRoute();draft=null;closeSheet(true);if(data.assignment&&mgNormalize(data))save();if(route.page==='member-bind'&&!mbIsReplay()&&mbBinding()&&mbOpenBoundCustomer())return;render();if($('#screen'))$('#screen').scrollTop=0;mbShowArrivalPrompt();if(route.page==='after-sale'&&mgRouteAllowed()&&afRefundNoticeNeeded(route.id))afRefundGuard(route.id)}
+function readRoute(){let [p,q]=location.hash.slice(1).split('?');if(p==='member-bind-create'){p='member-bind-select';history.replaceState(null,'','#'+p+(q?'?'+q:''))}route={page:['orders','order','customer','workbench','pos-claims','store-daily','my-rest','my-rest-records','teacher-schedule','activity-calendar','activity-detail','order-products','order-add-project','members','data','receipts','checkout','add-member','edit-member','booking','billing','visit','consult','recharge','transfer','group','member-group','refund','refund-records','refund-record','refund-transfer-result','refund-result','after-sale','after-sale-result','assignment-list','assignment-rules','assignment-records','assignment-result','customer-followup','wecom-clients','wecom-conversation',...MB_PAGES,...(window.VPJ?.pages||[]),...(window.VAI?.pages||[]),...(window.VStock?.pages||[]),...(window.RVM?.pages||[]),...Object.keys(embeddedModules)].includes(p)?p:'orders',id:new URLSearchParams(q||'').get('id')||''};if(route.page==='refund-records'&&route.id){route.id='';history.replaceState(null,'','#refund-records')}resolveOrderRoute();draft=null;closeSheet(true);if(data.assignment&&mgNormalize(data))save();if(route.page==='member-bind'&&!mbIsReplay()&&mbBinding()&&mbOpenBoundCustomer())return;render();if($('#screen'))$('#screen').scrollTop=0;mbShowArrivalPrompt();if(route.page==='after-sale'&&mgRouteAllowed()&&afRefundNoticeNeeded(route.id))afRefundGuard(route.id)}
 function bottom(){return `<nav class="bottom" aria-label="主导航">${[['orders','门店订单','home'],['workbench','工作台','grid'],['data','数据','pie'],['members','客户','gem']].map(([p,t,ic])=>{const active=route.page===p||(p==='data'&&embeddedModules[route.page]?.parent==='data');return `<button class="${active?'active':''}" ${active?'aria-current="page"':''} onclick="go('${p}')">${icon(ic)}<span>${t}</span>${p==='workbench'?'<span class="bubble">99+</span>':''}</button>`}).join('')}</nav>`}
 function subnav(title){return `<header class="subnav"><button class="back" onclick="back()" aria-label="返回上一页">${icon('left')}返回</button><h1>${esc(title)}</h1></header>`}
 function tabs(list,active,key){return `<div class="tabs ${key==='profileTab'?'profile-tabs':''}" role="tablist">${list.map(x=>`<button role="tab" aria-selected="${active===x}" class="${active===x?'active':''}" onclick="setTab('${key}','${x}')">${x}</button>`).join('')}</div>`}
@@ -619,8 +735,8 @@ function orderTabContent(o){if(ui.orderTab==='项目信息')return `${VActivity.
 function paymentRows(rows){return rows.length?rows.map(x=>`<article class="record"><div class="top"><strong>${esc(x.method)}</strong><b class="money">${fmt(x.amount)}</b></div><p>${esc(x.customer||'')}</p>${VActivity.paymentHTML(x)}<small class="muted">${x.time}</small></article>`).join(''):empty('暂无支付记录')}
 function profilePage(){const c=customer();return `<div class="profile-hero profile-overview"><div class="profile-summary">${avatar()}<div class="profile-identity"><div class="profile-title"><h2>${esc(c.name)}</h2>${customerComplaintBadge(c)}</div><div class="profile-member-id">会员 ID<span>${esc(c.memberId||c.id)}</span><span class="profile-type">${esc(c.type)}</span></div></div><button type="button" class="profile-add" aria-label="更多客户操作" title="添加手机号或跟进客户" aria-haspopup="dialog" onclick="openCustomerMore()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div class="profile-contact"><span class="profile-phone-number">${icon('phone')}${esc(c.phone||'未添加手机号')}</span><span class="profile-store">${icon('shop')}<span>${esc(c.store||'未分配门店')}</span></span></div><div class="balances">${[['余额','balance'],['消费','consumed'],['冻结','frozen'],['欠款','debt']].map(([t,k])=>`<button onclick="balanceDetail('${k}','${t}')"><strong>${c[k]}</strong>${t}</button>`).join('')}</div><div class="quick-grid profile-actions">${quick('开单','edit','red',`go('billing','${c.id}')`)+quick('预约','calendar','',`go('booking','${c.id}')`)+quick('回访','chat','green',`go('visit','${c.id}')`)+quick('充值','phone','peach',`go('recharge','${c.id}')`)+quick('编辑','edit','sky','customerMore()')+quick('余额转交','money','peach',`go('transfer','${c.id}')`)+quick('问诊','users','green',`go('consult','${c.id}')`)}</div></div><section class="portrait"><h3>客户画像</h3>${c.portrait?`<p style="margin:20px 0;line-height:24px;color:#6d7d95">${esc(c.portrait)}</p><button class="text-link" onclick="editPortrait()">编辑画像 ›</button>`:`<div class="empty">${icon('clipboard')}<span>暂无客户画像, <button class="text-link" onclick="editPortrait()">请完善 &gt;</button></span></div>`}</section>${tabs(['订单','项目','支付','影像','回访','详情','问诊'],ui.profileTab,'profileTab')}${profileContent(c)}`}
 function profileContent(c){const orders=data.orders.filter(x=>x.cid===c.id);if(ui.profileTab==='订单')return orders.map(o=>`<button class="profile-order" onclick="openOrder('${o.id}')"><span class="status ${orderIsReturned(o)?'blue':''}">${o.status==='待服务'?'待接客':o.status}</span><div class="item-line">${icon('user')}意向：${esc(o.intent)}</div><div class="item-line">${icon('clock')}${o.arrival.replace('T',' ')}</div><div class="item-line">${icon('shop')}${esc(o.store)}</div><div class="item-line">${icon('users')}接待销售：${esc(o.sales||'-')}　服务团队：${esc(o.team||'-')}</div>${VActivity.badgeHTML(o)}<div class="profile-money"><span>预定金: <strong>${fmt(o.deposit)}</strong></span><span>已付: <strong>${fmt(o.paid)}</strong></span><span>欠款: <strong>${fmt(o.debt)}</strong></span></div></button>`).join('')||empty('暂无订单');if(ui.profileTab==='项目')return `<div class="content-pad">${orders.flatMap(o=>o.items.map(x=>`<article class="project va-order-item">${VActivity.itemHeading(x)}${VActivity.itemHTML(x)}</article>`)).join('')||empty('暂无项目')}</div>`;if(ui.profileTab==='支付')return paymentRows(orders.flatMap(o=>o.payments).concat((data.recharges||[]).filter(x=>x.cid===c.id)));if(ui.profileTab==='详情')return `<div class="details-list">${Object.entries({'客户ID':c.id,'会员 ID':c.memberId||c.id,'姓名':c.name,'手机号':c.phone||'-','微信':c.wechat||'-','会员类型':c.type,'客诉状态':customerComplaintState(c).active?'客诉客户':'暂无客诉标记','所属门店':c.store,'初始意向':c.intent,'生日':c.birthday||'-','客户标签':c.tags.join('、')||'-','所属顾问':c.owner||'未分配','备注':c.note||'-'}).map(([k,v])=>`<div class="form-row"><span>${k}</span><span>${esc(v)}</span></div>`).join('')}</div>`;if(ui.profileTab==='影像')return `<div class="content-pad"><label class="attach" style="display:block;cursor:pointer">${icon('image')} 添加客户影像<input type="file" accept="image/*" multiple hidden onchange="addImages(this)"></label><div class="file-images">${data.images.filter(x=>x.cid===c.id).map(x=>`<button onclick="viewImage('${x.id}')"><img src="${x.src}" alt="${esc(x.name)}"></button>`).join('')}</div>${data.images.some(x=>x.cid===c.id)?'':empty('暂无客户影像')}</div>`;const list=(ui.profileTab==='回访'?data.visits:data.consults).filter(x=>x.cid===c.id);return `<div class="content-pad">${btn(ui.profileTab==='回访'?'新增回访':'新增问诊',`go('${ui.profileTab==='回访'?'visit':'consult'}','${c.id}')`,'primary')}</div>${list.map(x=>`<article class="record"><div class="top"><strong>${esc(x.type)}</strong><small>${x.time}</small></div><p>${esc(x.content)}</p></article>`).join('')||empty('暂无'+ui.profileTab+'记录')}`}
-const workGroups=[['日常工作',[['店务工作台','bars','sky'],['活动日历','calendar','peach'],['回访任务','clipboard','green'],['门店回访管理','chat','sky'],['客户管理','user','green'],['订单管理','file','sky'],['预约排客','calendar','red'],['待排客户','users','peach'],['收款明细','money','gold'],['退款记录','money','sky'],['积分','star','peach'],['AI大脑','ai','purple'],['AI助手','ai','purple'],['区经工作台','pie','purple'],['AI销冠','star','peach'],['AI学堂','file','purple']]],['人事',[['假勤','hand','sky'],['审批','user','gold'],['任务','file','green'],['合同','edit','green'],['申诉任务','file','green'],['我的排休','hand','sky']]],['门店设置',[['对话分配','settings','sky'],['老师排班','clock','purple'],['新加床位','bed','peach'],['副店设置','settings','sky'],['老师设置','user','green'],['智能排客','users','green'],['库存盘点','box','gold','99+'],['库存调拨','box','green','6'],['库存补货','box','red','4'],['门店支出','money','gold'],['库存领用','file','sky'],['内推客户','user','green'],['医美客户','users','purple'],['门店员工','settings','sky'],['退款设置','settings','sky']]],['工具',[['企微侧边栏','chat','green'],['检查版本','box','sky'],['VConsole','file','purple']]]];
-function workbenchPage(){const due=RVM.jobs.badge();const tile=([t,i,c,n])=>t==='回访任务'?quick(t,i,c,"go('recall-tasks')").replace('</button>',`<i class="bubble" data-rv-badge aria-hidden="true" ${due?'':'hidden'}>${due}</i></button>`):quick(t,i,c,`workAction('${t}')`,window.VStock?VStock.badge(t,n):n);return `<div class="workbench"><div class="work-title"><span class="work-avatar">焕灯</span>邱焕灯的工作台</div><div class="work-body"><section class="work-card"><h3 class="dw-entry">常用功能${StoreDaily.allowed()?`<button class="text-link" onclick="go('store-daily')">${icon('bars')}店务工作台<span id="dwReminder">${StoreDaily.reminder()}</span><span aria-hidden="true">›</span></button>`:''}</h3><div class="quick-grid" style="margin-bottom:8px">${[['活动日历','calendar','peach'],['智能排客','users','green'],['AI销冠','star','peach'],['AI学堂','file','purple'],['客户管理','users','sky'],['新加床位','bed','peach'],['顾问协助','file','purple'],['退款记录','money','sky'],['回访任务','clipboard','green'],['企微侧边栏','chat','green']].filter(item=>mgManager()||item[0]!=='分配管理').map(tile).join('')}</div></section><section class="work-card all"><h3>全部应用</h3>${workGroups.map(([t,items])=>`<h4>${t}</h4><div class="quick-grid">${items.filter(item=>item[0]==='店务工作台'?StoreDaily.allowed():mgManager()||!['分配管理','门店回访管理'].includes(item[0])).map(tile).join('')}</div>`).join('')}</section></div></div>`}
+const workGroups=[['日常工作',[['店务工作台','bars','sky'],['活动日历','calendar','peach'],['回访任务','clipboard','green'],['门店回访管理','chat','sky'],['客户管理','user','green'],['订单管理','file','sky'],['预约排客','calendar','red'],['待排客户','users','peach'],['收款明细','money','gold'],['业绩认领','money','green'],['退款记录','money','sky'],['积分','star','peach'],['AI大脑','ai','purple'],['AI助手','ai','purple'],['区经工作台','pie','purple'],['AI销冠','star','peach'],['AI学堂','file','purple']]],['人事',[['假勤','hand','sky'],['审批','user','gold'],['任务','file','green'],['合同','edit','green'],['申诉任务','file','green'],['我的排休','hand','sky']]],['门店设置',[['对话分配','settings','sky'],['老师排班','clock','purple'],['新加床位','bed','peach'],['副店设置','settings','sky'],['老师设置','user','green'],['智能排客','users','green'],['库存盘点','box','gold','99+'],['库存调拨','box','green','6'],['库存补货','box','red','4'],['门店支出','money','gold'],['库存领用','file','sky'],['内推客户','user','green'],['医美客户','users','purple'],['门店员工','settings','sky'],['退款设置','settings','sky']]],['工具',[['企微侧边栏','chat','green'],['检查版本','box','sky'],['VConsole','file','purple']]]];
+function workbenchPage(){const due=RVM.jobs.badge();const tile=([t,i,c,n])=>t==='回访任务'?quick(t,i,c,"go('recall-tasks')").replace('</button>',`<i class="bubble" data-rv-badge aria-hidden="true" ${due?'':'hidden'}>${due}</i></button>`):quick(t,i,c,`workAction('${t}')`,window.VStock?VStock.badge(t,n):n);return `<div class="workbench"><div class="work-title"><span class="work-avatar">焕灯</span>邱焕灯的工作台</div><div class="work-body"><section class="work-card"><h3 class="dw-entry">常用功能${StoreDaily.allowed()?`<button class="text-link" onclick="go('store-daily')">${icon('bars')}店务工作台<span id="dwReminder">${StoreDaily.reminder()}</span><span aria-hidden="true">›</span></button>`:''}</h3><div class="quick-grid" style="margin-bottom:8px">${[['活动日历','calendar','peach'],['智能排客','users','green'],['AI销冠','star','peach'],['AI学堂','file','purple'],['客户管理','users','sky'],['新加床位','bed','peach'],['顾问协助','file','purple'],['业绩认领','money','green'],['退款记录','money','sky'],['回访任务','clipboard','green'],['企微侧边栏','chat','green']].filter(item=>mgManager()||!['分配管理','业绩认领'].includes(item[0])).map(tile).join('')}</div></section><section class="work-card all"><h3>全部应用</h3>${workGroups.map(([t,items])=>`<h4>${t}</h4><div class="quick-grid">${items.filter(item=>item[0]==='店务工作台'?StoreDaily.allowed():mgManager()||!['分配管理','门店回访管理','业绩认领'].includes(item[0])).map(tile).join('')}</div>`).join('')}</section></div></div>`}
 // 员工个人排休示例：各余额、福利有效期、日历与申请记录共用数据；不写入其他模块。
 function myRestMonth(){
  const key=/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(route.id)?route.id:time().slice(0,7),[year,month]=key.split('-').map(Number);
@@ -735,7 +851,7 @@ function myRestPage(){
  return `<div class="my-rest-page"><section class="my-rest-profile" aria-label="员工信息">${avatar()}<h2>邱焕灯</h2></section>${myRestSummary(month,record)}<section class="my-rest-calendar" aria-label="本月汇总"><div class="my-rest-month">${btn('上月','myRestChangeMonth(-1)','primary')}<strong aria-live="polite">${month.month}月1日 ~ ${month.month}月${month.days}日</strong>${btn('下月','myRestChangeMonth(1)','primary')}</div><div class="my-rest-week" aria-hidden="true">${['日','一','二','三','四','五','六'].map(day=>`<span>${day}</span>`).join('')}</div><div class="my-rest-days" aria-label="${month.key} 每日排休状态">${days}</div><div class="my-rest-legend" aria-label="状态说明">${[['scheduled','已排班'],['unscheduled','未排班'],['leave','请假'],['unavailable','不可操作']].map(([key,label])=>`<span><i class="my-rest-mark ${key}" aria-hidden="true"></i>${label}</span>`).join('')}</div><button type="button" class="my-rest-summary-link" onclick="go('my-rest-records','${month.key}')" aria-label="查看排休明细：已排班 ${record.scheduled.length} 天，休息 ${record.rest.length} 天，请假 ${record.leave.length} 天"><span class="my-rest-stats">${[['已排班',record.scheduled.length],['休息',record.rest.length],['请假',record.leave.length]].map(([label,days])=>`<span class="my-rest-stat"><span>${label}</span><strong>${days}<small>天</small></strong></span>`).join('')}</span><span class="my-rest-summary-action">查看明细<span aria-hidden="true">›</span></span></button></section></div>`;
 }
 function myRestRecordsPage(){const month=myRestMonth(),record=myRestData(month);if(record.loadError)return empty(record.loadError);return `<div class="my-rest-records-page"><section class="my-rest-record-list"><div class="my-rest-heading"><h2>排休明细</h2><span>${month.key}</span></div>${myRestRecordRows(record.calendar.slice().reverse())}</section></div>`}
-function workAction(t){if(t==='企微侧边栏'){go('recall-wecom');return}if(t==='顾问协助'&&!mgManager()){toast('当前身份无店长处理权限');return}if(t==='门店回访管理'){go('recall-manage');return}if(window.VStock?.entry(t))return;if(t==='退款记录'){go('refund-records');return}if(t==='分配管理'&&!mgManager()){go('members');return}if(t==='退款设置'){openRefundSettings();return}if(workRoutes[t]){go(workRoutes[t]);return}toast(t+'：本次仅复制工作台首页')}
+function workAction(t){if(t==='业绩认领'){if(!mgManager())return toast('仅本店店长可认领业绩');go('pos-claims');return}if(t==='企微侧边栏'){go('recall-wecom');return}if(t==='顾问协助'&&!mgManager()){toast('当前身份无店长处理权限');return}if(t==='门店回访管理'){go('recall-manage');return}if(window.VStock?.entry(t))return;if(t==='退款记录'){go('refund-records');return}if(t==='分配管理'&&!mgManager()){go('members');return}if(t==='退款设置'){openRefundSettings();return}if(workRoutes[t]){go(workRoutes[t]);return}toast(t+'：本次仅复制工作台首页')}
 function installMemberDemoData(){
  if(data.memberDemoVersion>=1)return;
  const definitions=[['111','新客待跟进','首次咨询，待确认到店意向','user','sky'],['55','高意向客户','已沟通项目，重点跟进预约','star','peach'],['text1','老客维护','定期回访，关注后续护理需求','gift','green'],['2323','待唤醒客户','近期未到店，安排联系与回访','clock','purple']];
@@ -769,7 +885,7 @@ else if(p==='consult'){html=inputRow('客户','customer',c.name)+selectRow('问�
 else if(p==='recharge'){html=inputRow('客户','customer',c.name)+inputRow('充值金额（元）','amount','','number',true)+selectRow('充值方式','method',['银盛支付','微信','支付宝','现金','银行卡'])+textRow('备注','note')+'<p class="notice-small">仅记录示例充值，不发起真实支付。</p>';submit='saveRecharge()';label='确认充值'}
 else if(p==='transfer'){html=`<div class="statline"><span>可转交余额</span><b class="money">${fmt(c.balance)}</b></div>`+selectRow('接收会员','target',data.customers.filter(x=>x.id!==c.id).map(x=>x.name))+inputRow('转交金额（元）','amount','','number',true)+textRow('转交备注','note');submit='saveTransfer()';label='确认转交'}
 return `<form id="mainForm" class="form-page" onsubmit="event.preventDefault();${submit}">${html}<p id="formError" class="form-error" role="alert"></p><div class="form-footer">${btn('取消','back()')}<button class="btn primary" type="submit">${label}</button></div></form>`}
-function render(){if(window.VPJ?.owns(route.page)){VPJ.render();return}if(window.VAI?.owns(route.page)){VAI.render();return}expireOrderReversals();scheduleOrderReversalExpiry();if(route.page==='store-daily'){StoreDaily.render();return}if(window.VActivity?.owns(route.page)){VActivity.render();return;}if(window.RVM?.owns(route.page)){RVM.render();return}if(window.VStock?.owns(route.page)){VStock.render();return}if(embeddedModules[route.page]&&route.page!=='customer-assignment'){showEmbeddedModule(route.page);return}hideEmbeddedModules();const root=['orders','workbench','members','data'].includes(route.page),titles={orders:'门店订单',order:'订单详情',customer:'客户资料',workbench:'工作台','my-rest':'我的排休','my-rest-records':'排休明细','teacher-schedule':'排班设置',members:'客户',data:'数据',receipts:'收款明细',checkout:'选择收款客户','add-member':'新建客户','edit-member':'编辑会员',booking:'预约',billing:'开单',visit:'新增回访',consult:'问诊',recharge:'充值',transfer:'余额转交',group:'客户分群','member-group':'客户分群','customer-assignment':'分配客户','assignment-list':'客户分配','assignment-rules':'分配规则','assignment-records':'分配记录','assignment-result':'分配结果','customer-followup':'电话回访','wecom-clients':'企微客户','wecom-conversation':'企微沟通',refund:'订单退款','refund-records':'退款记录','refund-record':'退款详情','refund-transfer-result':'转人工转账','refund-result':'退款结果','after-sale':'申请售后','after-sale-result':'售后结果','member-bind':'匹配客户','member-bind-select':'选择已有客户','member-bind-confirm':'确认绑定','member-bind-result':'绑定结果'},renderers={orders:ordersPage,order:orderPage,customer:profilePage,workbench:workbenchPage,'my-rest':myRestPage,'my-rest-records':myRestRecordsPage,'teacher-schedule':teacherSchedulePage,members:membersPage,receipts:receiptsPage,checkout:checkoutPage,group:groupPage,'member-group':memberGroupPage,data:dataHomePage,'customer-assignment':mgAssignmentPage,'assignment-list':mgAssignmentListPage,'assignment-rules':mgRulesPage,'assignment-records':mgRecordsPage,'assignment-result':mgResultPage,'customer-followup':mgFollowupPage,'wecom-clients':mgChatPage,'wecom-conversation':mgConversationPage,refund:rfPage,'refund-records':rfRecordsPage,'refund-record':rfRecordPage,'refund-transfer-result':rfTransferResultPage,'refund-result':rfResultPage,'after-sale':afPage,'after-sale-result':afResultPage,'member-bind':mbPage,'member-bind-select':mbPickerPage,'member-bind-confirm':mbConfirmPage,'member-bind-result':mbResultPage};if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id)titles.customer='会员详情';document.title=titles[route.page]+' · 微动 V3';$('#app').innerHTML=(root?'':subnav(titles[route.page]))+`<main class="screen ${route.page==='order'?'v3-order-detail':''} ${['order','customer','members','group','member-group'].includes(route.page)?'white':''} ${['data'].includes(route.page)?'is-blank':''}" id="screen" aria-label="${titles[route.page]}">${(mgRouteAllowed()?(renderers[route.page]||formPage):mgDenied)()}</main>`+(root?bottom():route.page==='customer'&&mgRouteAllowed()?profileCallButton():'')+(!['data','refund','refund-records','refund-record','refund-transfer-result','refund-result','after-sale','after-sale-result'].includes(route.page)?'<div class="watermark" aria-hidden="true"></div>':'');if(route.page==='refund')rfUpdateTotals();if(['members','group','assignment-list'].includes(route.page))memberUpdateSelection();}
+function render(){if(route.page==='pos-claims'){VPos.enter();return}if(window.VPJ?.owns(route.page)){VPJ.render();return}if(window.VAI?.owns(route.page)){VAI.render();return}expireOrderReversals();scheduleOrderReversalExpiry();if(route.page==='store-daily'){StoreDaily.render();return}if(window.VActivity?.owns(route.page)){VActivity.render();return;}if(window.RVM?.owns(route.page)){RVM.render();return}if(window.VStock?.owns(route.page)){VStock.render();return}if(embeddedModules[route.page]&&route.page!=='customer-assignment'){showEmbeddedModule(route.page);return}hideEmbeddedModules();const root=['orders','workbench','members','data'].includes(route.page),titles={orders:'门店订单',order:'订单详情',customer:'客户资料',workbench:'工作台','my-rest':'我的排休','my-rest-records':'排休明细','teacher-schedule':'排班设置',members:'客户',data:'数据',receipts:'收款明细',checkout:'选择收款客户','add-member':'新建客户','edit-member':'编辑会员',booking:'预约',billing:'开单',visit:'新增回访',consult:'问诊',recharge:'充值',transfer:'余额转交',group:'客户分群','member-group':'客户分群','customer-assignment':'分配客户','assignment-list':'客户分配','assignment-rules':'分配规则','assignment-records':'分配记录','assignment-result':'分配结果','customer-followup':'电话回访','wecom-clients':'企微客户','wecom-conversation':'企微沟通',refund:'订单退款','refund-records':'退款记录','refund-record':'退款详情','refund-transfer-result':'转人工转账','refund-result':'退款结果','after-sale':'申请售后','after-sale-result':'售后结果','member-bind':'匹配客户','member-bind-select':'选择已有客户','member-bind-confirm':'确认绑定','member-bind-result':'绑定结果'},renderers={orders:ordersPage,order:orderPage,customer:profilePage,workbench:workbenchPage,'my-rest':myRestPage,'my-rest-records':myRestRecordsPage,'teacher-schedule':teacherSchedulePage,members:membersPage,receipts:receiptsPage,checkout:checkoutPage,group:groupPage,'member-group':memberGroupPage,data:dataHomePage,'customer-assignment':mgAssignmentPage,'assignment-list':mgAssignmentListPage,'assignment-rules':mgRulesPage,'assignment-records':mgRecordsPage,'assignment-result':mgResultPage,'customer-followup':mgFollowupPage,'wecom-clients':mgChatPage,'wecom-conversation':mgConversationPage,refund:rfPage,'refund-records':rfRecordsPage,'refund-record':rfRecordPage,'refund-transfer-result':rfTransferResultPage,'refund-result':rfResultPage,'after-sale':afPage,'after-sale-result':afResultPage,'member-bind':mbPage,'member-bind-select':mbPickerPage,'member-bind-confirm':mbConfirmPage,'member-bind-result':mbResultPage};if(route.page==='customer'&&mbUi.boundContext?.customerId===route.id)titles.customer='会员详情';document.title=titles[route.page]+' · 微动 V3';$('#app').innerHTML=(root?'':subnav(titles[route.page]))+`<main class="screen ${route.page==='order'?'v3-order-detail':''} ${['order','customer','members','group','member-group'].includes(route.page)?'white':''} ${['data'].includes(route.page)?'is-blank':''}" id="screen" aria-label="${titles[route.page]}">${(mgRouteAllowed()?(renderers[route.page]||formPage):mgDenied)()}</main>`+(root?bottom():route.page==='customer'&&mgRouteAllowed()?profileCallButton():'')+(!['data','refund','refund-records','refund-record','refund-transfer-result','refund-result','after-sale','after-sale-result'].includes(route.page)?'<div class="watermark" aria-hidden="true"></div>':'');if(route.page==='refund')rfUpdateTotals();if(['members','group','assignment-list'].includes(route.page))memberUpdateSelection();}
 function openSheet(title,html,footer='',variant=''){if(!sheet)returnFocus=document.activeElement;sheet={title};$('#app').inert=true;$('#moduleHost').inert=true;$('#layers').innerHTML=`<div class="sheet-layer${variant==='stock'?' vs-bottom-sheet':''}" id="sheetLayer"><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header class="sheet-head"><h2>${esc(title)}</h2><button aria-label="关闭" onclick="closeSheet()">×</button></header><div class="sheet-body">${html}<p class="form-error" id="sheetError" role="alert"></p></div><footer class="sheet-foot">${footer||btn('关闭','closeSheet()')}</footer></section></div>`;$('#sheetLayer').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSheet()});$('#layers button')?.focus()}
 function closeSheet(immediate=false){if(!sheet&&!$('#layers').children.length)return;sheet=null;const el=$('#sheetLayer');if(immediate){$('#layers').innerHTML='';$('#app').inert=false;$('#moduleHost').inert=false;return}if(!el||el.classList.contains('closing'))return;el.classList.add('closing');setTimeout(()=>{el.remove();if(!$('#layers').children.length){$('#app').inert=false;$('#moduleHost').inert=false;if(returnFocus?.isConnected)returnFocus.focus()}},matchMedia('(prefers-reduced-motion:reduce)').matches?0:210)}
 function sheetValues(){return Object.fromEntries([...$('#layers').querySelectorAll('[name]')].map(x=>[x.name,x.type==='checkbox'?x.checked:x.value]))}
@@ -955,14 +1071,16 @@ function savePayment(settle){
  if(!Number.isFinite(amount)||amount<0||(!settle&&amount===0))return error('请填写有效收款金额',true);
  if(amount>due&&o.total>0)return error('收款金额不能超过应收金额 '+fmt(due),true);
  if(settle&&amount<due)return error('结算金额不足，请先完成收款',true);
+ const posActor=v.method==='POS支付（记账）'&&amount>0?VPos.scope():null;
+ if(v.method==='POS支付（记账）'&&amount>0&&(!posActor||posActor.store!==o.store||!rfCents(v.amount)))return error('请核对当前员工门店及 POS 金额，最多两位小数',true);
  if(v.method==='会员余额'&&amount>c.balance)return error('会员余额不足',true);
  if(v.method==='会员余额')c.balance=Math.round((c.balance-amount)*100)/100;
  o.paid=Math.round((o.paid+amount)*100)/100;o.debt=Math.max(0,o.total-o.paid);c.debt=next.orders.filter(x=>x.cid===c.id).reduce((n,x)=>n+x.debt,0);c.consumed=Math.round((c.consumed+amount)*100)/100;
- if(amount>0)o.payments.unshift({time:time(),amount,method:v.method,refundPaymentId:rfUid('pay'),refundChannel:rfDemoChannel(v.method),orderId:o.id,activityNames:[...new Set(o.items.filter(x=>x.activity).map(x=>x.activity.name))]});
+ if(amount>0)o.payments.unshift({time:time(),amount,method:v.method,...(posActor?{posActor}:{}),refundPaymentId:rfUid('pay'),refundChannel:rfDemoChannel(v.method),orderId:o.id,activityNames:[...new Set(o.items.filter(x=>x.activity).map(x=>x.activity.name))]});
  if(settle){if(o.pricing)log(o,'锁定活动价格','活动优惠 '+fmt(o.pricing.activityDiscount)+'；其他优惠 '+fmt(o.pricing.extraDiscount)+'；成交金额 '+fmt(o.total));o.status='已完成';o.settled=time();if(o.flowReversal?.state==='pending'){o.flowReversal.state='settled';o.flowReversal.settledAt=Date.now()}}
  log(o,settle?'订单结算':'收款',v.method+' '+fmt(amount));
- try{v3Storage.setItem(KEY,JSON.stringify(next))}catch(e){return error('收款未保存：'+e.message,true)}
- data=next;closeSheet(true);if(settle){ui.orderTab='支付记录';go('order',o.id)}else go('receipts');toast('本地收款记录已保存');return true;
+ try{v3Storage.setItem(KEY,JSON.stringify(next),!!posActor)}catch(e){return error('收款未保存：'+e.message,true)}
+ data=next;closeSheet(true);if(settle){ui.orderTab='支付记录';go('order',o.id)}else go('receipts');toast(posActor?(mgManager()?'已记账，订单完成后可到工作台认领业绩':'已记账，订单完成后请店长认领业绩'):'本地收款记录已保存');return true;
 }
 async function addImages(input){const files=[...input.files];if(files.some(f=>f.size>2*1024*1024)){toast('请选择2MB以内的图片');return}const cid=customer().id;for(const f of files){if(!f.type.startsWith('image/'))continue;const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)}).catch(()=>null);if(src)data.images.push({id:'IMG'+Date.now()+Math.random().toString(36).slice(2),cid,name:f.name,src})}save();render();toast('客户影像已添加')}
 function viewImage(id){const x=data.images.find(x=>x.id===id);openSheet('客户影像',`<img src="${x.src}" alt="${esc(x.name)}" style="width:100%;height:auto"><p class="hint">${esc(x.name)}</p>`)}
@@ -3356,7 +3474,7 @@ window.VActivity=(()=>{
  async function submitProjects(){
   const d=editorFor();if(!d?.items.length)return toast('请先添加项目');await load();if(route.page!=='order-products'||route.id!==d.orderId)return;
   const o=order(d.orderId);checkoutQuote={...editorQuote(),orderId:o.id};const q=checkoutQuote;
-  openSheet('订单结算',`<div class="va-settlement"><p><strong>${esc(customer(o.cid).name)}</strong> · ${esc(o.store)}</p><p class="va-footnote">${q.items.length} 个项目 · ${q.items.filter(isMaintenance).length} 个维护项目</p>${amounts(q,o.paid)}<input type="hidden" name="extraDiscount" value="${q.extraDiscount}">${inputRow('本次收款（元）','amount',Math.max(0,q.total-o.paid),'number')}${selectRow('支付方式','method',['银盛支付','微信','支付宝','现金','银行卡','会员余额'])}<p class="hint">确认结算后保留本单活动价及优惠明细。</p></div>`,btn('返回修改','closeSheet()')+btn('确认结算','savePayment(true)','primary'));sheet.paymentOrderId=o.id;sheet.paymentReversedAt=o.flowReversal?.revokedAt||0;sheet.activitySettlement=true;
+  openSheet('订单结算',`<div class="va-settlement"><p><strong>${esc(customer(o.cid).name)}</strong> · ${esc(o.store)}</p><p class="va-footnote">${q.items.length} 个项目 · ${q.items.filter(isMaintenance).length} 个维护项目</p>${amounts(q,o.paid)}<input type="hidden" name="extraDiscount" value="${q.extraDiscount}">${inputRow('本次收款（元）','amount',Math.max(0,q.total-o.paid),'number')}${selectRow('支付方式','method',['银盛支付','POS支付（记账）','微信','支付宝','现金','银行卡','会员余额'])}<p class="hint">确认结算后保留本单活动价及优惠明细。</p></div>`,btn('返回修改','closeSheet()')+btn('确认结算','savePayment(true)','primary'));sheet.paymentOrderId=o.id;sheet.paymentReversedAt=o.flowReversal?.revokedAt||0;sheet.activitySettlement=true;
  }
  function installSettlementDemo(){
   const id='V3-SETTLEMENT-DEMO',cid='V3-CUSTOMER-SETTLEMENT',at=time(),old=data.orders.find(o=>o.id===id);
@@ -3384,7 +3502,7 @@ window.VActivity=(()=>{
   confirmPick(){const d=draftFor();d.lines=saleRows(d.store).filter(x=>picker.includes(x.key)).map(row=>d.lines.find(x=>x.key===row.key)||{key:row.key,row,quantity:1,type:'开发'});closeSheet(true);render();},
   remove(i){draftFor().lines.splice(i,1);render();},line(i,key,value){draftFor().lines[i][key]=key==='quantity'?Number(value):value;render();},
   discount(value){draftFor().extraDiscount=value;$('#vaBillTotals').innerHTML=amounts(M.totals(quoted(),value));},discountName(v){draftFor().discountName=v;},note(v){draftFor().note=v;},saveBill,settlementDiscount,
-  chooseCheckoutOrder(id){const o=data.orders.find(x=>x.id===id);if(!o)return;closeSheet(true);draft={orderId:id};openSheet('扫码收款',`<h3>${esc(customer(o.cid).name)}</h3><p class="hint">${esc(o.id)}</p>${summary(o)}${inputRow('收款金额（元）','amount',Math.max(0,o.total-o.paid),'number')}${selectRow('收款方式','method',['银盛支付','微信','支付宝','现金','银行卡','会员余额'])}`,btn('取消','closeSheet()')+btn('记录收款','savePayment(false)','primary'));sheet.paymentOrderId=o.id;sheet.paymentReversedAt=o.flowReversal?.revokedAt||0;},
+  chooseCheckoutOrder(id){const o=data.orders.find(x=>x.id===id);if(!o)return;closeSheet(true);draft={orderId:id};openSheet('扫码收款',`<h3>${esc(customer(o.cid).name)}</h3><p class="hint">${esc(o.id)}</p>${summary(o)}${inputRow('收款金额（元）','amount',Math.max(0,o.total-o.paid),'number')}${selectRow('收款方式','method',['银盛支付','POS支付（记账）','微信','支付宝','现金','银行卡','会员余额'])}`,btn('取消','closeSheet()')+btn('记录收款','savePayment(false)','primary'));sheet.paymentOrderId=o.id;sheet.paymentReversedAt=o.flowReversal?.revokedAt||0;},
   checkout(){const c=customer(ui.checkoutId),orders=data.orders.filter(o=>o.cid===c.id&&o.store===ui.store&&!orderIsReturned(o)&&!['已完成','已取消'].includes(o.status));if(!orders.length)return toast('本店暂无该客户的待收款订单');if(orders.length===1)return this.chooseCheckoutOrder(orders[0].id);openSheet('选择收款订单',orders.map(o=>`<button class="pick-row" onclick="VActivity.chooseCheckoutOrder('${esc(o.id)}')"><span>${esc(o.id)}<small class="va-footnote">${esc(o.items.map(x=>x.name).join('、')||'预约订单')}</small></span><b class="right money">${cash(Math.max(0,o.total-o.paid))}</b></button>`).join(''));}
  };
 })();
@@ -4501,6 +4619,728 @@ window.StoreDaily=(()=>{
   study:i=>studyDetail(model.items[i]?.learn,model.date),
   source:()=>source(currentLink,isBoard()?model.date:targetDate),
   evidence:id=>source(['pj-reception',id],targetDate)};
+})();
+
+// POS ledger v1. This block is also embedded in V3 for standalone use.
+// One IndexedDB transaction covers both sides of each allocation.
+function createPosLedger(){
+  'use strict';
+  const dbName='weid-pos-reconciliation-v1',mobileKey='weidong-v3-standalone-release-1',pcKey='weidong-unified-backend-v1';
+  const now=()=>new Date().toLocaleString('sv-SE',{timeZone:'Asia/Shanghai'});
+  const elapsedDays=at=>Math.floor((Date.parse(now().slice(0,10))-Date.parse(String(at).slice(0,10)))/86400000);
+  const fail=message=>{throw Error(message)};
+  function cents(value){
+    const s=String(value??'').trim();
+    if(!/^\d+(?:\.\d{1,2})?$/.test(s))return null;
+    const [a,b='']=s.split('.'),v=Number(a)*100+Number(b.padEnd(2,'0'));
+    return Number.isSafeInteger(v)&&v>0?v:null;
+  }
+  const money=n=>(n/100).toFixed(2);
+  const sum=rows=>rows.reduce((n,x)=>n+x.amount,0);
+  function initial(){
+    const date=now().slice(0,10),at=date+' 09:00',prefix=date.replaceAll('-','');
+    const mappings=['上海徐汇店','上海静安店','上海浦东店'].map((store,i)=>({
+      id:i+1,merchant:'89831000000000'+(i+1),store,active:true,operator:'示例',at,rev:1
+    }));
+    const flows=[50000,38000,68000,128000,26800,98000].map((amount,i)=>{
+      const map=mappings[i<5?0:1];
+      return {id:i+1,bank:'DEMO'+prefix+('00'+(i+1)),amount,time:date+' '+['10:12','10:15','11:06','12:25','13:18','14:00'][i],
+        merchant:map.merchant,store:map.store,source:i%2?'银盛':'银联',terminal:'T0'+(1+i%2),batch:'示例',note:''};
+    });
+    const orders=[88000,68000,39800,26800,98000].map((amount,i)=>({
+      id:1000000+i,order:'POS'+prefix+'0'+(i+1),member:'POS00'+(i+1),name:['柳晴','苏宁宁','林静宜','徐玲','周芹'][i],
+      amount,base:0,owner:i===3?'ad-lsf':'workbench',employee:i===3?'梁淑芬':'邱焕灯',
+      store:mappings[i===4?1:0].store,completed:date+' '+['10:10','11:05','12:24','13:15','13:58'][i],demo:true
+    }));
+    return {version:1,revision:0,mappings,flows,orders,batches:[],claims:[]};
+  }
+  // Upgrade existing demo ledgers once, without changing any open balances.
+  function upgrade(s){
+    let changed=false;
+    if(!Object.hasOwn(s,'manual')){s.manual=[];changed=true}
+    if(!Array.isArray(s.manual))fail('手工核对记录格式异常');
+    if(!s.approvedSample&&s.orders.some(o=>o.demo)){
+      const date=now().slice(0,10),prefix=date.replaceAll('-',''),at=date+' 08:42';
+      const id=1000000+s.orders.length,flow=s.flows.length+1,store='上海徐汇店',amount=32800;
+      const owner='workbench',by='邱焕灯';
+      s.orders.push({id,order:'POS'+prefix+'A1',member:'POSA1',name:'方欣',amount,store,owner,employee:by,base:0,completed:date+' 08:35',demo:true});
+      s.flows.push({id:flow,bank:'DEMO'+prefix+'A01',amount,time:date+' 08:36',store,source:'银联贝颜',terminal:'T01',merchant:'',batch:'示例',note:''});
+      s.claims.push({id:s.claims.length+1,store,owner,by,at,amount,note:'',lines:[{order:id,flow,amount}],automatic:true,status:'已核对',demo:true,
+        events:[{at,by,status:'已认款',note:''},{at,by:'系统',status:'已核对',note:'订单与流水金额一致，自动核对'}]});
+      s.approvedSample=true;changed=true;
+    }
+    return changed;
+  }
+  // Keep all-channel order totals separate from the POS amount.
+  function orderInfo(o){
+    if(!o.demo||o.info)return o.info||{};
+    const index=['POS001','POS002','POS003','POS004','POS005'].indexOf(o.member);
+    const intent=['M10','皮肤护理','S10','美牙','Z10'][index]||'皮肤护理';
+    const name=['微针种植','深层清洁护理','肌肤修护护理','牙齿护理','水光补水护理'][index]||'舒缓修护护理';
+    return {intent,arrival:o.completed,sales:index%2?'林悦':'陈丹丹',team:index%2?'梁淑芬':'',status:'已完成',
+      deposit:0,paid:o.amount,debt:0,total:o.amount,items:[[name,1,o.amount]]};
+  }
+  const value=n=>n==null||n===''||!Number.isFinite(+n)?null:Math.round(n*100);
+  function snapshot(o){
+    return {intent:o.intent,arrival:o.arrival?.replace('T',' '),created:o.created,sales:o.sales,team:o.team,status:o.status,
+      deposit:value(o.deposit),paid:value(o.paid),debt:value(o.debt),total:value(o.total),
+      items:(o.items||[]).map(x=>[x.name,x.quantity,value(x.price)])};
+  }
+  // Read only explicitly recorded POS payments. Card, online and refund entries stay separate.
+  function syncOrders(s){
+    const mobile=JSON.parse(localStorage.getItem(mobileKey)||'null');
+    const pc=JSON.parse(localStorage.getItem(pcKey)||'null');
+    const existing=new Map(s.orders.filter(o=>o.sourceKey).map(o=>[o.sourceKey,o]));
+    const seen=new Set();
+    let changed=false;
+    function add(sourceKey,fields,problem=''){
+      if(seen.has(sourceKey))problem='订单支付记录重复';
+      seen.add(sourceKey);
+      let o=existing.get(sourceKey);
+      if(!o){
+        o={...fields,sourceKey,id:1000000+s.orders.length};
+        s.orders.push(o);existing.set(sourceKey,o);changed=true;
+      }
+      // PC source rows are immutable. A correction overlays their original POS amount.
+      if(o.legacyId!=null&&fields.amount===o.corrections?.[0]?.before)fields.amount=o.amount;
+      if(fields.split!==undefined&&!!o.split!==fields.split){o.split=fields.split;changed=true}
+      if(o.amount!==fields.amount||o.base!==fields.base)problem='订单金额变动';
+      if(o.owner!==fields.owner||o.store!==fields.store||o.order!==fields.order)problem='订单归属变动';
+      if(fields.info&&o.order===fields.order&&o.owner===fields.owner&&o.store===fields.store&&JSON.stringify(o.info)!==JSON.stringify(fields.info)){
+        o.info=fields.info;changed=true;
+      }
+      if((o.problem||'')!==problem){o.problem=problem;changed=true}
+    }
+    for(const row of pc?.otherReceipts||[]){
+      if(row.method!=='pos机')continue;
+      const owner=({'梁淑芬':'ad-lsf','林悦':'ad-ly','黄伟健':'ad-hwj'})[row.teacher]||'legacy-'+row.teacher;
+      add('pc:'+row.id,{legacyId:row.id,order:row.order,member:row.member,name:row.name,phone:row.phone,employee:row.teacher,
+        owner,store:row.store,completed:row.completed,amount:row.amount,base:row.checked});
+    }
+    const customers=new Map((mobile?.customers||[]).map(c=>[c.id,c]));
+    for(const order of mobile?.orders||[]){
+      // Repeated POS payments on a V3 order settle together. Preserve already split historical rows.
+      const payments=(order.payments||[]).filter(p=>p.posActor&&p.method==='POS支付（记账）').reverse();
+      const prior=payments.filter(p=>existing.has('v3:'+p.refundPaymentId));
+      const split=prior.length>1;
+      for(const p of split?payments:payments.length?[prior[0]||payments[0]]:[]){
+        const parts=split?[p]:payments,amounts=parts.map(x=>cents(x.amount));
+        const c=customers.get(order.cid),amount=amounts.every(Boolean)?amounts.reduce((n,x)=>n+x,0):0;
+        const previous=existing.get('v3:'+p.refundPaymentId);
+        if(previous&&!split&&previous.problem==='订单未完成'&&(previous.amount!==amount||order.status==='已完成')){
+          previous.amount=amount;previous.completed=order.settled||p.time;changed=true;
+        }
+        const problem=!c?'客户不存在':new Set(parts.map(x=>x.refundPaymentId)).size!==parts.length?'支付记录重复':!Number.isSafeInteger(amount)||!amount?'POS 金额异常':['已取消','流退','已流退','到店流退'].includes(order.status)?'订单已取消或流退':
+          order.status!=='已完成'?'订单未完成':(order.refunds||[]).some(r=>!['已撤销','已拒绝'].includes(r.status))?'订单存在退款申请':'';
+        add('v3:'+p.refundPaymentId,{info:snapshot(order),split,order:order.id,member:String(c?.memberId||order.cid),name:c?.name||'—',phone:c?.phone||'',
+          employee:p.posActor.name,owner:p.posActor.id,store:order.store,completed:order.settled||p.time,amount:amount||0,base:0},problem);
+      }
+    }
+    for(const [key,o] of existing)if(!seen.has(key)&&o.problem!=='支付记录缺失'){o.problem='支付记录缺失';changed=true}
+    return changed;
+  }
+  let connection,channel;
+  try{channel=new BroadcastChannel(dbName)}catch{}
+  async function connect(){
+    if(connection)return connection;
+    connection=new Promise((resolve,reject)=>{
+      const req=indexedDB.open(dbName,1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('ledger');
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(Error('POS 数据库被占用，请关闭旧页面后重试'));
+      req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();connection=null};resolve(db)};
+    });
+    try{return await connection}catch(err){connection=null;throw err}
+  }
+  async function transact(edit){
+    const db=await connect();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('ledger','readwrite'),store=tx.objectStore('ledger'),get=store.get(1);
+      let state,dirty=false,cause;
+      tx.onabort=()=>reject(cause||tx.error||Error('POS 数据未保存'));
+      tx.oncomplete=()=>{
+        if(dirty)try{channel?.postMessage(state.revision)}catch{}
+        resolve(state);
+      };
+      get.onsuccess=()=>{
+        try{
+          state=get.result===undefined?initial():get.result;
+          if(state?.version!==1||!Number.isSafeInteger(state.revision)||!['mappings','flows','batches','orders','claims'].every(k=>Array.isArray(state[k])))
+            fail('POS 账簿格式不兼容，原始记录已保留');
+          dirty=upgrade(state);
+          dirty=syncOrders(state)||dirty||get.result===undefined;
+          dirty=settleMatchedClaims(state)||dirty;
+          if(edit){edit(state);dirty=true}
+          if(dirty){state.revision++;store.put(state,1)}
+        }catch(err){cause=err;tx.abort()}
+      };
+    });
+  }
+  // Only settle legacy submissions that meet today's whole-payment rules.
+  // Leave other submissions and their reservations intact for finance.
+  function settleMatchedClaims(s){
+    const pending=s.claims.filter(c=>c.status==='待审核');
+    if(!pending.length)return false;
+    const v=view(s),at=now();
+    const reserved=(r,store,amount)=>!!r&&!!store&&r.store===store&&!r.problem&&!r.split&&!r.waiver&&
+      !r.checked&&r.free===0&&r.held===amount&&r.amount===amount&&Number.isSafeInteger(amount)&&amount>0;
+    let changed=false;
+    for(const c of pending){
+      if(!Array.isArray(c.lines)||!Array.isArray(c.events))fail('历史认款格式异常，原始记录已保留');
+      const orderId=c.lines[0]?.order;
+      if(!c.lines.length||sum(c.lines)!==c.amount||!reserved(v.orders.get(orderId),c.store,c.amount))continue;
+      if(new Set(c.lines.map(a=>a.flow)).size!==c.lines.length||
+        !c.lines.every(a=>a.order===orderId&&reserved(v.flows.get(a.flow),c.store,a.amount)))continue;
+      c.status='已核对';
+      c.automatic=true;
+      c.events.push({at,by:'系统',status:c.status,note:'历史认款金额一致，自动核对'});
+      changed=true;
+    }
+    return changed;
+  }
+  const claimStatus=c=>c.status==='待审核'?'未核对':c.status;
+  // Derive balances from the allocation lines; a rejection simply releases the reservation.
+  function view(s){
+    const prepare=(r,checked=0)=>({...r,checked,held:0,free:r.amount-checked,history:[]});
+    const orders=new Map(s.orders.map(r=>[r.id,prepare(r,r.base)]));
+    for(const o of orders.values())o.info=orderInfo(o);
+    const flows=new Map(s.flows.map(r=>[r.id,prepare(r)]));
+    for(const x of s.manual){
+      if(!x.pos)continue;
+      const o=orders.get(x.id);
+      if(!o||!Number.isSafeInteger(x.amount)||x.amount<=0)fail('手工核对记录异常');
+      o.free-=x.amount;o.checked+=x.amount;
+      (o.manual??=[]).push(x);
+    }
+    for(const c of s.claims)for(const a of c.lines){
+      for(const r of [orders.get(a.order),flows.get(a.flow)]){
+        if(!r)continue;
+        if(r.history.at(-1)!==c)r.history.push(c);
+        if(c.status==='已驳回')continue;
+        if(c.status==='待审核')r.held+=a.amount;else r.checked+=a.amount;
+        r.free-=a.amount;
+      }
+    }
+    // Finance may close only the unclaimed balance. It never counts as a payment on an order.
+    for(const r of flows.values()){
+      const last=r.waivers?.at(-1);
+      if(!last||last.action==='撤销标记')continue;
+      if(!['无需认款','无需认领'].includes(last.action)||!Number.isSafeInteger(last.amount)||last.amount<=0)
+        fail('流水 '+r.bank+' 的财务标记异常，原始记录已保留');
+      r.waiver=last;
+      r.free-=last.amount;
+    }
+    return {orders,flows};
+  }
+  function flowStatus(r){
+    if(!r.store)return '待分发';
+    if(r.waiver)return '无需认款';
+    if(r.held)return '未核对';
+    if(!r.free)return '已认领';
+    return r.checked?'部分认领':'待认领';
+  }
+  function status(r){
+    if(r.problem)return '订单异常';
+    if(!r.free&&!r.held)return '已核对';
+    if(r.held)return '未核对';
+    return r.checked?'部分核对':'待认领';
+  }
+  // One settlement per order. Both screens use the same eligibility and cent checks.
+  function whole(r){
+    return !!r?.store&&!r.split&&!r.problem&&!r.waiver&&!r.checked&&!r.held&&r.amount>0&&r.amount===r.free;
+  }
+  function allocate(orders,flows){
+    if(orders.length!==1)fail('每次只能认款一笔订单');
+    if(!flows.length)fail('请选择本店流水');
+    if(new Set(flows.map(x=>x.id)).size!==flows.length)fail('请勿重复选择流水');
+    if([...orders,...flows].some(x=>!Number.isSafeInteger(x.amount)||x.amount<=0||x.free!==x.amount))fail('订单和流水必须整笔认款');
+    if(!Number.isSafeInteger(sum(flows))||orders[0].amount!==sum(flows))fail('流水合计必须与订单 POS 记账金额完全一致');
+    return flows.map(f=>({order:orders[0].id,flow:f.id,amount:f.amount}));
+  }
+  function submit(s,actor,orders,flows,note){
+    if(actor?.id!=='workbench'||!actor.store)fail('仅本店店长可认款');
+    const lines=allocate(orders,flows),v=view(s);
+    for(const [items,map,kind] of [[orders,v.orders,'订单'],[flows,v.flows,'流水']]){
+      for(const x of items){
+        const r=map.get(x.id);
+        if(!r||r.store!==actor.store)fail(kind+'不属于当前门店');
+        if(!whole(r)||r.amount!==x.amount||x.revision!==undefined&&x.revision!==(r.corrections?.length||0))
+          fail(kind+'状态或金额已变化，请重新选择');
+      }
+    }
+    const at=now(),o=v.orders.get(orders[0].id);
+    s.claims.push({id:s.claims.length+1,store:actor.store,owner:actor.id,by:actor.name,sales:o.info.sales||o.employee,at,note,lines,
+      amount:sum(lines),automatic:true,status:'已核对',events:[{at,by:actor.name,status:'已认款',note},
+        {at,by:'系统',status:'已核对',note:'订单与流水金额一致，自动核对'}]});
+  }
+  return {transact,view,whole,submit,allocate,status,claimStatus,flowStatus,cents,money,sum,now,elapsedDays,fail,mobileKey,pcKey,
+    subscribe(callback){if(channel)channel.onmessage=()=>callback()}};
+}
+// Workbench POS claims. The payment employee is captured once at checkout.
+window.VPos=(()=>{
+  const db=createPosLedger(),{cents,money,allocate,sum}=db;
+  const scope=()=>{
+    if(mgManager())return {id:'workbench',name:'邱焕灯',store:ui.store};
+    const employee=mgStaff(mgView.employeeId);
+    return employee?.active?{id:employee.id,name:employee.name,store:employee.store}:null;
+  };
+  const here=()=>route.page==='pos-claims';
+  const key=a=>JSON.stringify([a?.id,a?.store]);
+  let ledger,view,failure='',busy=false,reading=false,again=false,identity='';
+  const orderTab='订单认领',recordTab='认领记录';
+  // Keep the shared ledger and finance audit trail in their original terms.
+  const claimLabel=c=>c.status==='已核对'?'已认领':db.claimStatus(c);
+  const claimMessages=new Map([
+    ['每次只能认款一笔订单','每次只能认领一笔订单'],
+    ['订单和流水必须整笔认款','订单和流水均不可拆分认领'],
+    ['仅本店店长可认款','仅本店店长可认领业绩'],
+    ['历史认款格式异常，原始记录已保留','历史认领记录格式异常，原始记录已保留']
+  ]);
+  const claimError=err=>claimMessages.get(err.message)??err.message;
+  let tab=orderTab,stage='',note='',query='',filter={};
+  let selectedOrder=null,orderQuery='',orderScroll=0;
+  const flows=new Map();
+  const reset=()=>{selectedOrder=null;orderQuery='';orderScroll=0;flows.clear();stage='';note='';query='';filter={}};
+  const mine=o=>mgManager()&&o&&o.store===scope()?.store;
+  const claimable=o=>mine(o)&&db.whole(o);
+  const local=f=>mine(f)&&!f.waiver;
+  const myClaims=()=>ledger.claims.filter(mine).reverse();
+  const myOrders=()=>[...view.orders.values()].filter(mine).sort((a,b)=>b.completed.localeCompare(a.completed));
+  const sampleChannels=['银联贝颜','银联百星','银盛Pos'];
+  const channels=[...sampleChannels,'银联线下二维码'];
+  function channelOf(f){
+    // Only legacy samples have abbreviated names. Keep imported sources intact.
+    if(f.batch==='示例'){
+      if(f.source==='银联')return f.merchant?'银联百星':'银联贝颜';
+      if(f.source==='银盛')return '银盛Pos';
+    }
+    return f.source;
+  }
+  const myFlows=()=>[...view.flows.values()].filter(local).sort((a,b)=>b.time.localeCompare(a.time));
+  const sumOf=map=>sum([...map.values()]);
+  const amount=n=>'¥'+money(n);
+  let today;
+  function shortTime(at){
+    const time=String(at||'').replace('T',' ');
+    return time.slice(time.startsWith(today.slice(0,5))?5:0,16);
+  }
+  const shortNumber=value=>value.length>20?value.slice(0,5)+'…'+value.slice(-8):value;
+  const fieldLine=(label,text)=>`<div class="rf-review-row"><span>${label}</span><b>${esc(text)}</b></div>`;
+  const listEmpty=label=>`<div class="mg-card">${empty(label)}</div>`;
+  function install(next){
+    if(ledger&&next.revision<ledger.revision)return;
+    ledger=next;view=db.view(next);
+    // Drop stale selections if finance clears an order or changes a statement.
+    let changed=false;
+    if(selectedOrder){
+      const r=view.orders.get(selectedOrder.id);
+      if(!claimable(r)||r.free!==selectedOrder.free||(r.corrections?.length||0)!==selectedOrder.revision){
+        selectedOrder=null;changed=true;
+        if(stage)leaveFlows();
+      }
+    }
+    for(const [id,x] of flows){
+      const r=view.flows.get(id);
+      if(!db.whole(r)||!local(r)||r.free!==x.free){flows.delete(id);changed=true}
+    }
+    if(!busy&&here()&&sheet?.flowId&&!local(view.flows.get(sheet.flowId)))closeSheet(true);
+    if(changed&&!busy&&here()){
+      if(sheet?.posPlan)closeSheet(true);
+      toast('订单或流水已变化，已取消受影响的选择');
+    }
+    failure='';
+  }
+  // Extend the original workbench demo once, including ledgers with claims in progress.
+  function needsSamples(s){
+    return s.orders.some(o=>o.demo&&o.owner==='workbench'&&o.store==='上海徐汇店')&&
+      (!s.orders.some(o=>o.claimSample)||!s.flows.some(f=>f.claimSample));
+  }
+  function addSamples(s){
+    if(!needsSamples(s))return;
+    const date=db.now().slice(0,10),prefix='POS'+date.replaceAll('-','');
+    // Existing demo ledgers may already have orders but very few available statements.
+    if(!s.flows.some(f=>f.claimSample)){
+      const payments=[
+        ['09:31',19800],['09:50',26800],['12:26',39800],['09:18',32850],
+        ['08:57',15800],['08:48',8800],['09:42',38000],['09:10',50000],
+        ['11:07',68000],['10:11',88000],['09:29',10000],['09:30',9800]
+      ];
+      payments.forEach(([time,amount],i)=>{
+        const terminalOnly=i%3===0;
+        s.flows.push({id:s.flows.length+1,bank:'DEMO'+date.replaceAll('-','')+'B'+String(i+1).padStart(2,'0'),
+          time:date+' '+time,amount,store:'上海徐汇店',source:sampleChannels[i%sampleChannels.length],
+          merchant:terminalOnly?'':'898310000000001',terminal:'T0'+(1+i%3),batch:'示例',claimSample:true,note:''});
+      });
+    }
+    if(s.orders.some(o=>o.claimSample))return;
+    const samples=[
+      ['沈若溪','09:48',26800,0,'皮肤护理','舒缓修护护理','林悦','梁淑芬'],
+      ['许安琪','09:39',38000,0,'M10','微针种植','陈丹丹',''],
+      ['周妍','09:28',19800,0,'补水','水光补水护理','林悦',''],
+      ['陈思雨','09:16',32850,0,'S10','肌肤修护护理','陈丹丹','梁淑芬'],
+      ['吴晓彤','09:08',50000,0,'皮肤护理','深层清洁护理','林悦',''],
+      ['王蕾','08:55',15800,0,'美牙','牙齿护理','陈丹丹',''],
+      ['宋佳宁','08:46',8800,0,'补水','基础补水护理','林悦','梁淑芬']
+    ];
+    samples.forEach(([name,time,amount,base,intent,item,sales,team],i)=>{
+      const completed=date+' '+time,code='B0'+(i+1);
+      s.orders.push({id:1000000+s.orders.length,order:prefix+code,member:'POS'+code,name,amount,base,completed,
+        owner:'workbench',employee:'邱焕灯',store:'上海徐汇店',claimSample:true,
+        info:{intent,arrival:completed,sales,team,status:'已完成',deposit:0,paid:amount,debt:0,total:amount,items:[[item,1,amount]]}});
+    });
+  }
+  async function reload(){
+    if(!here()||!mgManager()||!scope())return;
+    if(reading){again=true;return}
+    reading=true;
+    const before=ledger?.revision,previousError=failure;
+    try{
+      const current=await db.transact();
+      install(needsSamples(current)?await db.transact(addSamples):current);
+    }catch(err){failure=claimError(err)}
+    finally{
+      reading=false;
+      if(here()&&(before!==ledger?.revision||previousError||failure))draw(true);
+      if(again){again=false;reload()}
+    }
+  }
+  function enter(){
+    hideEmbeddedModules();
+    document.title='POS 业绩认领 · 微动 V3';
+    if(identity!==key(scope())){identity=key(scope());reset();tab=orderTab}
+    draw();reload();
+  }
+  const flowFields=['金额','渠道'];
+  let flowField='金额';
+  function toolbar(bank,showReset=true){
+    const active=Object.values(filter).some(Boolean),byChannel=bank&&flowField==='渠道';
+    const search=bank?`<div class="pos-flow-search">
+      <button type="button" class="pos-search-type" aria-label="流水搜索类型，${flowField}" aria-haspopup="dialog" onclick="VPos.pickSearch()">${flowField}${icon('down')}</button>
+      ${byChannel?`<button type="button" class="pos-channel" aria-label="选择渠道，${esc(query)}" aria-haspopup="dialog" onclick="VPos.pickSearch(true)">${esc(query)}${icon('down')}</button>`:`<input name="q" type="search" aria-label="交易金额" inputmode="decimal" enterkeyhint="search"
+        placeholder="输入交易金额" value="${esc(query)}" onsearch="if(!this.value)VPos.search(this.form)">`}
+    </div>`:`<input name="q" type="search" aria-label="搜索客户姓名或接待销售" placeholder="客户姓名 / 接待销售" value="${esc(query)}">`;
+    return `<form class="search-row pos-search" onsubmit="event.preventDefault();VPos.search(this)">
+      ${search}${byChannel?'':'<button class="btn" type="submit">搜索</button>'}${bank?btn(active?'已筛选':'筛选','VPos.filterSheet()'):''}
+      ${showReset&&(query||active)?btn('重置','VPos.clearSearch()'):''}</form>`;
+  }
+  function pickSearch(byChannel=false){
+    const options=byChannel?channels:flowFields,current=byChannel?query:flowField;
+    const rows=options.map(name=>`<button type="button" class="pick-row" aria-pressed="${name===current}">
+      ${esc(name)}${name===current?icon('check','right'):name==='渠道'?icon('left','right next'):''}</button>`).join('');
+    openSheet(byChannel?'选择渠道':'选择搜索方式',`<div class="pos-options">${rows}</div>`,btn('取消','closeSheet()'));
+    $('#layers .pos-options').querySelectorAll('button').forEach((button,i)=>{
+      button.onclick=()=>{
+        if(stage!=='flows'||!here())return closeSheet();
+        const value=options[i];
+        if(!byChannel&&value==='渠道')return pickSearch(true);
+        closeSheet(true);
+        if(value!==current){
+          flowField=byChannel?'渠道':'金额';
+          query=byChannel?value:'';
+          draw();
+        }
+        $(byChannel?'.pos-channel':'.pos-flow-search input')?.focus({preventScroll:true});
+      };
+    });
+  }
+  function parseAmount(text){
+    const raw=text.normalize('NFKC').replace(/^[¥￥]\s*/,'').replace(/\s*元$/,'').trim()
+      .replace(/^(\d{1,3}(,\d{3})+)(\.\d{1,2})?$/,v=>v.replaceAll(',',''));
+    return /^0+(\.0{1,2})?$/.test(raw)?0:cents(raw);
+  }
+  function search(form){
+    if(!form.elements.q)return;
+    const value=form.elements.q.value.trim();
+    if(stage==='flows'&&flowField==='金额'&&value&&parseAmount(value)===null){
+      form.elements.q.focus();
+      return toast('请填写有效金额，最多两位小数');
+    }
+    query=value;
+    if(!stage&&selectedOrder&&!matchesOrder(view.orders.get(selectedOrder.id)))selectedOrder=null;
+    draw();
+  }
+  const orderMoney=n=>n==null?'—':money(n);
+  const orderSales=o=>o.info.sales||o.employee;
+  const matchesOrder=o=>claimable(o)&&matches([o.name,orderSales(o)]);
+  function orderCard(r){
+    const d=r.info,last=r.history.at(-1);
+    const days=db.elapsedDays(last?.status==='已驳回'?last.events.at(-1)?.at:r.completed);
+    const meta=[['意向',d.intent],['接待销售',orderSales(r)],['服务团队',d.team]]
+      .filter(([,v])=>v&&v!=='—'&&v!=='-').map(([label,v])=>`<span>${label} <b>${esc(v)}</b></span>`).join('');
+    return `<section class="mg-card pos-record pos-ticket" data-pos-order="${r.id}">
+      <label class="pos-line pos-pick">
+        <input type="radio" name="posOrder" value="${r.id}" aria-label="选择${esc(r.name)}的订单 ${esc(r.order)}" ${selectedOrder?.id===r.id?'checked':''} onchange="VPos.pick(${r.id})">
+        <strong>${esc(r.name)}</strong>
+        <span class="pos-available">POS 记账 <b>${amount(r.amount)}</b></span>
+      </label>
+      <div class="pos-facts">${meta}</div>
+      <div class="pos-order">
+        <span>${icon('clock')}${esc(shortTime(r.completed))}</span>
+        <button type="button" class="pos-order-number" onclick="VPos.orderInfo(${r.id})" aria-label="查看${esc(r.name)}的订单详情，${esc(r.order)}">${esc(shortNumber(String(r.order)))}${icon('left')}</button>
+      </div>
+      ${days>=7?`<p class="${days>=15?'pos-alert':'mg-muted'}">已有 ${days} 天未认领，请尽快处理</p>`:''}
+    </section>`;
+  }
+  function orderInfo(id){
+    const r=view.orders.get(id);
+    if(!mine(r))return;
+    const d=r.info;
+    const block=(title,rows)=>`<section class="rf-review-section"><h3>${title}</h3>${rows.map(([label,v])=>fieldLine(label,v||'—')).join('')}</section>`;
+    const items=(d.items||[]).map(([name,qty,price])=>`<div class="pos-allocation"><b>${esc(name)}</b><div>数量 ${esc(qty??'—')}　单价 ${orderMoney(price)}</div></div>`).join('');
+    openSheet('订单详情',`<div class="rf-review">
+      ${block('订单信息',[['订单号',r.order],['订单状态',d.status],['客户',r.name],['意向',d.intent],['门店',r.store],['下单时间',d.created],['到店时间',d.arrival],['接待销售',d.sales],['服务团队',d.team]])}
+      ${items?`<section class="rf-review-section"><h3>项目信息</h3>${items}</section>`:''}
+      ${block('订单金额',[['订单总额',orderMoney(d.total)],['预定金',orderMoney(d.deposit)],['已付',orderMoney(d.paid)],['欠款',orderMoney(d.debt)]])}
+      ${block('POS 业绩认领',[['记账时间',r.completed],['收款员工',r.employee],['POS 记账',amount(r.amount)],['已核对',amount(r.checked)]])}
+      ${(r.corrections||[]).slice().reverse().map(x=>block('改单记录',[['时间',x.at],['操作人',x.by],['金额',amount(x.before)+' → '+amount(x.after)],['项目',x.items],['原因',x.note]])).join('')}
+    </div>`);
+  }
+  function flowCard(r,remaining){
+    const entry=flows.get(r.id),blocked=!entry&&r.amount>remaining;
+    const bank=String(r.bank),channel=channelOf(r);
+    const state=blocked?(remaining?'超出剩余金额':'已选足金额'):'';
+    return `<section class="mg-card pos-record pos-ticket pos-flow${entry?' pos-picked':blocked?' pos-blocked':''}">
+      <label class="pos-line pos-pick">
+        <input type="checkbox" id="vp-pick-flow-${r.id}" ${blocked?'disabled':''} aria-label="选择${esc(channel)} · ${esc(bank)}" onchange="VPos.toggle(${r.id},this.checked)" ${entry?'checked':''}>
+        <strong>${esc(channel)}</strong>
+        ${state?`<span class="pos-progress">${state}</span>`:''}
+        <span class="pos-available"><b>${amount(r.amount)}</b></span>
+      </label>
+      <div class="pos-facts">${r.terminal?`<span>终端 <b>${esc(r.terminal)}</b></span>`:''}${r.merchant?`<span>商户 <b>${esc(r.merchant)}</b></span>`:''}</div>
+      <button type="button" class="pos-order" onclick="VPos.flowInfo(${r.id})" aria-label="查看流水详情，${esc(bank)}，交易时间 ${esc(r.time)}">
+        <span>${icon('clock')}${esc(shortTime(r.time))}</span>
+        <span class="pos-order-number">${esc(shortNumber(bank))}${icon('left')}</span>
+      </button>
+      ${r.problem?`<p class="pos-alert">${esc(r.problem)}</p>`:''}
+    </section>`;
+  }
+  function matches(values){return values.join(' ').toLowerCase().includes(query.toLowerCase())}
+  function filterFlows(within){
+    const {from,to,min,max}=filter;
+    const byChannel=flowField==='渠道',target=!byChannel&&query?parseAmount(query):null;
+    return within.filter(r=>{
+      const date=r.time.slice(0,10);
+      const hit=!query||(byChannel?channelOf(r)===query:r.amount===target);
+      return hit&&(!from||date>=from)&&(!to||date<=to)&&
+        (!min||r.amount>=Math.round(+min*100))&&(!max||r.amount<=Math.round(+max*100));
+    });
+  }
+  function flowInfo(id){
+    const f=view.flows.get(id);
+    if(!local(f))return;
+    openSheet('银行流水详情',`<div class="rf-review">${fieldLine('银行流水号',f.bank)}${fieldLine('交易时间',f.time)}
+      ${fieldLine('渠道',channelOf(f))}${fieldLine('商户号',f.merchant||'—')}${fieldLine('终端号',f.terminal||'—')}
+      ${fieldLine('交易参考号',f.reference||'—')}${fieldLine('门店',f.store)}${fieldLine('交易金额',amount(f.amount))}${fieldLine('可认领',amount(f.free))}
+      ${fieldLine('已核对',amount(f.checked))}
+      ${fieldLine('备注',f.note||'—')}${f.history.filter(c=>mine(c)&&c.status!=='已驳回').map(c=>fieldLine('RL'+c.id+' · '+claimLabel(c),amount(sum(c.lines.filter(a=>a.flow===id))))).join('')}</div>`);
+    sheet.flowId=id;
+  }
+  function claimCard(c){
+    const rejected=c.status==='已驳回',event=c.events.at(-1);
+    // Older records may cover several orders. Keep their payment lines with the right order.
+    const groups=new Map();
+    for(const line of c.lines){
+      if(!groups.has(line.order))groups.set(line.order,[]);
+      groups.get(line.order).push(line);
+    }
+    const orders=[...groups.keys()].map(id=>view.orders.get(id)).filter(mine);
+    const names=[...new Set(orders.map(o=>o.name))].join('、');
+    const sales=c.sales||[...new Set(orders.map(o=>o.info.sales||o.employee||'—'))].join('、');
+    const rows=[...groups].map(([id,lines])=>{
+      const o=view.orders.get(id);
+      if(!mine(o))return '<p class="pos-alert">关联记录异常</p>';
+      const flows=lines.map(a=>{
+        const f=view.flows.get(a.flow);
+        return `<div class="pos-ref"><span>流水号</span><span>${local(f)?esc(f.bank):'流水已移出本店可见范围'}</span>${c.lines.length>1?`<b>${amount(a.amount)}</b>`:''}</div>`;
+      }).join('');
+      return `<div class="pos-ref"><span>订单号</span><button class="text-link" onclick="VPos.orderInfo(${id})" aria-label="查看${esc(o.name)}的订单详情，${esc(o.order)}">${groups.size>1?esc(o.name)+' · ':''}${esc(o.order)}${icon('left')}</button></div>${flows}`;
+    }).join('');
+    return `<section class="mg-card pos-record pos-claim">
+      <div class="pos-line pos-claim-head"><strong>${esc(names||'关联记录异常')}</strong><b>${amount(c.amount)}</b>
+        <span class="pos-state${rejected?' rejected':c.status==='已核对'?' checked':''}">${claimLabel(c)}</span></div>
+      <div class="pos-claim-meta"><span>认领人 <b>${esc(c.by)}</b></span><time title="${esc(c.at)}">${esc(shortTime(c.at))}</time></div>
+      <div class="pos-claim-meta"><span>接待销售 <b>${esc(sales||'—')}</b></span></div>
+      <div class="pos-refs">${rows}</div>
+      ${c.note?`<div class="pos-claim-note">认领备注：${esc(c.note)}</div>`:''}
+      ${rejected?`<div class="pos-return"><div>驳回原因：${esc(event.note)}</div><div>${esc(event.by)} · ${esc(event.at)}</div></div>`:''}
+    </section>`;
+  }
+  function flowList(){
+    const order=view.orders.get(selectedOrder.id),day=order.completed.slice(0,10);
+    const all=myFlows(),eligible=all.filter(db.whole),within=eligible.filter(f=>f.amount<=order.amount);
+    const rows=filterFlows(within),visible=new Set(rows.map(r=>r.id));
+    const missingDay=!all.some(r=>r.time.slice(0,10)===day);
+    const dayLabel=day===today?'今天':day;
+    const hidden=[...flows.keys()].filter(id=>!visible.has(id));
+    const header=`<section class="mg-card pos-source">
+      <div class="rf-result-line"><b>${esc(order.name)} · POS ${amount(order.amount)}</b><button class="text-link" onclick="VPos.orderInfo(${order.id})">订单详情</button></div>
+      <div class="mg-muted">${esc(shortNumber(String(order.order)))} · ${esc(day)}</div>
+      <div class="pos-guidance">可多选，流水合计需等于 <b>${amount(order.amount)}</b></div>
+      ${hidden.map(id=>`<button class="pos-hidden-flow" onclick="VPos.toggle(${id},false)">已选 ${esc(view.flows.get(id).bank)} · ${amount(flows.get(id).amount)} <span>取消</span></button>`).join('')}</section>`;
+    const wait='若在'+dayLabel+'刷卡，请等财务上传流水后刷新。如已上传仍找不到，请联系财务核实归属门店。';
+    const refresh=btn('刷新流水','VPos.refreshFlows()');
+    const blank=(title,hint,action=refresh)=>`<section class="mg-card pos-empty" role="status"><strong>${esc(title)}</strong><p>${esc(hint)}</p>${action}</section>`;
+    const filtered=query||Object.values(filter).some(Boolean);
+    let list='';
+    if(!all.length){
+      list=blank('本店暂无 POS 流水','请等财务上传流水后刷新。如已上传，请联系财务核实归属门店。');
+    }else if(!rows.length&&filtered){
+      const over=(flowField==='金额'&&query&&parseAmount(query)>order.amount)||Number(filter.min)*100>order.amount;
+      list=blank(over?'查询金额超过订单金额':'没有符合条件的流水',over?'请查询不超过 '+amount(order.amount)+' 的流水，单笔流水不能拆分。':
+        '请检查搜索条件，已选流水会保留。',btn('重置筛选','VPos.clearSearch()'));
+    }else if(!rows.length){
+      const title=!eligible.length?'本店暂无可认领流水':'可认领的流水均超过订单金额';
+      const hint=eligible.length?'本单最多认领 '+amount(order.amount)+'，流水不能拆分。':'';
+      list=blank(title,hint+(missingDay?wait:'请核对小票金额和刷卡日期，缺少流水时请联系财务确认是否已上传。'));
+    }else{
+      const tips=[];
+      if(missingDay)tips.push('暂未看到'+dayLabel+'的流水。若当天刷卡，请等财务上传后刷新。');
+      if(!filtered&&sum(within)<order.amount)tips.push('当前可认领流水合计不足，请核对小票并联系财务补充流水。');
+      if(tips.length)list=`<div class="pos-flow-tip" role="status"><span>${esc(tips.join(' '))}</span>
+        <button type="button" class="text-link" onclick="VPos.refreshFlows()">刷新流水</button></div>`;
+      const remaining=order.amount-sumOf(flows);
+      list+=rows.map(r=>flowCard(r,remaining)).join('');
+    }
+    return {content:header+toolbar(true,!!rows.length||!all.length)+list,within};
+  }
+  async function refreshFlows(){
+    if(reading)return;
+    await reload();
+    if(here()&&stage&&!failure)toast('已刷新本店流水');
+  }
+  function footer(within){
+    const total=sumOf(flows),diff=selectedOrder.amount-total;
+    const hint=!flows.size?(within.length?'需选 '+amount(selectedOrder.amount):'暂无可选流水'):
+      diff===0?'金额一致':diff>0?'还差 '+amount(diff):'超出 '+amount(-diff);
+    return `<footer class="pos-foot pos-flow-foot"><div id="posTotal" aria-live="polite">
+      <b>已选 ${flows.size} 笔 · <span>${amount(total)}</span></b>
+      <div id="posHint" class="${flows.size&&diff?'pos-short':''}">${hint}</div></div>
+      ${flows.size?'<button type="button" class="text-link" onclick="VPos.clearPicked()">重选</button>':''}
+      <button class="btn primary" type="button" aria-describedby="posHint" onclick="VPos.preview()" ${diff!==0||!flows.size?'disabled':''}>下一步</button></footer>`;
+  }
+  function draw(keep=false){
+    if(!here())return;
+    today=db.now().slice(0,10);
+    const scroll=keep?$('#screen')?.scrollTop||0:0;
+    let content='',foot='';
+    if(!mgManager()||!scope())content=empty('仅本店店长可认领业绩');
+    else if(failure)content=empty('POS 数据读取失败：'+failure)+btn('重试','VPos.reload()');
+    else if(!ledger)content=empty('正在读取 POS 记录');
+    else if(stage==='flows'){
+      const list=flowList();
+      content=list.content;foot=footer(list.within);
+    }else{
+      const nav=`<div class="tabs" role="tablist">${[orderTab,recordTab].map(t=>`<button role="tab" aria-selected="${tab===t}" class="${tab===t?'active':''}" onclick="VPos.switchTab('${t}')">${t}</button>`).join('')}</div>`;
+      content=nav;
+      if(tab===orderTab){
+        const rows=myOrders().filter(matchesOrder);
+        foot=orderFooter();
+        content+=toolbar(false)+(rows.map(orderCard).join('')||listEmpty('暂无待认领订单'));
+      }else content+=myClaims().map(claimCard).join('')||listEmpty('暂无认领记录');
+    }
+    $('#app').innerHTML=subnav(stage?'选择本店流水':'POS 业绩认领')+`<main class="screen" id="screen"><div class="mg-page pos-page">${content}</div></main>`+foot;
+    $('#screen').scrollTop=scroll;
+  }
+
+  function switchTab(value){reset();tab=value;draw()}
+  const item=r=>({id:r.id,amount:r.amount,free:r.free,revision:r.corrections?.length||0});
+  function toggle(id,on){
+    const r=view.flows.get(id);
+    if(!on)flows.delete(id);
+    else if(local(r)&&db.whole(r)){
+      if(!selectedOrder||r.amount>selectedOrder.amount-sumOf(flows))return toast('这笔流水超过剩余金额，请先取消已选流水');
+      flows.set(id,item(r));
+    }
+    else return toast('当前流水不可认领');
+    draw(true);
+    $('#vp-pick-flow-'+id)?.focus({preventScroll:true});
+  }
+  function orderFooter(){
+    const r=selectedOrder&&view.orders.get(selectedOrder.id);
+    return `<footer class="pos-foot pos-order-foot"><div aria-live="polite">
+      ${r?`认领金额 ¥<b>${money(r.amount)}</b>`:'请选择一笔订单'}</div>
+      <button class="btn primary" type="button" onclick="VPos.next()" ${r?'':'disabled'}>选择流水</button></footer>`;
+  }
+  function pick(id){
+    const r=view.orders.get(id);
+    if(stage||tab!==orderTab||!matchesOrder(r))return;
+    selectedOrder=item(r);
+    $('.pos-order-foot').outerHTML=orderFooter();
+  }
+  function next(){
+    if(stage||tab!==orderTab||!selectedOrder)return;
+    const r=view.orders.get(selectedOrder.id);
+    if(!claimable(r))return toast('订单已变化，请重新选择');
+    orderQuery=query;orderScroll=$('#screen').scrollTop;
+    selectedOrder=item(r);stage='flows';flowField='金额';query='';filter={};
+    draw();
+  }
+  function leaveFlows(){
+    stage='';query=orderQuery;filter={};note='';flows.clear();
+    if(tab!==orderTab)selectedOrder=null;
+  }
+  function previous(){leaveFlows();draw();$('#screen').scrollTop=orderScroll}
+  function preview(){
+    try{
+      if(!selectedOrder)throw Error('请先选择订单');
+      const selected=[selectedOrder],picked=[...flows.values()],lines=allocate(selected,picked);
+      const r=view.orders.get(selected[0].id);
+      if(!claimable(r)||picked.some(x=>!local(view.flows.get(x.id))||!db.whole(view.flows.get(x.id))))throw Error('订单或流水已变化，请重新选择');
+      const payments=lines.map(line=>{
+        const f=view.flows.get(line.flow);
+        return `<div class="rf-review-line"><div><strong>${esc(channelOf(f))}</strong><small>${esc(f.bank)}</small></div><b>${amount(line.amount)}</b></div>`;
+      }).join('');
+      openSheet('确认认领业绩',`<div class="rf-review pos-confirm">
+        <section class="rf-review-section"><h3>订单信息</h3>
+          <div class="rf-result-line"><b>${esc(r.name)}</b><strong>${amount(r.amount)}</strong></div>
+          <div class="pos-confirm-number">${esc(r.order)}</div>
+          <div class="pos-facts"><span>认领人 <b>${esc(scope().name)}</b></span><span>接待销售 <b>${esc(r.info.sales||r.employee||'—')}</b></span></div>
+        </section>
+        <section class="rf-review-section pos-payments"><h3>关联流水（${lines.length} 笔）</h3>${payments}</section>
+        <div class="pos-total-line"><b>流水合计</b><span>${icon('check')}金额一致</span><strong>${amount(sum(lines))}</strong></div>
+        <p>确认后，该订单将计入有效业绩。如需更正，请联系财务驳回。</p>
+        ${textRow('认领备注','note',note)}</div>`,
+        btn('返回选择','closeSheet()')+btn('确认认领','VPos.submit()','primary'));
+      $('#layers [name=note]').oninput=ev=>note=ev.target.value;
+      sheet.posPlan={orders:selected,flows:picked,identity};
+    }catch(err){toast(claimError(err))}
+  }
+  async function submit(){
+    if(busy||!sheet?.posPlan)return;
+    const plan=sheet.posPlan,actor=scope(),message=sheetValues().note.trim();
+    busy=true;
+    const confirm=$('#layers footer .primary');confirm.disabled=true;
+    try{
+      const next=await db.transact(s=>{
+        if(!here()||plan!==sheet?.posPlan||plan.identity!==key(scope()))throw Error('已取消或身份已变化');
+        db.submit(s,actor,plan.orders,plan.flows,message);
+      });
+      install(next);
+      if(!here())return;
+      closeSheet(true);reset();switchTab(recordTab);toast('认领成功，已计入业绩');
+    }catch(err){
+      if(plan===sheet?.posPlan)error(claimError(err),true);
+      reload();
+    }finally{busy=false;confirm.disabled=false}
+  }
+  function filterSheet(){
+    openSheet('流水筛选',inputRow('开始日期','from',filter.from||'','date')+inputRow('结束日期','to',filter.to||'','date')+
+      inputRow('最低金额','min',filter.min||'','number')+inputRow('最高金额','max',filter.max||'','number'),
+      btn('重置','VPos.clearSearch()')+btn('确定','VPos.apply()','primary'));
+  }
+  function apply(){
+    const values=sheetValues();
+    if(values.from&&values.to&&values.from>values.to)return error('开始日期不能晚于结束日期',true);
+    if(values.min<0||values.max<0||values.min&&values.max&&+values.min>+values.max)return error('请检查金额范围',true);
+    filter=values;closeSheet(true);draw();
+  }
+  function backPos(){if(stage)previous();else go('workbench')}
+  db.subscribe(reload);
+  window.addEventListener('focus',reload);
+  window.addEventListener('storage',ev=>{if(ev.key===db.pcKey||ev.key===db.mobileKey)reload()});
+  window.addEventListener('hashchange',()=>{if(!here()){reset();tab=orderTab}});
+  return {scope,enter,reload,back:backPos,toggle,next,previous,preview,submit,orderInfo,flowInfo,pick,switchTab,filterSheet,apply,
+    pickSearch,search,refreshFlows,clearPicked(){flows.clear();draw(true)},clearSearch(){filter={};query='';flowField='金额';closeSheet(true);draw()}};
 })();
 
 VActivity.installSettlementDemo();

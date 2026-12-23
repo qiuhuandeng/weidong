@@ -1,0 +1,292 @@
+'use strict';
+const OA = (() => {
+  const $ = (s, root = document) => root.querySelector(s);
+  const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+  const esc = (s) =>
+    String(s ?? '').replace(
+      /[&<>"']/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    );
+  const icons = {
+    首页: 'M3 10 12 3l9 7v10h-6v-7H9v7H3z',
+    招聘管理: 'M15 5V3H9v2M3 7h18v13H3zM3 11q9 4 18 0M12 11v3',
+    员工管理: 'M15 21v-2a6 6 0 0 0-12 0v2m10-14a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 4q6 3 0 7m1 3q5 1 4 7',
+    员工关系: 'M9 3h6v5H9zM2 16h7v5H2zM15 16h7v5h-7zM12 8v4m-6 4v-4h12v4',
+    考勤管理: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5',
+    薪酬管理: 'M21 7H3V5l15-3v5M3 7v13h18V7m0 5h-6v4h6',
+    财务: 'M3 8h18l-9-5zM5 11v7m5-7v7m4-7v7m5-7v7M2 21h20',
+    绩效计算: 'M3 3v18h18M7 17v-4m5 4v-7m5 7V7M6 9l5-4 3 1 5-4',
+    薪资异动审批: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 14l3 3 5-6',
+    假期管理: 'M2 14q1-9 10-9t10 9q-3-3-6 0-4-3-8 0-3-3-6 0M12 5V2m0 11v6q-1 4-5 1',
+    统一账户管理: 'M12 2 3 6v6q1 7 9 10 8-3 9-10V6zM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0M7 17q5-6 10 0',
+    系统: 'M9 4l1-2h4l1 2 3 2 3 0 1 4-2 2 2 2-1 4-3 0-3 2-1 2h-4l-1-2-3-2H3l-1-4 2-2-2-2 1-4h3zM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    fold: 'M3 5h18M3 19h18M3 12l5-4v8zM12 10h9m-9 4h9',
+    down: 'm6 9 6 6 6-6',
+    close: 'M6 6l12 12M6 18 18 6',
+    plus: 'M5 12h14M12 5v14',
+    search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+    reset: 'M4 5v6h6M4 11a8 8 0 1 1 1 6',
+    download: 'M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5',
+    upload: 'M12 16V3M7 8l5-5 5 5M3 16v5h18v-5',
+  };
+  const icon = (key) =>
+    '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+    icons[key] +
+    '"/></svg>';
+  // 分组名、URL 前缀、业务文件、页面名称与路径
+  const groups = [
+    ['首页', '', '', '首页:dashboard'],
+    [
+      '招聘管理',
+      'recruitment',
+      'recruit',
+      '招聘需求:recruitmentNeed 招聘明细:recruitmentDetails 人才库:talentPool 面试日程:interviewSchedule 招聘报表:recruitmentReport 部门设置:departmentSystem 编制管理:establishmentManagement',
+    ],
+    ['员工管理', 'staff', 'people', '员工档案:staffProfiles'],
+    [
+      '员工关系',
+      'staffRelations',
+      'people',
+      '入职管理:onboardingManagement 调动记录:transferRecord 离职管理:dimissionManagement',
+    ],
+    [
+      '考勤管理',
+      'attendance',
+      'attendance',
+      '考勤规则:attendanceRule 班次:frequency 考勤组:attendanceTeam 排班组:scheduling 原始打卡:originalPunch 每日考勤汇总:attendanceSummary 异常考勤统计:attendanceStatistics 假勤审批:attendanceApproval',
+    ],
+    [
+      '薪酬管理',
+      'salary',
+      'pay',
+      '计薪规则:salaryRule 社保:socialSecurity 个税:individualTax 薪酬核算:accounting 薪酬方案:salaryAccount 工资单:payStub 工资核对:salaryVerification 算薪员工:salaryCalculation 基础包:basePackage',
+    ],
+    ['财务', 'finance', 'pay', '底薪发放:baseSalaryCheck 绩效发放:performanceCheck'],
+    [
+      '绩效计算',
+      'salaryCustomCount',
+      'pay',
+      '数据源:dataOrigin 薪酬包:emolument 报表数据:statementData 绩效单:performanceSheet 绩效核对:performanceVerification',
+    ],
+    ['薪资异动审批', 'examineApprove', 'pay', '薪资异动审批:payrollTransactionApproval'],
+    ['假期管理', 'vacation', 'leave', '假期类型:vacationType 假期余额:vacationBalanceNew'],
+    [
+      '统一账户管理',
+      'unifiedAccountManagement',
+      'system',
+      '业务系统角色:systemRole 业务系统岗位:systemPosition 业务系统部门:systemDepartment 业务账号助手:businessAccount',
+    ],
+    [
+      '系统',
+      'system',
+      'system',
+      '部门管理:department 上下级企业:upperLowerEnterprises 账号管理:account 岗位管理:job 菜单管理:menu 角色管理:role 人员信息字段:personalInformation',
+    ],
+  ];
+  const routes = {},
+    handlers = {},
+    requests = {};
+  for (const [group, prefix, file, items] of groups)
+    for (const item of items.split(' ')) {
+      const [name, path] = item.split(':');
+      const module = ['工资单', '工资核对', '绩效单', '绩效核对', '底薪发放', '绩效发放'].includes(name)
+        ? 'sheets'
+        : ['薪酬包', '数据源', '报表数据'].includes(name)
+          ? 'performance'
+          : file;
+      routes[name] = { group, file: module, name, url: '#/' + (prefix ? prefix + '/' : '') + path };
+    }
+  const page = $('#page'),
+    nav = $('nav'),
+    historyBar = $('#history');
+  let timer;
+  function toast(msg, err = false) {
+    const box = $('#toast');
+    box.textContent = msg;
+    box.className = err ? 'error' : '';
+    box.showPopover();
+    clearTimeout(timer);
+    timer = setTimeout(() => box.hidePopover(), 2600);
+  }
+  const key = (k) => 'weid.oa.v1.' + k;
+  function read(k, fallback) {
+    try {
+      return JSON.parse(localStorage.getItem(key(k))) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function write(k, val) {
+    try {
+      localStorage.setItem(key(k), JSON.stringify(val));
+      return true;
+    } catch (e) {
+      toast('本地保存失败，' + e.message, true);
+      return false;
+    }
+  }
+  let recent = ['首页'],
+    current,
+    expanded = new Set(read('nav', []));
+  const mobile = matchMedia('(max-width:760px)');
+  document.body.classList.toggle('compact', mobile.matches || read('compact', false));
+  function navigation() {
+    nav.innerHTML = groups
+      .map(([group]) => {
+        const title = icon(group) + '<span>' + group + '</span>';
+        const kids = Object.values(routes).filter((r) => r.group === group);
+        const link = (r, cls, html) =>
+          '<a href="' +
+          r.url +
+          '" title="' +
+          r.name +
+          '" class="' +
+          cls +
+          (current === r ? ' active' : '') +
+          '" ' +
+          (current === r ? 'aria-current="page"' : '') +
+          '>' +
+          html +
+          '</a>';
+        return group === kids[0].name
+          ? link(kids[0], 'group', title)
+          : '<button class="group" data-group="' +
+              group +
+              '" aria-expanded="' +
+              expanded.has(group) +
+              '" title="' +
+              group +
+              '">' +
+              title +
+              icon('down') +
+              '</button><div class="children">' +
+              kids.map((r) => link(r, 'item', r.name)).join('') +
+              '</div>';
+      })
+      .join('');
+    historyBar.innerHTML = recent
+      .map(
+        (n) =>
+          '<a class="' +
+          (current.name === n ? 'selected' : '') +
+          '" href="' +
+          routes[n].url +
+          '">' +
+          n +
+          (n === '首页'
+            ? ''
+            : '<button aria-label="关闭' + n + '" data-close="' + n + '">' + icon('close') + '</button>') +
+          '</a>'
+      )
+      .join('');
+    $('.selected', historyBar)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  $('#toggle').innerHTML = icon('fold');
+  function toggle() {
+    const v = document.body.classList.toggle('compact');
+    if (!mobile.matches) write('compact', v);
+    $('#toggle').title = v ? '展开菜单' : '折叠菜单';
+    $('#toggle').setAttribute('aria-label', $('#toggle').title);
+  }
+  $('#toggle').onclick = toggle;
+  nav.onclick = (e) => {
+    let g = e.target.closest('[data-group]')?.dataset.group;
+    if (g) {
+      if (document.body.classList.contains('compact')) {
+        toggle();
+        expanded.add(g);
+      } else if (expanded.has(g)) expanded.delete(g);
+      else expanded.add(g);
+      write('nav', [...expanded]);
+      navigation();
+    }
+    if (e.target.closest('a') && mobile.matches) document.body.classList.add('compact');
+  };
+  historyBar.onclick = (e) => {
+    const name = e.target.closest('button')?.dataset.close;
+    if (!name) return;
+    e.preventDefault();
+    const i = recent.indexOf(name);
+    recent.splice(i, 1);
+    if (current.name === name) location.hash = routes[recent[i] || recent[i - 1]].url;
+    navigation();
+  };
+  $('#user').insertAdjacentHTML('beforeend', icon('down'));
+  $('#profile').onclick = () => $('#profile').hidePopover();
+  function load(src) {
+    return (requests[src] ||= new Promise((ok, fail) => {
+      const css = src.endsWith('.css');
+      const el = document.createElement(css ? 'link' : 'script');
+      if (css) {
+        el.rel = 'stylesheet';
+        el.href = src;
+      } else {
+        el.async = false;
+        el.src = src;
+      }
+      el.onload = ok;
+      el.onerror = () => {
+        delete requests[src];
+        fail(Error('无法加载 ' + src));
+      };
+      document.head.append(el);
+    }));
+  }
+  const welcome =
+    '<section class="welcome"><div><svg width="82" height="82" viewBox="0 0 80 80" fill="none" aria-hidden="true"><path d="M3 52 40 72 77 52V60L40 80 3 60Z" fill="#b4ddff"/><path d="M3 35 40 55 77 35V46L40 66 3 46Z" fill="#69b9ff"/><path d="M3 23 40 3 77 23 40 43Z" fill="#3796fa"/><path d="M40 3 77 23 40 43Z" fill="#2181ea"/></svg><h1>欢迎使用 OA系统</h1><p>从左侧菜单开始今天的工作</p></div></section>';
+  let seq = 0;
+  async function route() {
+    const step = ++seq;
+    const r = (current = Object.values(routes).find((x) => x.url === location.hash) || routes.首页);
+    $$('dialog')
+      .reverse()
+      .forEach((d) => d.close());
+    if (!recent.includes(r.name)) recent.push(r.name);
+    if (r.group !== r.name) expanded.add(r.group);
+    document.title = r.name + ' - OA系统';
+    $('#crumb').innerHTML = r.file
+      ? '<a href="#/dashboard">OA</a><i>/</i>' +
+        (r.group === r.name ? '' : r.group + '<i>/</i>') +
+        '<span>' +
+        r.name +
+        '</span>'
+      : '首页';
+    navigation();
+    $('.active', nav)?.scrollIntoView({ block: 'nearest' });
+    page.scrollTop = 0;
+    page.onclick = page.onchange = page.onsubmit = null;
+    if (!r.file) {
+      page.innerHTML = welcome;
+      return;
+    }
+    page.innerHTML = '';
+    try {
+      // 并行取回资源，经典脚本保持插入顺序，支持 file 协议。
+      const paths = ['css/ui.css', 'js/ui.js', 'js/list.js'];
+      if (r.file === 'sheets') paths.push('pages/pay.js');
+      paths.push('pages/' + r.file + '.js');
+      await Promise.all(paths.map(load));
+      if (step === seq) handlers[r.name]();
+    } catch (e) {
+      page.textContent = '页面加载失败，请刷新重试。' + e.message;
+      console.error(e);
+    }
+  }
+  window.addEventListener('hashchange', route);
+  const api = {
+    $,
+    $$,
+    esc,
+    icon,
+    toast,
+    read,
+    write,
+    page,
+    routes,
+    handlers,
+    groups,
+    navigate: (n) => (location.hash = routes[n].url),
+  };
+  queueMicrotask(route);
+  return api;
+})();

@@ -1,53 +1,55 @@
 {
-  "entryBytes": 14667,
+  "entryBytes": 14885,
   "entries": {
-    "pc.html": 14667,
+    "pc.html": 14885,
     "inventory.html": 7789
   },
-  "sharedGzipBytes": 70656,
+  "sharedGzipBytes": 70747,
   "firstRouteGzipBytes": {
-    "decision-parameters": 75232,
-    "customer": 126272,
-    "customer-archive": 80683,
-    "management": 95763,
-    "complaints": 174386,
-    "home": 16671,
-    "complaint-storage": 52440,
-    "complaint-intake": 59195,
-    "complaint-order-linking": 54816,
-    "complaint-detail": 69322,
-    "complaint-fixtures": 59853,
-    "complaint-workflow": 54792,
-    "complaint-follow": 61036,
-    "complaint-options": 62872,
-    "complaint-solutions": 76868,
-    "supply-chain": 163130,
-    "inventory-core": 116659,
-    "inventory-clinical": 180618,
-    "group-approval": 139871,
-    "group-approval-designer": 159866,
-    "group-approval-data": 89478,
-    "refund-risk": 81733,
-    "stock-management": 123538,
-    "sales-recipes": 155497,
-    "activity-data": 55413,
-    "activities": 157974,
-    "product-center": 151970,
-    "stock-overview": 129410,
-    "customer-state": 83892,
-    "customer-rules": 95547,
-    "customer-mobile": 220853,
-    "customer-merge": 172703,
-    "customer-correction": 184593,
-    "customer-review": 161234,
-    "customer-detail": 140129,
-    "customer-engine": 124977,
-    "customer-shared-ui": 139473,
-    "management-core": 81390,
-    "refunds": 99041,
-    "finance": 84041,
-    "store-beds": 97730,
-    "store-settings": 88514
+    "decision-parameters": 75392,
+    "customer": 126432,
+    "customer-archive": 80843,
+    "management": 95923,
+    "complaints": 174546,
+    "home": 16740,
+    "complaint-storage": 52600,
+    "complaint-intake": 59355,
+    "complaint-order-linking": 54976,
+    "complaint-detail": 69482,
+    "complaint-fixtures": 60013,
+    "complaint-workflow": 54952,
+    "complaint-follow": 61196,
+    "complaint-options": 63032,
+    "complaint-solutions": 77028,
+    "supply-chain": 163290,
+    "inventory-core": 116819,
+    "inventory-clinical": 180778,
+    "group-approval": 140031,
+    "group-approval-designer": 160026,
+    "group-approval-data": 89638,
+    "refund-risk": 81893,
+    "sheet-exchange": 74280,
+    "stock-management": 124267,
+    "sales-recipes": 156226,
+    "activity-data": 55573,
+    "activities": 158703,
+    "product-center": 152699,
+    "stock-overview": 130139,
+    "customer-state": 84052,
+    "customer-rules": 95707,
+    "customer-mobile": 221013,
+    "customer-merge": 172863,
+    "customer-correction": 184753,
+    "customer-review": 161394,
+    "customer-detail": 140289,
+    "customer-engine": 125137,
+    "customer-shared-ui": 139633,
+    "management-core": 81550,
+    "refunds": 99201,
+    "pos-import": 82120,
+    "finance": 109799,
+    "store-beds": 97890,
+    "store-settings": 88674
   },
   "files": {
     "js/components.ddba8681c45a8839.js": {
@@ -60,10 +62,10 @@
       "gzipBytes": 29030,
       "sha256": "70594df27971102e515278f3cca9f50c1255e91165883984d93664aa1d41fc35"
     },
-    "css/theme.3bbe7a05ddede559.css": {
-      "bytes": 33381,
-      "gzipBytes": 7720,
-      "sha256": "3bbe7a05ddede5593cc7b7ec5ed342164e4903aaaa0218f7aae454d755032492"
+    "css/theme.6c6cf40effbe9a65.css": {
+      "bytes": 33744,
+      "gzipBytes": 7811,
+      "sha256": "6c6cf40effbe9a6510a8eb5338f8d25292057f33ce76ed36b295b05740661ab4"
     },
     "js/app.0621c60ab5bd31c4.js": {
       "bytes": 16402,
@@ -215,10 +217,15 @@
       "gzipBytes": 3737,
       "sha256": "68a9f0867ad0d344e202a2a91aa5ed2b8438195b375d5d8dab3b4813a94da75d"
     },
-    "js/stock-management.3a1d741f70a03cdf.js": {
-      "bytes": 177227,
-      "gzipBytes": 52003,
-      "sha256": "3a1d741f70a03cdfc6c8a9b68e5f1fa29b0202dc14cefb39bfe6011ee0587b5b"
+    "js/sheet-exchange.b82b83d6069448ff.js": {
+      "bytes": 8494,
+      "gzipBytes": 3366,
+      "sha256": "b82b83d6069448ffe0562df0a9a42303962a915608f87f65ffe8c8437f83fa24"
+    },
+    "js/stock-management.19c77f40776ebd2d.js": {
+      "bytes": 169324,
+      "gzipBytes": 49206,
+      "sha256": "19c77f40776ebd2d30aee29d4f129b57b8bd4c849ce50af4b1cd0dff2ca92ff1"
     },
     "css/stock-management.d0040159d175174a.css": {
       "bytes": 2283,
@@ -330,10 +337,15 @@
       "gzipBytes": 17651,
       "sha256": "874c8949e4584ebbc692922886a91b55c7644932705bd6f6dd043c38c91670f2"
     },
-    "js/finance.cb1d9ea64f4177a6.js": {
-      "bytes": 6596,
-      "gzipBytes": 2651,
-      "sha256": "cb1d9ea64f4177a670f7a985897a31248f1d931bcd9cad6be97c385b3898a575"
+    "js/pos-import.1f5eba5d70e6bc08.js": {
+      "bytes": 21048,
+      "gzipBytes": 7840,
+      "sha256": "1f5eba5d70e6bc0849881616113387e22145cedfdee34bd275f0432aa89aff65"
+    },
+    "js/finance.e52bc4650f2e6d58.js": {
+      "bytes": 86850,
+      "gzipBytes": 28249,
+      "sha256": "e52bc4650f2e6d58ae8eb049fcdd728b4a8b37d2e6dde6a559c26f50b0238f7e"
     },
     "js/store-beds.1a57e04d9270da2c.js": {
       "bytes": 52914,
