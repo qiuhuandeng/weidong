@@ -20,7 +20,7 @@ function createFinanceReceipts(ctx) {
   const total=(rows,key)=>rows.reduce((sum,row)=>sum+row[key],0);
   const complete=row=>row.amount===row.checked;
   const available=r=>r.pos?r.pos.free:r.amount-r.checked;
-  const pos=createFinancePos(ctx);
+  const pos=createFinancePos(ctx,payrollDialog);
   const data=pos.receipts;
   const state={expanded:false,status:'未核对',page:1,size:10,more:{}};
   let draft,applied;
@@ -272,17 +272,37 @@ function createFinanceReceipts(ctx) {
   function receiptPayroll(){
     const rows=picked();
     if(!rows.length)return toast('请先选择收款记录');
-    const options=['算薪','不算薪'].map((label,i)=>`<label class="ub-check"><input name="salary" type="radio" value="${label}" ${!i?'checked':''}>${label}</label>`).join('');
-    ctx.dialog({title:'批量设置算薪',content:details([['已选收款',rows.length+' 条'],['是否算薪',`<div class="actions">${options}</div>`]]),
-      buttons:[{text:'取消',action:closeModal},{text:'确定',primary:true,action:()=>{
-        const payroll=document.querySelector('.pc-dialog [name=salary]:checked').value;
-        rows.forEach(row=>{
-          if(row.pos)(ctx.data.posPayroll??={})[row.id]=payroll;
-          else ctx.data.otherReceipts.find(x=>x.id===row.id).payroll=payroll;
+    payrollDialog('收款',rows.length,()=>rows);
+  }
+  function payrollDialog(kind,count,resolveRows){
+    const tab=ctx.views.finance,review=tab==='review';
+    const initial=review?'不算薪':'算薪';
+    const options=['算薪','不算薪'].map(label=>`<label class="ub-check"><input name="salary" type="radio" value="${label}" ${label===initial?'checked':''}>${label}</label>`).join('');
+    const group=`<div class="actions" role="radiogroup" aria-label="是否算薪">${options}</div>`;
+    const content=review?group:details([['已选'+kind,count+' 条'],['是否算薪',group]]);
+    PCUI.dialog({title:review?'设置底薪':'批量设置算薪',compact:review,content:content+'<div class="ub-error" role="alert"></div>',
+      buttons:[{text:'取消',action:closeModal},{text:'确定',primary:true,action:confirm}]});
+    const dialog=document.querySelector('#modal .pc-dialog'),submit=dialog.querySelector('.dialog-foot .primary');
+    const active=()=>dialog.isConnected&&!dialog.closest('.is-closing')&&ctx.views.finance===tab;
+    async function confirm(){
+      if(submit.disabled)return;
+      const payroll=dialog.querySelector('[name=salary]:checked').value;
+      submit.disabled=true;
+      try{
+        const rows=await resolveRows();
+        await ctx.run(()=>{
+          if(!active())return;
+          rows.forEach(row=>{
+            if(row.pos)(ctx.data.posPayroll??={})[row.id]=payroll;
+            else ctx.data.otherReceipts.find(x=>x.id===row.id).payroll=payroll;
+          });
+          save('已设置'+count+'条'+kind+'记录为'+payroll);
+          selected.clear();pos.clear();closeModal();refresh();
         });
-        save('已设置'+rows.length+'条收款记录为'+payroll);
-        selected.clear();closeModal();refresh();
-      }}]});
+      }catch(err){
+        if(active())dialog.querySelector('.ub-error').textContent=err.message;
+      }finally{submit.disabled=false}
+    }
   }
   function receiptCheck(id){
     const rows=picked(id);

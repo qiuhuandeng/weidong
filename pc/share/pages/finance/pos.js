@@ -1,5 +1,5 @@
 /* PC POS statement import, merchant routing and claim review. */
-function createFinancePos(ctx){
+function createFinancePos(ctx,payrollDialog){
   'use strict';
   const {e,b,link,refresh,open,close,topPanel,details,section,form,field,stack,unique,companyPager}=ctx;
   const ledger=createPosLedger(),{cents,money,now,fail,flowStatus}=ledger;
@@ -14,12 +14,16 @@ function createFinancePos(ctx){
   const button=(label,name,cls='',...args)=>b(label,call(name,...args),cls);
   const action=(label,name,...args)=>link(e(label),call(name,...args));
   const onScreen=()=>active&&['receipts','review','pos'].includes(ctx.views.finance);
-  const paid=r=>r.history.filter(c=>c.status==='已核对');
+  const checked=c=>c?.status==='已核对';
+  const paid=r=>r.history.filter(checked);
+  // One claim can settle several transactions. Use the last bank time, as for received payments.
+  const bankTime=(c,v=view)=>c.lines.map(a=>v.flows.get(a.flow)?.time).filter(Boolean).sort().at(-1)||'';
+  const performanceTime=(c,v=view)=>c.performance||bankTime(c,v);
   function install(next){
     if(book&&next.revision<book.revision)return;
     book=next;view=ledger.view(next);failure='';
     if(ids.size){
-      const eligible=new Set(filtered('pos').filter(r=>selectableFlow(r,undoMode())).map(r=>r.id));
+      const eligible=new Set(filtered(screen).filter(r=>screen==='review'?checked(r):selectableFlow(r,undoMode())).map(r=>r.id));
       for(const id of ids)if(!eligible.has(id))ids.delete(id);
     }
   }
@@ -36,7 +40,14 @@ function createFinancePos(ctx){
       if(queued){queued=false;reload()}
     }
   }
-  function storage(ev){if(ev.key===ledger.mobileKey||ev.key===ledger.pcKey)reload()}
+  function storage(ev){
+    if(ev.key===ledger.pcKey&&onScreen()&&!stack.length&&!document.querySelector('.pc-dialog')){
+      const previous=ctx.data.posPayroll;
+      try{ctx.reload()}catch(err){return ctx.report(err)}
+      if(ctx.views.finance!=='pos'&&JSON.stringify(previous)!==JSON.stringify(ctx.data.posPayroll))refresh();
+    }
+    if(ev.key===ledger.mobileKey||ev.key===ledger.pcKey)reload();
+  }
   function enter(){
     active=true;ledger.subscribe(reload);
     window.addEventListener('focus',reload);window.addEventListener('storage',storage);
@@ -54,7 +65,8 @@ function createFinancePos(ctx){
   async function write(edit,success,owner=stack.at(-1),dialog=null){
     if(saving)return;
     saving=true;
-    const ok=()=>active&&owner===stack.at(-1)&&(!dialog||ctx.views.finance==='pos'&&dialog.isConnected&&!dialog.closest('.is-closing'));
+    const tab=ctx.views.finance;
+    const ok=()=>active&&owner===stack.at(-1)&&ctx.views.finance===tab&&(!dialog||dialog.isConnected&&!dialog.closest('.is-closing'));
     const submit=dialog?dialog.querySelector('.dialog-foot .primary'):topPanel()?.querySelector('footer .primary');
     if(submit)submit.disabled=true;
     try{
@@ -79,6 +91,41 @@ function createFinancePos(ctx){
   function bankLinks(list){
     return unique(list).map(id=>action(flow(id)?.bank||'流水缺失','flowDetail',id)).join('<br>')||'—';
   }
+  const receiptId=o=>o.legacyId??o.id;
+  const payrollOf=(id,original)=>ctx.data.posPayroll?.[id]||original?.payroll||'';
+  function claimPayroll(c){
+    if(!checked(c))return '—';
+    const values=new Set(unique(c.lines.map(a=>a.order)).map(id=>{
+      const o=order(id);
+      if(!o)return '—';
+      const original=o.legacyId==null?null:ctx.data.otherReceipts.find(r=>r.id===o.legacyId);
+      return payrollOf(receiptId(o),original)||'—';
+    }));
+    return [...values].join('、')||'—';
+  }
+  function payroll(){
+    if(screen!=='review')return;
+    if(!ids.size)return toast('请先勾选已核对的认款记录');
+    const selected=book.claims.filter(c=>ids.has(c.id));
+    if(selected.length!==ids.size||!selected.every(checked))return toast('认款状态已变化，请重新勾选');
+    // Both tabs set the same POS receipt. Multiple bank lines must not duplicate a payment.
+    payrollDialog('认款',selected.length,async()=>{
+      const latest=await ledger.transact(),claims=new Map(latest.claims.map(c=>[c.id,c]));
+      const orders=ledger.view(latest).orders;
+      const selectedOrders=new Set();
+      for(const c of selected){
+        const fresh=claims.get(c.id);
+        if(!checked(fresh)||c.at!==fresh.at||JSON.stringify(c.lines)!==JSON.stringify(fresh.lines))
+          fail('认款 RL'+c.id+' 已变化，本批未保存，请重新勾选');
+        for(const a of fresh.lines)selectedOrders.add(a.order);
+      }
+      return [...selectedOrders].map(id=>{
+        const o=orders.get(id);
+        if(!o||!order(id)||order(id).order!==o.order)fail('关联订单已变化，本批未保存，请重新勾选');
+        return {pos:o,id:receiptId(o)};
+      });
+    });
+  }
   function receipts(state=book,v=view){
     const base=ctx.data.otherReceipts;
     if(!book)return base;
@@ -94,17 +141,19 @@ function createFinancePos(ctx){
     const result=[...others.values()];
     for(const o of v.orders.values()){
       const original=old.get(o.legacyId),approved=paid(o);
-      const event=approved.map(c=>c.events.at(-1)).sort((a,b)=>a.at.localeCompare(b.at)).at(-1);
+      const latest=approved.map(c=>({claim:c,event:c.events.findLast(x=>x.status==='已核对')||c.events[0]}))
+        .sort((a,b)=>a.event.at.localeCompare(b.event.at)).at(-1);
+      const event=latest?.event;
       const links=unique(o.history.filter(c=>c.status!=='已驳回').flatMap(c=>c.lines.filter(a=>a.order===o.id).map(a=>a.flow)));
       const banks=links.map(id=>v.flows.get(id)).filter(Boolean);
       const last=o.manual?.at(-1),manual=last&&(!event||last.at>=event.at)?last:null;
       const method=[o.base||last?'财务核对':'',event?'门店认款':''].filter(Boolean).join('、');
-      const id=original?.id??o.id;
+      const id=receiptId(o);
       result.push({district:'',area:'',external:'',phone:o.phone||'',teacher:o.info.sales||o.employee,...original,id,order:o.order,
         store:o.store,name:o.name,member:o.member,method:'pos机',amount:o.amount,checked:o.checked,completed:o.completed,
         checkMethod:method,operator:manual?.by||event?.by||original?.operator||'',checkedAt:manual?.at||event?.at||original?.checkedAt||'',
         received:manual?.received||banks.filter(r=>approved.some(c=>c.lines.some(a=>a.order===o.id&&a.flow===r.id))).map(r=>r.time).sort().at(-1)||original?.received||'',
-        performance:manual?.performance||event?.at||original?.performance||'',payroll:ctx.data.posPayroll?.[id]||original?.payroll||'',
+        performance:manual?.performance||(latest?performanceTime(latest.claim,v):original?.performance)||'',payroll:payrollOf(id,original),
         claimed:ledger.sum(approved.flatMap(c=>c.lines.filter(a=>a.order===o.id))),
         bank:banks.map(r=>r.bank).join('、'),claimant:unique(approved.map(c=>c.by)).join('、'),pos:o,links});
     }
@@ -200,7 +249,8 @@ function createFinancePos(ctx){
     const marked=(x,n)=>x===n?cash(n):badge(cash(n),'orange');
     const header=`<div class="refund-summary">${claimBadge(c)}<span>认款编号 <strong>RL${c.id}</strong></span>
       <span>门店 <strong>${e(c.store)}</strong></span><span>认款人 <strong>${e(c.by)}</strong></span>
-      <span>认款时间 <strong>${e(c.at)}</strong></span></div>`;
+      <span>认款时间 <strong>${e(c.at)}</strong></span>
+      ${checked(c)?`<span>业绩时间 <strong>${e(performanceTime(c)||'—')}</strong></span><span>是否算薪 <strong>${e(claimPayroll(c))}</strong></span>`:''}</div>`;
     const comparison=detailGrid(['订单 POS 合计','流水交易合计','本次认款金额','差额（流水 − 订单）'],
       [[cash(orderTotal),cash(bankTotal),marked(orderTotal,c.amount),delta]],[220,220,220,235]);
     const hasIssue=orders.some(x=>x.source?.problem);
@@ -231,6 +281,36 @@ function createFinancePos(ctx){
       +section('银行流水（'+banks.length+' 笔）',detailGrid(['银行流水号','交易时间','渠道','商户号 / 终端号','归属门店','交易金额','本次认款'],
         bankRows,[188,162,94,184,118,110,108]))
       +section('操作记录',detailGrid(['操作时间','操作人','状态','说明'],events,[158,100,104,490]));
+  }
+  function editPerformance(id){
+    const c=claim(id);
+    if(!checked(c))return toast('认款状态已变更，请刷新');
+    const current=performanceTime(c),banks=unique(c.lines.map(a=>a.flow)).map(flow);
+    const info=details([['认款编号','RL'+id],['当前归属时间',e(current||'—')],
+      ...(banks.length===1?[['银行流水号',e(banks[0]?.bank||'—')],['流水发生时间',e(banks[0]?.time||'—')]]:[])]);
+    const records=banks.length>1?detailGrid(['银行流水号','流水发生时间'],banks.map(r=>[e(r?.bank||'—'),e(r?.time||'—')]),[260,240]):'';
+    const initial=current.length===10?current+'T00:00':current.replace(' ','T');
+    const input=`<input type="datetime-local" name="performance" required step="1" placeholder="请选择业绩时间" value="${e(initial)}">`;
+    ctx.dialog({title:'修改业绩时间',content:'<div class="pc-form pc-form-single">'+info+records+
+      form(field('业绩时间',input,true))+'</div><div class="ub-error" role="alert"></div>',
+      buttons:[{text:'取消',action:closeModal},{text:'保存',primary:true,action:confirm}]});
+    const dialog=document.querySelector('#modal .pc-dialog'),control=dialog.querySelector('[name=performance]');
+    const originalValue=control.value;
+    function confirm(){
+      const value=control.value.replace('T',' ');
+      if(!value||dialog.querySelector('.pc-date-display[aria-invalid=true]')||!control.validity.valid){
+        dialog.querySelector('.ub-error').textContent='请填写有效的业绩时间';
+        return PCUI.focusControl(control);
+      }
+      if(control.value===originalValue)return closeModal();
+      return write(s=>{
+        const fresh=s.claims.find(x=>x.id===id);
+        if(!checked(fresh)||fresh.events.length!==c.events.length||performanceTime(fresh,ledger.view(s))!==current)
+          fail('认款记录已变化，请重新打开业绩时间');
+        fresh.performance=value;
+        fresh.events.push({at:now(),by:reviewer,status:'修改业绩时间',note:(current||'—')+' → '+value});
+      },'业绩时间已更新',undefined,dialog);
+    }
   }
   function review(id,reject=false){
     const c=claim(id);
@@ -503,31 +583,43 @@ function createFinancePos(ctx){
       [44,54,162,146,102,152,90,115,...(legacy?[90,90]:[]),86,160,132,84])+pager,buttons,'ub-panel');
   }
   function toggle(input){
-    const boxes=[...document.querySelectorAll('[data-pos-flow]')];
+    const boxes=[...document.querySelectorAll('#main [data-pos-flow],#main [data-pos-claim]:enabled')];
     for(const box of boxes){
-      if(input.id==='pos-all')box.checked=input.checked;
+      if(input.id==='pos-all'){box.checked=input.checked;PCUI.syncControl(box)}
       if(box.checked)ids.add(Number(box.value));else ids.delete(Number(box.value));
     }
     const all=document.getElementById('pos-all');
     all.checked=boxes.length>0&&boxes.every(x=>x.checked);
     all.indeterminate=!all.checked&&boxes.some(x=>x.checked);
+    PCUI.syncControl(all);
     document.getElementById('pos-selected').textContent=ids.size?'已选 '+ids.size+' 笔':'';
+  }
+  PCUI.register('[data-claim-more]',owner=>{
+    const id=Number(owner.dataset.claimMore);
+    const items=[PCUI.dom.button('驳回',()=>actions.reject(id))];
+    if(checked(claim(id)))items.push(PCUI.dom.button('业绩时间',()=>editPerformance(id)));
+    owner.dataset.pcReady='menu';
+    PCUI.dom.menu(owner,items,'更多操作');
+  });
+  function claimActions(c){
+    const more=`<button type="button" class="btn text pc-icon-only" data-claim-more="${c.id}" title="更多操作" aria-label="更多操作">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M4 12h.1M12 12h.1M20 12h.1"/></svg></button>`;
+    return ctx.actions(action('详情','review',c.id),checked(c)||c.status==='待审核'?more:'');
   }
   function reviewPage(){
     const {rows,visible,pager,offset}=slice('review');
-    const heads=['序号','认款编号','门店','认款人','接待销售','认款时间','关联订单','银行流水号','认款金额','状态','操作'];
+    const heads=[selectPage(visible.filter(checked),'选择本页已核对认款'),'序号','认款编号','门店','认款人','接待销售','认款时间','关联订单','银行流水号','认款金额','业绩时间','是否算薪','状态','操作'];
     const html=grid(heads,visible.map((c,i)=>{
-      const rejected=c.status==='已驳回';
-      return [offset+i+1,'RL'+c.id,e(c.store),e(c.by),e(salesOf(c)),e(c.at),
+      const box=`<input type="checkbox" data-pos-claim value="${c.id}" aria-label="选择认款 RL${c.id}" ${checked(c)?'':'disabled title="仅已核对认款可设置算薪"'} ${ids.has(c.id)?'checked':''} onchange="UB.pos('toggle',this)">`;
+      return [box,offset+i+1,'RL'+c.id,e(c.store),e(c.by),e(salesOf(c)),e(c.at),
         unique(c.lines.map(a=>a.order)).map(id=>orderLink(id)).join('<br>'),
-        bankLinks(c.lines.map(a=>a.flow)),money(c.amount),claimBadge(c),
-        ctx.actions(action('详情','review',c.id),
-          rejected?'':action('驳回','reject',c.id))];
-    }),[54,86,112,86,96,162,166,178,94,86,108]);
-    const paid=rows.filter(c=>c.status==='已核对');
-    const summary=`<div class="refund-summary"><span>已核对 ${paid.length} 笔 <strong>¥${money(ledger.sum(paid))}</strong></span>
-      <span>已驳回 ${rows.filter(c=>c.status==='已驳回').length} 笔</span></div>`;
-    return query('review')+contentModule('认款管理',summary+html+pager,button('导出','exportList'),'ub-panel');
+        bankLinks(c.lines.map(a=>a.flow)),money(c.amount),checked(c)?e(performanceTime(c)||'—'):'—',e(claimPayroll(c)),claimBadge(c),claimActions(c)];
+    }),[44,54,86,110,76,88,162,154,172,88,162,88,80,100]);
+    const approved=rows.filter(checked);
+    const summary=`<div class="refund-summary"><span>已核对 ${approved.length} 笔 <strong>¥${money(ledger.sum(approved))}</strong></span>
+      <span>已驳回 ${rows.filter(c=>c.status==='已驳回').length} 笔</span>
+      <span id="pos-selected" aria-live="polite">${ids.size?'已选 '+ids.size+' 笔':''}</span></div>`;
+    return query('review')+contentModule('认款管理',summary+html+pager,button('批量设置算薪','payroll')+button('导出','exportList'),'ub-panel');
   }
   function exportList(){
     const rows=filtered(screen);
@@ -536,13 +628,13 @@ function createFinancePos(ctx){
       ctx.exportCSV('POS流水',['银行流水号','渠道','商户号','终端号','交易参考号','门店','交易时间','交易金额',...(legacy?['已核对','可认领']:[]),'状态','关联订单','批次','无需认款金额','标记原因','标记备注','标记人','标记时间'],
       rows.map(r=>[r.bank,r.source,r.merchant,r.terminal,r.reference||'',r.store,r.time,money(r.amount),...(legacy?[money(r.checked),r.store?money(r.free):'']:[]),flowStatus(r),
         relatedOrders(r).map(id=>order(id)?.order||'—').join('、'),r.batch,money(r.waiver?.amount||0),r.waiver?.reason,r.waiver?.note,r.waiver?.by,r.waiver?.at]));
-    }else ctx.exportCSV('POS认款记录',['认款编号','门店','认款人','接待销售','认款时间','订单号','银行流水号','认款金额','状态','最近操作人','操作时间','操作说明','认款备注'],
+    }else ctx.exportCSV('POS认款记录',['认款编号','门店','认款人','接待销售','认款时间','订单号','银行流水号','认款金额','业绩时间','是否算薪','状态','最近操作人','操作时间','操作说明','认款备注'],
       rows.flatMap(c=>c.lines.map(a=>{
         const event=visibleEvents(c).at(-1);
-        return ['RL'+c.id,c.store,c.by,salesOf(c),c.at,order(a.order)?.order,flow(a.flow)?.bank,money(a.amount),ledger.claimStatus(c),event?.by,event?.at,eventText(event),c.note];
+        return ['RL'+c.id,c.store,c.by,salesOf(c),c.at,order(a.order)?.order,flow(a.flow)?.bank,money(a.amount),checked(c)?performanceTime(c):'',claimPayroll(c),ledger.claimStatus(c),event?.by,event?.at,eventText(event),c.note];
       })));
   }
-  const actions={reload,review,orderDetail,flowDetail,waiverDialog,transfer,toggle,search,exportList,
+  const actions={reload,review,orderDetail,flowDetail,waiverDialog,transfer,toggle,search,exportList,payroll,
     reject(id){review(id,true);topPanel()?.querySelector('textarea')?.focus()},
     waived:()=>apply({...filters.pos,status:'无需认款'}),reset:()=>apply({}),unmatched:()=>apply({status:'待分发'}),batchFlows(batch){close();apply({batch})},
   };

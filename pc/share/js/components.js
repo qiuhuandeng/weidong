@@ -391,10 +391,12 @@ window.PCUI = (() => {
     if(!state)return;clearTimeout(state.timer);state.host.remove();state.blocked.forEach(([el,inert])=>{if(el.isConnected)el.inert=inert;});if(activeDialog===state)activeDialog=null;
     syncDrawerInteraction();if(state.opener?.isConnected&&!state.opener.closest('[inert]'))state.opener.focus({preventScroll:true});
   }
-  function dialog({title,content,footer='',wide=false,buttons}) {
+  function dialog({title,content,footer='',wide=false,compact=false,buttons}) {
     closePopup();if(activeDialog)disposeDialog(activeDialog);
     const host=node('div',{class:'pc-company-dialog show','data-overlay-layer':'modal'}),titleId='pc-dialog-title-'+ ++sequence;
-    const panel=node('section',{class:'pc-dialog',role:'dialog','aria-modal':'true','aria-labelledby':titleId,tabindex:-1});panel.style.width=wide?'1120px':'600px';
+    const panel=node('section',{class:'pc-dialog',role:'dialog','aria-modal':'true','aria-labelledby':titleId,tabindex:-1});
+    if(compact&&!wide)panel.classList.add('pc-dialog-compact');
+    else panel.style.width=wide?'1120px':'600px';
     const state={host,panel,opener:document.activeElement,blocked:[...document.querySelectorAll('.ub-drawer')].map(el=>[el,el.inert])};activeDialog=state;state.blocked.forEach(([el])=>el.inert=true);
     const dismiss=()=>{if(typeof closeModal==='function')closeModal();else closeDialog();};
     panel.append(node('header',{class:'pc-dialog-header'},[node('h2',{id:titleId,text:title}),button('×',dismiss,{class:'pc-dialog-close','aria-label':'关闭弹窗'})]));
