@@ -80,7 +80,7 @@ const OA = (() => {
       '系统',
       'system',
       'system',
-      '部门管理:department 上下级企业:upperLowerEnterprises 账号管理:account 岗位管理:job 菜单管理:menu 角色管理:role 人员信息字段:personalInformation',
+      '集团组织架构:department 钉钉主体管理:upperLowerEnterprises 账号管理:account 岗位管理:job 菜单管理:menu 角色管理:role 人员信息字段:personalInformation',
     ],
   ];
   const routes = {},
@@ -93,7 +93,9 @@ const OA = (() => {
         ? 'sheets'
         : ['薪酬包', '数据源', '报表数据'].includes(name)
           ? 'performance'
-          : file;
+          : ['集团组织架构', '钉钉主体管理'].includes(name)
+            ? 'organization'
+            : file;
       routes[name] = { group, file: module, name, url: '#/' + (prefix ? prefix + '/' : '') + path };
     }
   // 二级页面共用所属菜单的业务脚本，不进入左侧导航与权限树。
@@ -246,10 +248,24 @@ const OA = (() => {
   }
   const welcome =
     '<section class="welcome"><div><svg width="82" height="82" viewBox="0 0 80 80" fill="none" aria-hidden="true"><path d="M3 52 40 72 77 52V60L40 80 3 60Z" fill="#b4ddff"/><path d="M3 35 40 55 77 35V46L40 66 3 46Z" fill="#69b9ff"/><path d="M3 23 40 3 77 23 40 43Z" fill="#3796fa"/><path d="M40 3 77 23 40 43Z" fill="#2181ea"/></svg><h1>欢迎使用 OA系统</h1><p>从左侧菜单开始今天的工作</p></div></section>';
+  const recordFiles = ['js/directory.js', 'js/records.js', 'js/worktime.js', 'js/transfer-review.js', 'js/transfers.js', 'js/handovers.js', 'pages/worktime.js', 'css/records.css'];
+  const transferFiles = ['css/organization.css','js/org-tree.js','pages/transfer-checks.js','pages/transfers.js'];
+  const settlementFiles = ['js/settlement.js', 'pages/settlement.js'];
   let seq = 0;
   async function route() {
     const step = ++seq;
-    const [path, query] = location.hash.split('?');
+    let [path, query] = location.hash.split('?');
+    if (path === '#/system/orgChanges') {
+      path = '#/system/department';
+      query = 'tab=操作日志';
+    }
+    if (path === '#/staffRelations/storeHandover') {
+      path = '#/staffRelations/transferRecord';
+      const args = new URLSearchParams(query);
+      args.set('tab','组织调整');
+      query = args.toString();
+    }
+    if (path === '#/system/employers') path = '#/staff/staffProfiles';
     const profile = path.match(/^#\/staff\/staffProfileInfo\/([^/]+)\/\d+$/);
     const r = (current = profile ? links.档案详情 : Object.values(links).find((x) => x.url === path) || routes.首页);
     lastUrl[r.name] = path === r.url || profile ? location.hash : r.url;
@@ -279,8 +295,19 @@ const OA = (() => {
     }
     page.innerHTML = '';
     try {
+      // 组织快照在业务脚本初始化时就会读取调整单，先完成旧版数据迁移。
+      await load('js/batch-store.js');
+      await api.batchStore.ready;
+      if (step!==seq) return;
       // 并行取回资源，经典脚本保持插入顺序，支持 file 协议。
-      const paths = ['css/ui.css', 'js/ui.js', 'js/list.js'];
+      const paths = ['css/ui.css', 'js/ui.js', 'js/list.js', 'js/organization.js'];
+      const settlement = ['薪酬核算', '工资单', '绩效单'].includes(r.name);
+      if (['organization', 'people', 'attendance'].includes(r.file) || settlement || r.name === '账号管理')
+        paths.push(...recordFiles);
+      if (r.file === 'people' || settlement) paths.push(...settlementFiles);
+      if (['people','organization'].includes(r.file) || r.name === '账号管理') paths.push(...transferFiles);
+      if (r.name === '调动记录' || r.file === 'organization') paths.push('pages/handovers.js');
+      if (r.file === 'organization') paths.push('pages/directory.js');
       if (r.file === 'sheets') paths.push('pages/pay.js');
       paths.push('pages/' + r.file + '.js');
       if (r.parent && r.file === 'pay') paths.push('pages/pay-forms.js');
@@ -304,6 +331,17 @@ const OA = (() => {
     routes,
     handlers,
     groups,
+    async openModule(file, run) {
+      try {
+        if (file === 'people' || file === 'handovers') {
+          await Promise.all([...recordFiles, ...settlementFiles, ...transferFiles].map(load));
+        }
+        await load('pages/' + file + '.js');
+        run();
+      } catch (err) {
+        toast('打开失败，' + err.message, true);
+      }
+    },
     navigate: (n, params) => {
       if (n === '档案详情' && params?.id) {
         const { id, ...other } = params;

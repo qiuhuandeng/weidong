@@ -303,7 +303,7 @@
     // 个人排班按月份和人员分别保存。不能用 seed 覆盖复合标识。
     const initial = OA.directory()
       .map((employee, i) => {
-        const p = { ...person(i), 姓名: employee.name, 部门: employee.dept },
+        const p = { ...person(i), ID: employee.id, 姓名: employee.name, 部门: employee.dept, 岗位: employee.job },
           g = all.find((x) => x.members.some((y) => y.id === employee.id)),
           t = g?.links.find((x) => inScope(x, p));
         const normal = shifts.find((x) => x._id === t?._shift)?.班次名称 || '常规班';
@@ -311,7 +311,7 @@
         return {
           ...p,
           ...detail,
-          _id: m + '-' + i,
+          _id: m + '-' + employee.index,
           月份: m,
           日期: m,
           考勤组: t?.考勤组名称,
@@ -579,58 +579,13 @@
     }
     show();
   };
-  const punches = () =>
-    seed(24, (i) => ({
-      ...person(i),
-      班次: cycle(choices.班次, i % 3),
-      考勤组: cycle(choices.考勤组, i),
-      考勤日期: date(-i % 7),
-      上班打卡时间: i % 4 ? '08:52' : '09:12',
-      下班打卡时间: i % 6 ? '18:07' : '',
-      关联的审批单: i % 3 ? '' : 'DD' + (9010 + i),
-      打卡结果: i % 6 === 0 ? '缺卡' : i % 4 === 0 ? '迟到' : '正常',
-      写入方式: '钉钉同步',
-      工作日: 1,
-      休息日: 0,
-      节假日: 0,
-      '工作时长(分钟)': 480,
-      '加班(小时)': 0,
-      '外出(小时)': 0,
-      '迟到(分钟)': i % 4 ? 0 : 12,
-      '早退(分钟)': 0,
-      '旷工(天)': 0,
-      上班: 0,
-      下班: i % 6 ? 0 : 1,
-      事假: 0,
-      年假: 0,
-      婚假: 0,
-      病假: 0,
-      丧假: 0,
-      加班调休: 0,
-      福利假: 0,
-      正常休息: 0,
-      '出差(小时)': 0,
-      月份: month(),
-      薪酬方案: cycle(choices.薪酬方案, i),
-      发送记录: i % 2 ? '未发送' : date(-1),
-    }));
+  const R = OA.records;
   const rawCols =
-    '姓名 手机号 职位 部门 日期 上班打卡时间 上班打卡照片 下班打卡时间 下班打卡照片 关联的审批单 打卡结果 写入方式';
-  function punchSummary(row) {
-    const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-    const start = row.上班打卡时间,
-      end = row.下班打卡时间;
-    const late = start ? Math.max(0, minutes(start) - 540) : 0;
-    const early = end ? Math.max(0, 1080 - minutes(end)) : 0;
-    return {
-      上班: start ? 0 : 1,
-      下班: end ? 0 : 1,
-      '迟到(分钟)': late,
-      '早退(分钟)': early,
-      '工作时长(分钟)': start && end ? Math.max(0, minutes(end) - minutes(start) - 60) : 0,
-      打卡结果: !start || !end ? '缺卡' : late ? '迟到' : early ? '早退' : '正常',
-    };
+    '集团人员号 姓名 日期 考勤日期 来源主体 企业用户ID 明细ID 班段编号 上班打卡时间 下班打卡时间 关联的审批单 打卡结果 无效原因 计划上班 计划下班 写入方式 同步时间 手机号 职位 部门 上班打卡照片 下班打卡照片';
+  function sourceOptions() {
+    choices.考勤来源 = Object.values(OA.org.snapshot().corp).map((c) => c.name);
   }
+  const keywords = (r) => [r.集团人员号, r.姓名, r.手机号, r.部门, r.审批单号, r.关联的审批单, r.企业用户ID, r.调整单号, r.明细ID, r.任职编号].join(' ');
   function syncAttendance(_, c) {
     edit(
       '同步考勤数据',
@@ -648,95 +603,132 @@
           toast('当前范围没有可同步的本地记录', true);
           return false;
         }
-        return c.update(rows, { 同步时间: date(), 写入方式: '模拟同步' }, '已更新 ' + rows.length + ' 条本地记录');
+        const keys = [...new Set(rows.map((r) => r._receipt).filter((k) => k && !OA.worktime.receipts()[k]))];
+        if (keys.length) {
+          confirm('核对同步范围', '所选范围有 ' + keys.length + ' 条新回执，确认同步并重新核对受影响的工时？', () => {
+            if (!OA.worktime.receive(keys)) return false;
+            toast('已更新 ' + keys.length + ' 条回执');
+          });
+          return true;
+        }
+        return c.update(rows, { 同步时间: OA.transfers.stamp(OA.org.now()) }, '已核对 ' + rows.length + ' 条记录，没有新回执');
       },
       { after: '<p class="note">仅更新所选范围内的本地记录，不连接钉钉。</p>' }
     );
   }
-  function correct(r, c) {
-    edit('更新打卡记录', '姓名:view 日期:view 上班打卡时间:time 下班打卡时间:time !变更原因:area', r, (v) =>
-      c.save(r, {
-        ...v,
-        变更上班打卡: v.上班打卡时间,
-        变更下班打卡: v.下班打卡时间,
-        ...punchSummary(v),
-        写入方式: '手动更新',
-        _changes: [{ ...v, 操作人: people[0], 操作时间: date() }, ...(r._changes || [])],
-      })
+  const changes = (r) =>
+    dialog('打卡变更记录', table('上班打卡时间 下班打卡时间 变更原因 操作人 操作时间', r._changes || []), null, {
+      width: 860,
+    });
+  const related = (r) => {
+    const ids = r._cards || [r];
+    const match = R.approvals().filter((a) =>
+      ids.some(
+        (x) => a._staff === x._staff && a.审批单号 === x.关联的审批单 && a.来源企业 === (x._approvalCorp || x._corp)
+      )
     );
-  }
+    if (match.length === 1) return R.approvalDetail(match[0]);
+    if (match.length) return R.detail(r);
+    toast('未匹配到同一员工和来源企业的审批单', true);
+  };
   const punchCfg = {
     store: '打卡',
+    ready: (ctx) => OA.transfers.watch(OA.$('.listing', OA.page), ctx.render),
     search: '查看',
+    alias: { 关键词: keywords },
     cell: (r, k) => (k === '关联的审批单' && r[k] ? action(r[k], 'link', '关联审批') : undefined),
-    actions: {
-      关联审批: (r) =>
-        dialog(
-          '关联的审批单',
-          info({ ...r, 审批状态: '已完成', 类型: '补卡' }, '关联的审批单 姓名 部门 日期 类型 审批状态')
-        ),
-      更新: correct,
-      同步考勤数据: syncAttendance,
-      导入原始打卡: (_, c) =>
-        importRows('导入原始打卡', c, {
-          commit: (rows) =>
-            c.update(
-              rows,
-              (r) => ({ ...r, ...punchSummary(r), 考勤日期: r.日期, 月份: r.日期.slice(0, 7), 写入方式: '手动导入' }),
-              '已导入原始打卡'
-            ),
-        }),
-      查看原始打卡: (r) =>
-        dialog('原始打卡', info(punches().find((x) => x._id === r._id) || r, rawCols), null, { width: 860 }),
-      打卡变更记录: (r) =>
-        dialog('打卡变更记录', table('上班打卡时间 下班打卡时间 变更原因 操作人 操作时间', r._changes || []), null, {
-          width: 860,
-        }),
-      考勤清洗: (_, c) =>
-        edit(
-          '考勤清洗',
-          '!开始时间:date !结束时间:date 部门:@+部门 人员:@+人员',
-          { 开始时间: month() + '-01', 结束时间: date() },
-          (v) =>
-            c.update(
-              c.data.filter(
-                (r) =>
-                  r.日期 >= v.开始时间 &&
-                  r.日期 <= v.结束时间 &&
-                  (!v.部门 || v.部门.includes(r.部门)) &&
-                  (!v.人员 || v.人员.includes(r.姓名))
-              ),
-              { 写入方式: '考勤清洗', 清洗日期: date() },
-              '已清洗本地考勤记录'
-            )
-        ),
-    },
   };
-  register('原始打卡', () => ({
-    ...punchCfg,
-    rows: punches(),
-    filters: '日期:quick 部门:@部门 打卡结果:正常|迟到|早退|缺卡 姓名',
-    cols: '序号 ' + rawCols,
-    tools: '导入原始打卡 同步考勤数据',
-    ops: '更新 打卡变更记录',
-  }));
+  register('原始打卡', () => {
+    sourceOptions();
+    return {
+      ...punchCfg,
+      all: R.raw,
+      filters: '日期:quick 部门:@部门 来源主体:考勤来源 关键词:text:人员号、姓名、审批单号',
+      cols: '序号 ' + rawCols,
+      tools: '导入原始打卡 同步考勤数据',
+      ops: (r) => '归集明细' + (r._changes?.length ? ' 打卡变更记录' : ''),
+      actions: {
+        关联审批: related,
+        同步考勤数据: syncAttendance,
+        打卡变更记录: changes,
+        归集明细: (r) => R.detail(R.daily().find((d) => d._cards.some((x) => x._id === r._id))),
+        导入原始打卡: (_, c) =>
+          importRows('导入原始打卡', c, {
+            cols: ['集团人员号', '来源主体', '日期', '上班打卡时间', '下班打卡时间'],
+            optionalCols: ['明细ID','考勤日期','班段编号','计划上班','计划下班','应到门店','企业用户ID'],
+            before: '<p class="note">日期填实际打卡日，时间填 HH:mm。保留原五列时默认日班 09:00–18:00。多段班分行填写不同班段编号，跨夜卡的考勤日期填起班日，计划上下班成对填写。企业用户 ID 可选，按打卡时的来源主体核对。</p>',
+            commit: (rows) => {
+              const db = OA.org.snapshot(),
+                staff = OA.org.staff(db),
+                items = [];
+              const jobs = new Map(staff.map((p) => [p._id,R.periods(p)]));
+              for (const [i, r] of rows.entries()) {
+                const person = staff.find((p) => p.集团人员号 === r.集团人员号),
+                  co = Object.values(db.corp).find((c) => c.name === r.来源主体 || c.corpId === r.来源主体);
+                const times = [r.上班打卡时间, r.下班打卡时间].filter(Boolean);
+                const validDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
+                const workday = r.考勤日期 || r.日期;
+                const next = r.计划上班 > r.计划下班 && Date.parse(r.日期) - Date.parse(workday) === 86400000;
+                if (
+                  !person ||
+                  !co ||
+                  !validDate(r.日期) || !validDate(workday) || (r.日期 !== workday && !next) ||
+                  !!r.计划上班 !== !!r.计划下班 || (r.计划上班 && r.计划上班 === r.计划下班) ||
+                  !times.length ||
+                  [...times,r.计划上班,r.计划下班].filter(Boolean).some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))
+                )
+                  return OA.org.problem('请核对第 ' + (i + 1) + ' 条记录的人员号、主体和日期时间');
+                const when = R.punchTime(r), member = R.memberAt(jobs.get(person._id),co.id,when);
+                if (r.企业用户ID && ((member && member !== r.企业用户ID) || staff.some((p) =>
+                  p._id !== person._id && R.memberAt(jobs.get(p._id),co.id,when) === r.企业用户ID)))
+                  return OA.org.problem('第 ' + (i + 1) + ' 条记录的企业用户 ID 与该时点的人员归属冲突');
+                items.push({ ...r, 企业用户ID:r.企业用户ID || member, _staff:person._id, _corp:co.id, 写入方式:'手动导入' });
+              }
+              return c.update(items, (r) => r, '已导入 ' + items.length + ' 条，按人员号自动归集');
+            },
+          }),
+      },
+    };
+  });
   const exceptions = '迟到(分钟) 早退(分钟) 旷工(天) 上班 下班 事假 病假';
-  register('每日考勤汇总', () => ({
-    ...punchCfg,
-    rows: punches(),
-    filters: '日期:range 部门:@部门 岗位 关键字',
-    tools: '考勤清洗',
-    cols:
-      '序号 姓名 考勤日期 班次 入职时间 考勤组 岗位 部门 上班打卡时间 下班打卡时间 关联的审批单 变更上班打卡 变更下班打卡 工作日 休息日 节假日 工作时长(分钟) 加班(小时) 外出(小时) ' +
-      exceptions +
-      ' 年假 婚假 丧假 加班调休 福利假 正常休息 出差(小时)',
-    groups: {
-      '出勤(天)': '工作日 休息日 节假日',
-      '缺卡(次数)': '上班 下班',
-      '请假(小时)': '事假 年假 婚假 病假 丧假 加班调休 福利假 正常休息',
-    },
-    ops: '打卡变更记录 查看原始打卡 更新',
-  }));
+  register('每日考勤汇总', () => {
+    sourceOptions();
+    return {
+      ...punchCfg,
+      all: R.daily,
+      states: '全部 待核对 已核对 自动核定',
+      stateKey: '核对状态',
+      filters: '日期:range 部门:@部门 任职主体:考勤来源 归集方式:单主体|跨主体 考勤场景:出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 关键词:text:人员号、姓名、审批单号或调整单号',
+      tools: '重新归集 导出 导出计薪明细',
+      hint: (c) => '<span class="note">共 ' + c.filtered.length + ' 条日记录　待核对 ' +
+        c.filtered.filter((r) => r.未核班段).length + ' 条　可计薪 ' +
+        c.filtered.reduce((n,r) => n+r['可计薪(分钟)'],0) + ' 分钟</span>',
+      cols:
+        '序号 集团人员号 姓名 考勤日期 考勤场景 核对状态 可计薪(分钟) 上班打卡时间 上班来源 下班打卡时间 下班来源 打卡结果 任职主体 核对原因 未核班段 归集方式 关联的审批单 调整单号 部门 班次 考勤组 岗位 工作日 休息日 节假日 加班(小时) 外出(小时) ' +
+        exceptions +
+        ' 年假 婚假 丧假 加班调休 福利假 正常休息 出差(小时)',
+      groups: {
+        '出勤(天)': '工作日 休息日 节假日',
+        '缺卡(次数)': '上班 下班',
+        '请假(小时)': '事假 年假 婚假 病假 丧假 加班调休 福利假 正常休息',
+      },
+      ops: '归集明细',
+      actions: {
+        关联审批: related,
+        归集明细: (r) => R.detail(r),
+        导出计薪明细: (_,c) => {
+          const rows = OA.worktime.payroll(c.filtered);
+          if (!rows.length) return toast('当前筛选范围内没有可计薪班段', true);
+          OA.download('计薪班段明细', Object.keys(rows[0]), rows);
+          toast('已导出 ' + rows.length + ' 个已核定班段，每个班段只计一次');
+        },
+        重新归集: (_, c) => {
+          c.render();
+          toast('已按人员号归集 ' + c.filtered.length + ' 条日记录');
+        },
+      },
+    };
+  });
   function send(r, c, after) {
     const rs = r ? [r] : c.selected;
     if (!rs.length) return toast('请勾选考勤记录', true);
@@ -781,7 +773,7 @@
             缺卡: Number(r.上班) + Number(r.下班) + ' 次',
             旷工: r['旷工(天)'] + ' 天',
             请假: Number(hours > 0) + ' 次，共 ' + hours + ' 小时',
-            补卡: Number(!!r.关联的审批单) + ' 次',
+            补卡: r._slips.filter((a) => a.类型 === '补卡' && a.状态 === '已通过').length + ' 次',
           };
           const detail = {
             ...r,
@@ -873,66 +865,33 @@
         filters: '考勤月份:month 部门:@部门 岗位 薪酬方案 关键字',
         search: '查看',
         store: '打卡',
-        rows: punches(),
+        all: R.daily,
         filter: (r) => r.打卡结果 !== '正常',
+        ready: punchCfg.ready,
         tools: '批量发送',
         multi: true,
-        cols: '姓名 手机号 入职时间 考勤组 岗位 部门 薪酬方案 ' + exceptions + ' 发送记录',
+        cols: '姓名 考勤日期 打卡结果 核对状态 核对原因 可计薪(分钟) 手机号 入职时间 考勤组 岗位 部门 薪酬方案 ' + exceptions + ' 发送记录',
         groups: { '缺卡(次数)': '上班 下班', '请假(小时)': '事假 病假' },
-        ops: '查看详情 发送',
-        actions: { 查看详情: exceptionDetail, 发送: send, 批量发送: send },
+        ops: '归集明细 查看详情 发送',
+        actions: { 归集明细: (r) => R.detail(r), 查看详情: exceptionDetail, 发送: send, 批量发送: send },
       }),
       自动发送设置: autoRule,
     });
-  register('假勤审批', () => ({
-    filters: '假勤时间:range 类型:请假|出差|外出|加班|补卡 部门:@部门 岗位 关键词 来源:钉钉|手动导入',
-    search: '查看',
-    tools: '导入假勤撤销数据 同步考勤数据 导入假勤审批',
-    cols: '姓名 手机 岗位 部门 写入方式 来源 审批单号 类型 子类型 日期 开始时间 结束时间 审批完成时间 时长 状态',
-    ops: '纠正',
-    rows: seed(18, (i) => ({
-      ...person(i),
-      写入方式: '自动同步',
-      来源: '钉钉',
-      审批单号: 'DD' + (90422 + i),
-      类型: cycle('请假 出差 外出 加班 补卡', i),
-      子类型: i % 5 ? '' : '年假',
-      开始时间: '09:00',
-      结束时间: '12:00',
-      审批完成时间: date(-i),
-      时长: '3小时',
-      状态: '已通过',
-    })),
-    actions: {
-      同步考勤数据: syncAttendance,
-      导入假勤撤销数据: (_, c) =>
-        importRows('导入假勤撤销数据', c, {
-          cols: ['审批单号', '撤销原因'],
-          commit: (items) => {
-            const rows = c.data.filter((r) => items.some((x) => x.审批单号 === r.审批单号));
-            if (!rows.length) {
-              toast('未找到对应的审批单', true);
-              return false;
-            }
-            return c.update(
-              rows,
-              (r) => ({
-                状态: '已撤销',
-                撤销原因: items.find((x) => x.审批单号 === r.审批单号).撤销原因,
-                写入方式: '手动导入',
-              }),
-              '已更新撤销记录'
-            );
-          },
-        }),
-      纠正: (r, c) =>
-        edit(
-          '纠正假勤审批',
-          '姓名:view 审批单号:view !类型:请假|出差|外出|加班|补卡 子类型:假期类型 !日期:date !开始时间:time !结束时间:time !时长 !纠正原因:area',
-          r,
-          (v) => c.save(r, { ...v, 写入方式: '手动纠正' }),
-          { width: 860 }
-        ),
-    },
-  }));
+  register('假勤审批', () => {
+    sourceOptions();
+    return {
+      all: R.approvals,
+      ready: punchCfg.ready,
+      filters:
+        '假勤时间:range 类型:请假|出差|外出|加班|补卡 来源主体:考勤来源 状态:已通过|审批中|已撤销|已拒绝 部门:@部门 关键词:text:人员号、姓名、审批单号',
+      alias: { 关键词: keywords },
+      search: '查看',
+      tools: '刷新 导出',
+      hint: '<span class="note">来自钉钉 OA 审批 · 本地只读演示</span>',
+      cols: '序号 集团人员号 姓名 来源主体 审批单号 类型 状态 日期 补卡方向 补卡时间 开始时间 结束时间 时长 目的地 部门 岗位 审批完成时间',
+      cell: (r, k) => (k === '审批单号' ? action(r[k], 'link', '详情') : undefined),
+      ops: '详情',
+      actions: { 详情: R.approvalDetail },
+    };
+  });
 })();

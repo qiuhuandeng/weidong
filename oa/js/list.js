@@ -83,26 +83,40 @@
   }
   // 按稳定的员工标识保存范围，旧版按名称保存的配置仍可读取。
   function directory() {
-    const stored = read('rows.员工档案', {});
-    return people.map((original, i) => {
-      const p = stored[String(i + 1)];
-      return { original, id: String(1001 + i), name: p?.姓名 || original, dept: p?.部门 || cycle(depts, i) };
-    });
+    const db = OA.org.snapshot(),
+      rows = OA.org.staff(db),
+      labels = OA.org.departmentChoices(db);
+    return rows.map((p) => ({
+      original: OA.org.names[Number(p._id) - 1] || p.姓名,
+      id: String(p.ID || p._id),
+      staff: p._id,
+      name: rows.some((x) => x.姓名 === p.姓名 && x._id !== p._id) ? p.姓名 + '（' + p.集团人员号 + '）' : p.姓名,
+      dept: labels.has(p.部门) ? p.部门 : db.nodes[p._node] ? p.部门 + '（' + db.nodes[p._node].code + '）' : p.部门,
+      index: Number.isInteger(Number(p._id)) ? Number(p._id) - 1 : p._id,
+      job: p.岗位,
+    }));
   }
   function scopeKeys(value) {
-    const rows = directory();
+    const rows = directory(),
+      db = OA.org.snapshot();
     return (value || '')
       .split('、')
       .filter(Boolean)
       .map((n) => {
         const found = rows.find((p) => p.name === n) || rows.find((p) => p.original === n);
-        return found ? { id: found.id } : { dept: n };
+        return found ? { id: found.id } : { dept: n, node: OA.org.initialId(n, db) };
       });
   }
   function scopeValue(r, fallback, rows = directory()) {
+    const db = r?._scope && OA.org.snapshot();
+    const labels = db && OA.org.departmentChoices(db);
     return r?._scope
       ? r._scope
-          .map((x) => x.dept || rows.find((p) => p.id === x.id)?.name)
+          .map((x) => {
+            const n = db.nodes[x.node];
+            if (n) return labels.has(n.name) ? n.name : n.name + '（' + n.code + '）';
+            return x.dept || rows.find((p) => p.id === x.id)?.name;
+          })
           .filter(Boolean)
           .join('、')
       : fallback;
@@ -619,6 +633,7 @@
   }
   function importRows(title, ctx, options = {}) {
     const cols = options.cols || ctx.cols.filter((c) => c !== '序号');
+    const template = options.optionalCols ? [...cols, ...options.optionalCols] : cols;
     let records = [];
     return dialog(
       title,
@@ -637,7 +652,7 @@
       {
         width: 860,
         init(f, d) {
-          $('[data-template]', f).onclick = () => download(ctx.name + '模板', cols, []);
+          $('[data-template]', f).onclick = () => download(ctx.name + '模板', template, []);
           const input = $('input[type=file]', f),
             box = $('.preview', f);
           input.onchange = async () => {
@@ -678,8 +693,9 @@
               box.textContent = '请使用模板，检查列名、行数和文件编码。';
               return;
             }
-            records = rows.map((row) => Object.fromEntries(cols.map((c) => [c, row[heads.indexOf(c)]])));
-            box.innerHTML = '<h3>预览前 5 条，共 ' + records.length + ' 条</h3>' + table(cols, records.slice(0, 5));
+            const present = template.filter((c) => heads.includes(c));
+            records = rows.map((row) => Object.fromEntries(present.map((c) => [c, row[heads.indexOf(c)]])));
+            box.innerHTML = '<h3>预览前 5 条，共 ' + records.length + ' 条</h3>' + table(present, records.slice(0, 5));
           };
           options.init?.(f, d);
         },

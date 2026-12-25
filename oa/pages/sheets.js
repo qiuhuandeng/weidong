@@ -224,7 +224,7 @@
     const perf = name.includes('绩效'),
       isSheet = mode === '单',
       finance = mode === '发放';
-    register(name, () => {
+    const config = () => {
       const period = name === '工资单' ? OA.payPeriod : null;
       if (period) delete OA.payPeriod;
       return {
@@ -316,6 +316,14 @@
             ),
         },
       };
-    });
+    };
+    if (!isSheet) register(name, config);
+    else OA.handlers[name] = () => {
+      const tabs = name + ' 月度结算', state = {}, original = config();
+      const switchTab = (tab) => tab === name
+        ? OA.list(name,{ ...original, tabs, defaultTab:tab, switchTab, hint:'<span class="note push">原有试算记录独立展示，不计入月度结算</span>' })
+        : OA.settlementUI.list(tab,tabs,switchTab,perf ? '绩效来源' : '结算明细',state);
+      switchTab(name);
+    };
   }
 })();

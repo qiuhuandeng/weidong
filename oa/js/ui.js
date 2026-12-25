@@ -19,7 +19,7 @@
   const choices = {
     部门: depts,
     人员: people,
-    岗位: jobs,
+    岗位: [...jobs, '区总', '美容师'],
     状态: '启用 禁用',
     是否: '是 否',
     员工状态: '试用 在职 转正 离职',
@@ -277,12 +277,16 @@
       { once: true }
     );
     let outside = false;
-    d.onpointerdown = (e) => (outside = e.target === d);
+    // 只记录按下位置。事件属性返回 false 会取消下拉展开、光标定位等浏览器默认行为。
+    d.addEventListener('pointerdown', (e) => {
+      outside = e.target === d;
+    });
     d.onclick = (e) => {
       if ((outside && e.target === d) || e.target.closest('[data-back]')) d.close();
     };
-    form.onsubmit = (e) => {
+    form.onsubmit = async (e) => {
       e.preventDefault();
+      if (form.hasAttribute('aria-busy')) return;
       for (let el of $$('[required]', form)) {
         if (!el.disabled && !el.value.trim()) {
           toast('请填写' + el.name, true);
@@ -290,7 +294,20 @@
           return;
         }
       }
-      if (save && save(values(form), form, d) !== false) d.close();
+      if (!save) return;
+      let result=save(values(form),form,d);
+      if (result?.then) {
+        const submit=$('button[type=submit]',form);
+        form.setAttribute('aria-busy','true');
+        if (submit) submit.disabled=true;
+        try { result=await result; }
+        catch (err) { toast('保存失败，'+err.message,true); return; }
+        finally {
+          form.removeAttribute('aria-busy');
+          if (submit) submit.disabled=false;
+        }
+      }
+      if (result!==false && d.open) d.close();
     };
     d.showModal();
     init?.(form, d);
@@ -311,7 +328,7 @@
     );
   const confirm = (title, msg, save, ok = '确定') =>
     dialog(title, '<p class="prompt">' + esc(msg) + '</p>', save, { width: 424, modal: true, ok });
-  function picker(title, list, value, save, multiple = true) {
+  function picker(title, list, value, save, multiple = true, labels) {
     const selected = new Set(
       String(value || '')
         .split('、')
@@ -332,7 +349,7 @@
         init(f) {
           const search = $('input', f);
           const render = () => {
-            const visible = list.filter((x) => x.includes(search.value.trim()));
+            const visible = list.filter((x) => (labels?.get(x) || x).includes(search.value.trim()));
             $('.picklist', f).innerHTML =
               visible
                 .map(
@@ -344,7 +361,7 @@
                     '" ' +
                     (selected.has(x) ? 'checked' : '') +
                     '>' +
-                    esc(x) +
+                    esc(labels?.get(x) || x) +
                     '</label>'
                 )
                 .join('') || '<p>暂无符合条件的数据</p>';
@@ -405,7 +422,7 @@
           function draw() {
             const q = search.value.trim();
             tree.innerHTML =
-              depts
+              Array.from(OA.org.departmentChoices().keys())
                 .map((d) => {
                   const rows = items.filter((x) => x.dept === d && [x.name, x.dept, x.id].some((z) => z.includes(q)));
                   return !rows.length && !d.includes(q)
@@ -515,15 +532,21 @@
     } else if (b.dataset.pick) {
       const key = b.dataset.pick.replace(/^\+/, '');
       if (key === '范围') return scopePicker(input);
+      const departments = key === '部门' ? OA.org.departmentChoices() : null;
       picker(
         input.name,
-        choices[key] || people,
+        departments
+          ? [...departments.keys()]
+          : key === '人员'
+            ? OA.directory().map((x) => x.name)
+            : choices[key] || people,
         input.value,
         (v) => {
           input.value = v;
           input.dispatchEvent(new Event('change', { bubbles: true }));
         },
-        b.dataset.pick.startsWith('+')
+        b.dataset.pick.startsWith('+'),
+        departments
       );
     } else {
       const dt = new Date(),

@@ -5,7 +5,6 @@
     $$,
     esc,
     toast,
-    navigate,
     split,
     people,
     depts,
@@ -29,12 +28,15 @@
     dataset,
     stats,
   } = OA;
+  const originalAreas = split(choices.招聘大区);
+  const recruitmentOptions = () => [...new Set([...originalAreas, ...OA.org.recruitmentAreas()])];
+  Object.defineProperty(choices, '招聘大区', { get: recruitmentOptions, configurable: true });
   const common = (i) => ({
     ...person(i),
     招聘部门: cycle(depts, i),
     招聘岗位: cycle(jobs, i),
     负责人: cycle(people, i + 2),
-    招聘大区: cycle(choices.招聘大区, i),
+    招聘大区: cycle(originalAreas, i),
     招聘组: cycle(choices.招聘组, i),
     招聘者: cycle(people, i + 3),
   });
@@ -201,8 +203,17 @@
       name === '面试' ? '面试结果' : name,
       specs[name],
       initial,
-      (v) => {
+      (v, f, parent) => {
         const patch = { ...v };
+        // 从招聘直接入职也复用正式建档、复聘和证件核验，关闭子层后保留招聘表单。
+        if (name === '入职' && v.入职结果 === '入职试用') {
+          OA.openModule('people',() => OA.hireCandidate(r,v,c,parent));
+          return false;
+        }
+        if (r._staff && name === '离职') {
+          OA.openModule('people',() => OA.departCandidate(r,v,c,parent));
+          return false;
+        }
         if (name === '跟进') {
           patch.跟进情况 = v.跟进内容;
           patch._notes = [
@@ -230,29 +241,26 @@
           ];
         }
         if (name === '入职') {
-          const joined = v.入职结果 === '入职试用';
-          Object.assign(patch, {
-            状态: v.入职结果,
-            在职状态: joined ? '试用' : '未入职',
-            入职次数: Number(r.入职次数 || 0) + Number(joined),
-            入职时间: v.入职时间 || '',
-            未入职原因: v.未入职原因 || '',
-            转正时间: '',
-            离职时间: '',
-            _entries: [v, ...(r._entries || [])],
-          });
+          const key = 'ncandidate' + r._id, pending = OA.read('rows.入职管理',{})[key];
+          if (pending?.状态 === '已入职') return OA.org.problem('该候选人已入职，请刷新后核对');
+          const updates = pending?.状态 === '待入职' ?
+            [['入职管理',key,{ 状态:'已取消入职', 取消原因:v.未入职原因 }]] : [];
+          return OA.org.saveLinked(updates,() => c.save(r,{
+            ...patch, 状态:'未入职', 在职状态:'未入职', 入职时间:'', 转正时间:'', 离职时间:'',
+            _entries:[v,...(r._entries || [])],
+          }));
         }
         if (name === '转正') patch.状态 = patch.在职状态 = '转正';
         if (name === '离职') {
           patch.状态 = v.离职类型 === '转正离职' ? '转正离职' : '试用离职';
           patch.在职状态 = '离职';
         }
-        if (
-          r._staff &&
-          ['离职', '转正'].includes(name) &&
-          !dataset('员工档案', []).change([{ _id: r._staff }], { ...v, 状态: patch.在职状态 })
-        )
-          return false;
+        if (r._staff && name === '转正') {
+          const p = OA.org.staff().find((x) => x._id === r._staff);
+          if (!p?._active || p.入职时间 !== r.入职时间 || v.转正时间 < p.入职时间 || v.转正时间 > date())
+            return OA.org.problem('请核对当前任职和转正日期');
+          return OA.org.saveLinked([['员工档案',p._id,{ 转正时间:v.转正时间, 状态:'转正' }]],() => c.save(r,patch));
+        }
         if (!c.save(r, patch)) return false;
         after?.(name === '跟进' ? '跟进记录' : '面试记录');
       },
@@ -271,6 +279,7 @@
               for (const key of ['面试结果', '面试反馈', '上传文件']) show(key, v.类型选择 === '面试结果反馈');
             }
             if (name === '入职') {
+              $('button[type=submit]',f).textContent = v.入职结果 === '入职试用' ? '下一步' : '确定';
               show('入职时间', v.入职结果 === '入职试用');
               show('未入职原因', v.入职结果 === '未入职');
             }
@@ -384,6 +393,8 @@
             return editPerson(row, c);
           }
           if (n !== '设为待入职') return candidateStep(row, c, b, show);
+          if (row._staff && OA.org.staff().some((x) => x._id === row._staff && x._active))
+            return OA.org.problem('该候选人已在职，请查看入职记录');
           edit(n, '!预计入职日期:date !招聘部门:@部门 !面试岗位:岗位 备注:area', row, (v) => {
             const patch = {
               ...v,
@@ -394,26 +405,18 @@
               跟进情况: row.跟进情况,
               简历: row.简历,
             };
-            let onboard = dataset('入职管理', []),
-              key = 'ncandidate' + row._id;
-            if (
-              !onboard.change([{ _id: key }], {
-                姓名: row.姓名,
-                手机号: row.手机号,
-                部门: v.招聘部门,
-                岗位: v.面试岗位,
-                录用日期: date(),
-                预计入职日期: v.预计入职日期,
-                四要素验证: '未验证',
-                入职登记表: '未填写',
-                实人认证: '未认证',
-                状态: '待入职',
-                _candidate: row._id,
-                _count: row.入职次数,
-              })
-            )
-              return false;
-            if (!c.save(row, patch)) return false;
+            const key = 'ncandidate' + row._id;
+            const current = OA.read('rows.入职管理',{})[key];
+            if (current?.状态 === '待入职') return OA.org.problem('已在待入职名单，请勿重复添加');
+            if (current?.状态 === '已入职' && current._staff !== row._staff)
+              return OA.org.problem('该候选人已完成入职，请刷新后核对');
+            const entry = {
+              姓名:row.姓名, 手机号:row.手机号, 部门:v.招聘部门, 岗位:v.面试岗位, 录用日期:date(),
+              预计入职日期:v.预计入职日期, 四要素验证:'未验证', 入职登记表:'未填写',
+              实人认证:'未认证', 状态:'待入职', _candidate:row._id, _staff:row._staff, _count:row.入职次数,
+              取消原因:'', 转正时间:'', 离职时间:'', 备注:v.备注,
+            };
+            if (!OA.org.saveLinked([['入职管理',key,entry]],() => c.save(row,patch))) return false;
             show('入职记录');
           });
         };
@@ -421,6 +424,46 @@
       },
     });
   }
+  // 入职管理从当前页面挑选候选人，复用人才库原有的详情及待入职操作。
+  OA.selectCandidate = (done) => {
+    const store = dataset('人才库', candidates());
+    dialog(
+      '人才库',
+      '<div class="tools"><input type="search" placeholder="姓名或手机号" aria-label="搜索候选人"></div><div data-options></div>',
+      null,
+      {
+        width: 860,
+        init(f) {
+          const input = OA.$('input', f),
+            box = OA.$('[data-options]', f);
+          function draw() {
+            const rows = store
+              .all()
+              .filter((r) => r.状态 !== '删除' && [r.姓名, r.手机号].join(' ').includes(input.value.trim()));
+            box.innerHTML = table('姓名 手机号 招聘部门 面试岗位 状态 操作', rows, (r, k) =>
+              k === '操作' ? button('查看', 'link', 'data-option="' + OA.esc(r._id) + '"') : OA.esc(r[k] || '—')
+            );
+          }
+          const c = {
+            find: (id) => store.all().find((r) => r._id === id),
+            save: (row, patch) => {
+              if (!store.change([row], patch)) return false;
+              done();
+              draw();
+              OA.toast('已保存');
+              return true;
+            },
+          };
+          input.oninput = draw;
+          box.onclick = (e) => {
+            const id = e.target.closest('[data-option]')?.dataset.option;
+            if (id) details(c.find(id), c);
+          };
+          draw();
+        },
+      }
+    );
+  };
   const commonCandidate = {
     store: '人才库',
     tools: '录入',
@@ -580,21 +623,48 @@
     },
     cols: (c) => ['序号', ...dimensions(c), ...split(metrics)],
   }));
-  register('部门设置', () => ({
-    filters: '大区名称 状态',
-    search: '查看',
-    cols: '大区名称 负责人 状态 创建时间',
-    tools: '添加大区',
-    ops: '编辑 删除',
-    rows: split(choices.招聘大区).map((n, i) => ({
-      大区名称: n,
-      负责人: people[i],
-      状态: '启用',
-      创建时间: date(-i - 20),
-    })),
-    form: '!大区名称 !负责人:@人员 招聘小组:@+招聘组 !状态:~启用|禁用',
-    initial: { 创建时间: date() },
-  }));
+  register('部门设置', () => {
+    const original = originalAreas;
+    const base = original.map((n, i) => ({ 大区名称: n, 负责人: people[i], 状态: '启用', 创建时间: date(-20 - i) }));
+    return {
+      filters: '大区名称 状态',
+      search: '查看',
+      cols: '序号 大区名称 负责人 招聘小组 状态 创建时间',
+      tools: '关联大区',
+      ops: '编辑 解除关联',
+      rows: base,
+      all: () => {
+        const db = OA.org.snapshot();
+        return dataset('部门设置', base)
+          .all()
+          .map((r) => ({ ...r, 大区名称: db.nodes[r._node]?.name || r.大区名称 }));
+      },
+      actions: {
+        关联大区: (_, c) => {
+          const db = OA.org.snapshot();
+          return dialog(
+            '关联大区',
+            OA.org.form(
+              OA.org.select(
+                '大区名称',
+                OA.org.orgOptions(db, (n) => n.parent && !OA.org.storeOf(db,n))
+              ) + fields('!负责人:@人员 招聘小组:@+招聘组 !状态:~启用|禁用', { 状态: '启用' })
+            ),
+            (v) => {
+              if (c.all().some((x) => x._node === v.大区名称)) return OA.org.problem('该区域已经关联');
+              return c.save(null, { ...v, _node: v.大区名称, 大区名称: db.nodes[v.大区名称].name, 创建时间: date() });
+            },
+            { ok: '保存' }
+          );
+        },
+        编辑: (r, c) =>
+          edit('编辑招聘配置', '大区名称:view !负责人:@人员 招聘小组:@+招聘组 !状态:~启用|禁用', r, (v) =>
+            c.save(r, v)
+          ),
+        解除关联: (r, c) => confirm('解除招聘关联', '仅移除此项招聘配置，保留集团组织。', () => c.save(r, null)),
+      },
+    };
+  });
   function capacityStatus(r) {
     return r.编制状态 === '禁用' ? '禁用' : '启用';
   }
@@ -715,11 +785,11 @@
     tools: '导入 导出',
     hint: '<span class="note">新岗位编制请先 ' + action('添加岗位') + '</span>',
     cols: '序号 岗位名称 编制人数 在职人数 缺编人数 招聘部门 负责人 操作人 编制状态 操作时间',
-    rows: positions(),
+    all: () => dataset('编制管理', positions()).all(),
     ops: '查看 更新配置',
     actions: {
       ...areas,
-      添加岗位: () => navigate('岗位管理'),
+      添加岗位: (_, c) => OA.openModule('system', () => OA.createPosition(() => c.reset())),
       更新配置: adjustCapacity,
       查看: capacityHistory,
     },

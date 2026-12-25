@@ -610,8 +610,12 @@
     );
   handlers.薪酬核算 = () => {
     let period = month(-1),
-      tab = '薪资计算';
+      tab = '月度结算';
+    const tabs = '月度结算 跨期调整 薪资计算 浮动数据', state = {};
+    const switchTab = (n) => { tab = n; render(); };
     const render = () => {
+      page.onclick = page.onchange = page.onsubmit = null;
+      if (tab === '月度结算' || tab === '跨期调整') return OA.settlementUI.list(tab,tabs,switchTab,undefined,state);
       const generated = read('calculated.' + period, false);
       const rows = dataset('工资记录', payrollRows())
         .all()
@@ -620,7 +624,8 @@
         return OA.list('浮动数据', {
           store: '工资记录',
           rows: payrollRows(),
-          tabs: '薪资计算 浮动数据',
+          tabs,
+          hint:'<span class="note push">试算数据独立保存，不计入月度结算</span>',
           defaultTab: tab,
           switchTab: (n) => {
             tab = n;
@@ -677,8 +682,8 @@
         '">　算薪人数：<b>' +
         (generated ? rows.length : 0) +
         '</b></section><section class="panel">' +
-        tabBar('薪资计算 浮动数据', tab) +
-        '<div class="padded">' +
+        tabBar(tabs, tab) +
+        '<div class="padded"><p class="note">试算数据独立保存，不计入月度结算。</p>' +
         (generated
           ? '<div class="tools">' +
             button('重新计算', 'primary', 'data-generate') +
@@ -733,8 +738,12 @@
         });
       if (generated) {
         $('[data-sheet]', page).onclick = () => {
-          OA.payPeriod = period;
-          navigate('工资单');
+          dialog(
+            period + ' 工资单',
+            table('姓名 部门 薪资标准 薪资总计 社保扣款 公积金扣款 个税扣款 实发工资', rows),
+            null,
+            { width: 1120 }
+          );
         };
         $('[data-export]', page).onclick = () =>
           download('核算-' + period, split('姓名 部门 薪资标准 薪资总计 应税工资 实发工资'), rows);

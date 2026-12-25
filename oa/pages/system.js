@@ -86,7 +86,7 @@
               (i === 0
                 ? '<h3>如果发生以下情况</h3>'
                 : i === 1
-                  ? '<h3>就执行以下动作</h3><p class="note">存在相同钉钉 ID 时，清空原账号的钉钉 ID 并禁用原账号。</p>'
+                  ? '<h3>就执行以下动作</h3><p class="note">按人员与所属钉钉企业匹配账号，绑定冲突时保留原账号并交由管理员核实。</p>'
                   : '') + button('步骤' + (i + 1) + ' · ' + n, 'link', 'data-step="' + i + '"')
           )
           .join('') +
@@ -166,43 +166,6 @@
     c.render();
   };
   const visible = (r, c) => !r._parent || c.open?.has(r._parent) || Object.values(c.q).some(Boolean);
-  register('部门管理', () => ({
-    ...sync,
-    filters: '部门名称 状态',
-    cols: '部门名称 主管 状态 成立日期 创建时间',
-    ops: '编辑',
-    switches: '状态',
-    cell: treeCell('部门名称'),
-    filter: visible,
-    actions: { 展开: expand },
-    rows: depts.flatMap((n, i) => [
-      { _id: 'd' + i, 部门名称: n, 主管: people[i], 状态: '启用', 成立日期: date(-500 - i), 创建时间: date(-500 - i) },
-      ...['一组', '二组'].map((s, j) => ({
-        _id: 'd' + i + '-' + j,
-        _parent: 'd' + i,
-        部门名称: n + s,
-        主管: people[i + j + 1],
-        状态: '启用',
-        成立日期: date(-200 - i),
-        创建时间: date(-200 - i),
-      })),
-    ]),
-    form: '!部门名称 主管:@人员 成立日期:date ' + state,
-  }));
-  register('上下级企业', () => ({
-    top: '<section class="panel padded"><p>绑定下级企业后，上级企业可查看下级企业的部门、员工档案和账号。解除绑定后将无法继续查看。</p><p class="note">下级组织架构将显示在指定的上级部门下。成员同时任职于上下级企业时，档案显示上级企业部门。下级企业成员在上级企业的账号默认禁用，可手动开启。</p></section>',
-    cols: '序号 下级企业主体名称 上级部门',
-    tools: '添加上下级企业',
-    ops: '编辑 解除上下级企业',
-    rows: [{ 下级企业主体名称: '广州分公司', 上级部门: '市场中心' }],
-    form: '!下级企业主体名称:广州分公司|深圳分公司|杭州分公司 !上级部门:@部门',
-    actions: {
-      解除上下级企业: (r, c) =>
-        confirm('解除上下级企业', '解除与“' + r.下级企业主体名称 + '”的绑定关系吗？', () =>
-          c.save(r, null, '已解除绑定')
-        ),
-    },
-  }));
   function permission(r, c, account = false) {
     const tabs = split('页面功能权限 数据权限 表单权限' + (account ? '' : ' 基础设置'));
     const draft = { ...r?._permissions };
@@ -289,23 +252,52 @@
       draft[f._key] = v;
     }
   }
+  // 演示账号来自同一批集团人员，独立新增的账号需要显式关联。
+  function accounts() {
+    const db = OA.org.snapshot(), team = OA.org.staff(db);
+    const rows = OA.org.accountRows(team);
+    return rows.map((a) => {
+      const matches = team.filter((p) => p.集团人员号 === a._staff);
+      const p = matches.length === 1 && rows.filter((x) => x._staff === a._staff).length === 1 && matches[0];
+      if (!p) return {...a,员工状态:'待关联',所属部门:'—',岗位:'—',钉钉主体:'—'};
+      const current = OA.records.periods(p).find((r) => r.状态 === '在职');
+      return { ...a,_person:p._id,_active:p._active,集团人员号:p.集团人员号,姓名:p.姓名,
+        手机号:a.手机号 || p.手机号,所属部门:p.部门,岗位:p.岗位,入职日期:p.入职时间,
+        钉钉主体:current?.co ? OA.org.shortName(db,current.co) : '—',钉钉ID:current?.企业用户ID || '—',
+        员工状态:p._active ? p.状态 : '离职',_path:p.组织路径,_node:p._node };
+    });
+  }
   function accountForm(r, c) {
-    edit(
-      r ? '编辑账号' : '新增账号',
-      '!姓名 ' +
-        (r ? '' : '密码:password:仅演示，不保存密码 ') +
-        '!手机:tel 工作机:tel !部门:@部门 入职日期:date 头像:file',
-      r ? { ...r, 手机: r.手机号, 部门: r.所属部门 } : {},
+    const team = OA.org.staff().filter((p) => p._active && !c.data.some((x) => x._staff === p.集团人员号 && x._id !== r?._id));
+    const linked = r?._person;
+    const choice = linked ? fields('姓名:view 集团人员号:view',r) :
+      OA.org.select('关联员工',team.map((p) => [p.集团人员号,p.姓名 + ' · ' + p.集团人员号 + ' · ' + p.部门]),'','暂不关联',false) +
+      fields('!姓名' + (r ? '' : ' 密码:password:仅演示，不保存密码'),r || {});
+    dialog(r ? '编辑账号' : '新增账号',OA.org.form(choice + fields('!手机:tel 工作机:tel 头像:file',{...r,手机:r?.手机号}) +
+      '<div class="form" data-employment></div>'),
       (v) => {
-        delete v.密码;
-        return c.save(r, {
-          ...(!r ? { ID: 1001 + c.data.length, 状态: '启用', 员工状态: '在职', 所属角色: '员工' } : {}),
-          ...v,
-          手机号: v.手机,
-          所属部门: v.部门,
+        const staff = linked ? r._staff : v.关联员工;
+        const person = OA.org.staff().find((p) => p.集团人员号 === staff);
+        if (staff && (!person || accounts().some((x) => x._staff === staff && x._id !== r?._id))) return OA.org.problem('关联关系已更新，请重新核对员工');
+        return c.save(r,{
+          ...(!r ? { ID:Math.max(1000,...c.data.map((a) => +a.ID || 0)) + 1, 状态:'启用',所属角色:'员工' } : {}),
+          姓名:person?.姓名 || v.姓名,手机:v.手机,手机号:v.手机,工作机:v.工作机,_staff:staff,...(v.头像 ? {头像:v.头像} : {}),
         });
-      }
-    );
+      },{ok:'保存',init(f) {
+        function render(p) {
+          $('[data-employment]',f).innerHTML = p ? fields('所属部门:view 岗位:view 钉钉主体:view 入职日期:view',{
+            所属部门:p._path || p.组织路径,岗位:p.岗位,钉钉主体:p.钉钉主体 || p.在岗主体,入职日期:p.入职时间 || p.入职日期,
+          }) : '<p class="note">未关联员工的独立账号不能办理调动。</p>';
+        }
+        render(linked ? r : null);
+        if (!linked) f.elements.关联员工.onchange = () => {
+          const p = team.find((x) => x.集团人员号 === f.elements.关联员工.value);
+          f.elements.姓名.value = p?.姓名 || r?.姓名 || '';
+          f.elements.姓名.readOnly = !!p;
+          if (!r) f.elements.手机.value = p?.手机号 || '';
+          render(p);
+        };
+      }});
   }
   const superUser = (r, c) =>
     confirm(
@@ -314,27 +306,29 @@
       () => c.save(r, { _admin: !r._admin })
     );
   register('账号管理', () => ({
-    tree: true,
-    filter: (r, c) => !c.dept || c.dept === '全部部门' || c.dept === r.所属部门,
-    filters: '关键字 钉钉ID 角色 员工状态 状态',
-    alias: { 角色: '所属角色' },
-    search: '查看',
-    cols: '序号 ID 姓名 手机号 所属部门 所属角色 入职日期 钉钉ID 员工状态 状态',
-    tools: '添加账号',
-    ops: (r) => (r._admin ? '编辑 删除 取消超管' : '编辑 权限 删除 设置超管'),
-    switches: '状态',
-    rows: seed(22, (i) => ({
-      ...person(i),
-      所属角色: cycle(choices.角色, i),
-      状态: i % 9 === 1 ? '禁用' : '启用',
-      _admin: i === 0,
-    })),
-    actions: {
-      添加账号: accountForm,
-      编辑: accountForm,
-      权限: (r, c) => permission(r, c, true),
-      取消超管: superUser,
-      设置超管: superUser,
+    all:accounts, tree:true,
+    filter:(r,c) => !c.dept || c.dept === '全部部门' || OA.org.within(c.orgDb,c.orgDb.nodes[r._node],c.dept),
+    filters:'关键字:text:姓名、手机号、人员号、部门或岗位 钉钉ID 角色 员工状态:试用|在职|转正|离职|待关联 状态',
+    alias:{ 角色:'所属角色',关键字:(r) => [r.姓名,r.手机号,r.集团人员号,r._path,r.岗位,r.钉钉主体].join(' ') },
+    cols:'序号 ID 姓名 手机号 所属部门 岗位 钉钉主体 所属角色 入职日期 钉钉ID 员工状态 状态',
+    tools:'添加账号',
+    ops:(r) => ['编辑',r._active && '调动',r._admin ? '取消超管' : '权限','删除',!r._admin && '设置超管'].filter(Boolean).join(' '),
+    switches:'状态',
+    ready(c) {
+      OA.transfers.watch($('.listing',page),c.render);
+      const tree = $('.tree',page);
+      const db = c.orgDb = OA.org.snapshot();
+      tree.querySelectorAll('button:not([data-dept="全部部门"])').forEach((x) => x.remove());
+      const draw = (parent) => OA.org.nodes(db).filter((n) => n.parent === parent).map((n) =>
+        button('　'.repeat(Math.max(0,OA.org.path(db,n).length-1)) + n.name,'link ' + (c.dept===n.id?'active':''),
+          'title="' + esc(OA.org.label(db,n)) + '" data-dept="' + esc(n.id) + '"') + draw(n.id)).join('');
+      tree.insertAdjacentHTML('beforeend',draw(''));
+    },
+    actions:{
+      添加账号:accountForm, 编辑:accountForm,
+      调动:(r,c) => OA.transferUI.start(r._person,c.render),
+      权限:(r,c) => permission(r,c,true),
+      取消超管:superUser,设置超管:superUser,
     },
   }));
   const structure = '基本工资 岗位薪资 社保补贴 加班费 保密费 其他薪资';
@@ -405,6 +399,14 @@
       }
     );
   }
+  OA.createPosition = (done) =>
+    job(null, {
+      save: (_, patch) => {
+        if (!OA.dataset('岗位管理', []).change([null], patch)) return false;
+        done();
+        OA.toast('已新增岗位');
+      },
+    });
   register('岗位管理', () => ({
     filters: '部门:@部门 岗位名称',
     alias: { 部门: '所属部门' },
@@ -514,7 +516,7 @@
     })),
     actions: { 新增角色: (r, c) => permission(r, c), 编辑: (r, c) => permission(r, c) },
   }));
-  handlers.人员信息字段 = () => {
+  handlers.人员信息字段 = (page = OA.page) => {
     const data = read('required', { 姓名: '是', 手机号: '是', 银行卡号: '是', 身份证: '是' });
     const required = (n) =>
       data[n] ?? data[{ 手机: '手机号', 所属部门: '部门', 入职时间: '入职日期', 银行卡: '银行卡号' }[n]] ?? '否';
@@ -546,7 +548,7 @@
             const previous = { 手机: '手机号', 所属部门: '部门', 入职时间: '入职日期', 银行卡: '银行卡号' }[n];
             if (previous) delete updated[previous];
             if (!write('required', updated)) return false;
-            handlers.人员信息字段();
+            handlers.人员信息字段(page);
           });
         })
     );

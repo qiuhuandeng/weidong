@@ -1,0 +1,723 @@
+'use strict';
+(() => {
+  const { read, write, date, split, people, depts, esc, toast, dataset } = OA;
+  const id = () => crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const now = () => date() + 'T' + new Date().toTimeString().slice(0, 5);
+  const key = 'org.events';
+  const stores = [
+    ['S018', '天河店', '广州'],
+    ['S042', '越秀店', '广州'],
+    ['S011', '番禺店', '广州'],
+    ['S032', '海珠店', '广州'],
+    ['S051', '禅城店', '佛山'],
+    ['S052', '南海店', '佛山'],
+    ['S063', '珠江新城店', '广州'],
+    ['S075', '白云店', '广州'],
+    ['S083', '江南西店', '广州'],
+    ['S091', '顺德店', '佛山'],
+    ['S098', '武林店', '杭州'],
+    ['S106', '静安店', '上海'],
+  ].map(([code, name, city], i) => ({
+    id: code,
+    code,
+    name,
+    city,
+    state: i === 8 ? '暂停营业' : '营业中',
+    storeId: code,
+  }));
+  // 模拟 PC 绑定表。组织与经营档案可以同名，后续更名互不覆盖。
+  const storeLinks = new Map(['S018','S042','S011','S032','S051','S052','S098']
+    .map((node) => [node,stores.find((s) => s.id === node)]));
+  const linkedStore = (node) => storeLinks.get(node);
+  const brands = {
+    A:['贝颜','贝颜华南一区'], B:['半角','半角华南二区'], C:['佳创','佳创华东区域'],
+    D:['浩跃','浩跃线上推广'], E:['微动销售','微动线上销售'], H:['微动总部','微动集团总部'],
+  };
+  function demoCorp(id, owner) {
+    const [label,name] = brands[id];
+    return {id, name, label, corpId:'demo-' + id.toLowerCase(), owner, enabled:true,
+      cap:id === 'C' ? capabilities.slice(0,3) : capabilities};
+  }
+  const extra = split(
+    '林小满 沈望舒 王晴 陈佳音 徐悦 许妍 郑秋 张敏 李薇 邵宁 谢安琪 胡清 杨莹 许月 华瑶 陆冉 郑姗 黄倩 颜晨 梅婷 许诺 方澜 江萍 陈芷晴 刘嘉 梁琪 周欣 沈悦 李潇 梁嘉'
+  );
+  const names = [...people, ...extra];
+  const start = '2022-01-01';
+
+  const capabilities = ['通讯录读取', '通讯录维护', '考勤排班', '打卡读取', '审批查询', '事件订阅'];
+
+  // 模拟授权随企业配置，基础通讯录权限不包含人事离职及高级审批。
+  const transferOptions = ['智能人事离职交接','高级审批待办明细','假期余额查询'];
+  const transferCaps = (c) => c?.transferCaps ?? (c?.id==='A' ? transferOptions :
+    ['H','B','E'].includes(c?.id) ? ['假期余额查询'] : []);
+  const baseline = read('org.demoDate', null);
+  const moved = baseline || date(-35);
+  if (!baseline) write('org.demoDate', moved);
+  // 演示档案、审批和卡点与首次生成的组织调整事件共用日期基准，跨日重开不会改写历史任职编号。
+  const sampleDay = new Date(Date.parse(moved) + 35 * 86400000).toISOString().slice(0,10);
+  const sampleOffset = (offset) => new Date(Date.parse(sampleDay) + offset * 86400000).toISOString().slice(0,10);
+  // 有历史的原型在升级时点切换展示结构，之前的组织路径仍按原事件还原。
+  const treeChange = read('org.treeSince', null) ?? (baseline ? now() : '');
+  if (read('org.treeSince', null) === null) write('org.treeSince', treeChange);
+  function branches(db, at) {
+    const t = db.nodes, old = !!at;
+    const add = (id, name, parent, sort, co = '') => {
+      t[id] = { id, code:id, name, parent, sort, 通讯录:co, enabled:t[parent].enabled, created:old ? at.slice(0,10) : start };
+    };
+    const rootCo = t.G001.通讯录;
+    add('ONLINE','线上销售','G001',1);
+    add('BEAUTY','贝颜事业部','G001',2);
+    if (t.HQ.sort == null) t.HQ.sort = 3;
+    for (const id of ['SOUTH','EA']) if (t[id].parent === 'G001') {
+      t[id].parent = 'BEAUTY';
+      t[id].sort ??= id === 'SOUTH' ? 1 : 2;
+    }
+    // 保留原部门编号、已登记人员和原有直接绑定，避免为演示分支重新建档。
+    for (const [id, parent] of [['d2','BEAUTY'],['d3','ONLINE']]) {
+      const n = t[id];
+      if (n.parent !== 'HQ') continue;
+      if (!rootCo && !n.通讯录) n.通讯录 = id === 'd3' && !old ? 'D' : t.HQ.通讯录;
+      n.parent = parent;
+      n.sort ??= id === 'd3' ? 1 : 3;
+    }
+    if (t.d2.name === '贝颜事业部') t.d2.name = '事业部办公室';
+    add('SALES','销售部','ONLINE',2,rootCo ? '' : 'E');
+    for (const [prefix, parent, name] of [['PROMO','d3','推广'],['SALE','SALES','销售']]) {
+      add(prefix + '1','广州一区',parent,1);
+      add(prefix + '2','广州二区',parent,2);
+      add(prefix + '11','第一区经',prefix + '1',1);
+      add(prefix + '12','第二区经',prefix + '1',2);
+      add(prefix + 'A',name + '一组',prefix + '11',1);
+      add(prefix + 'B',name + '二组',prefix + '11',2);
+    }
+    db.corp.D = demoCorp('D','4');
+    db.corp.E = demoCorp('E','6');
+  }
+  // 固定门店编码模拟来自现有门店档案的只读引用。
+  function initial(legacyBindings = false) {
+    const data = { nodes: {}, corp: {}, units: {}, manager: {} };
+    const ranks = new Map();
+    const add = (id, name, parent, co) => {
+      const rank = (ranks.get(parent) || 0) + 1;
+      ranks.set(parent,rank);
+      data.nodes[id] = {
+        id,
+        code: id,
+        name,
+        parent,
+        sort: parent === 'G001' || id === 'd2' || id === 'd3' ? undefined : rank,
+        通讯录: co,
+        enabled: true,
+        created: start,
+      };
+    };
+    add('G001', 'WEID 微动集团', '', legacyBindings ? 'H' : '');
+    add('HQ', '集团总部', 'G001', legacyBindings ? '' : 'H');
+    add('SOUTH', '华南大区', 'G001', legacyBindings ? 'A' : '');
+    add('EA', '华东大区', 'G001', 'C');
+    add('OPS', '华南运营部', 'SOUTH', legacyBindings ? '' : 'A');
+    add('GZ1', '广州一区', 'SOUTH', legacyBindings ? '' : 'A');
+    add('GZ2', '广州二区', 'SOUTH', 'B');
+    add('FS', '佛山区域', 'SOUTH', legacyBindings ? '' : 'A');
+    add('HZ', '杭州区域', 'EA');
+    const legacy = read('rows.部门管理', {});
+    depts.forEach((name, i) => {
+      const code = 'd' + i;
+      const r = legacy[code];
+      add(code, r?.部门名称 || name, i === 9 || i === 10 ? 'd0' : i === 11 ? 'd1' : 'HQ');
+      data.nodes[code].enabled = r?.状态 !== '禁用';
+      for (const j of [0, 1]) {
+        const child = code + '-' + j;
+        const old = legacy[child];
+        if (old) add(child, old.部门名称 || name + (j ? '二组' : '一组'), code);
+      }
+    });
+    for (const [node,parent] of Object.entries({
+      S018:'GZ2', S042:'GZ2', S011:'GZ1', S032:'GZ2', S051:'FS', S052:'FS', S098:'HZ',
+    })) add(node, linkedStore(node).name, parent);
+    for (const [code, owner] of Object.entries({H:'2', A:'7', B:'7', C:'12'}))
+      data.corp[code] = demoCorp(code,owner);
+    for (const [code, name] of [
+      ['U1', '贝颜'],
+      ['U2', '微动'],
+    ])
+      data.units[code] = { id: code, name, code, enabled: true, uses: ['合同', '发薪', '参保', '报税'], from: start };
+    for (const [node, user] of Object.entries({
+      G001: '1',
+      HQ: '2',
+      SOUTH: '8',
+      EA: '12',
+      GZ1: '7',
+      GZ2: '7',
+      FS: '9',
+      S018: '28',
+      S042: '51',
+    }))
+      data.manager[node] = { id: node, person: user, node, role: '负责人', from: start };
+
+    if (!treeChange) branches(data);
+    return data;
+  }
+  const systemEvent = {
+    id: 'ORG-001',
+    at: moved + 'T00:00',
+    created: moved + 'T00:00',
+    actor: '总部人力',
+    type: '组织调整',
+    node: 'S018',
+    label: '天河店',
+    before: '广州二区 · 半角',
+    after: '广州一区 · 贝颜',
+    reason: '天河店经营区域变更',
+    patches: [['nodes', 'S018', { parent: 'GZ1' }]],
+  };
+  // 旧版的个人打卡设置只留作审计，既不参与组织快照，也不再作为待执行计划。
+  const archived = (e) => e.patches.length > 0 && e.patches.every(([kind]) => kind === 'special');
+  const legacyNodeChange = (e) => e.id && !e.bindingRule && e.patches.some(([kind]) => kind === 'nodes');
+  const saved = read(key, []);
+  const bindingSince = saved.some(legacyNodeChange) ? read('org.bindingSince', '') || now() : '';
+  if (bindingSince && !read('org.bindingSince', '')) write('org.bindingSince', bindingSince);
+  // 只从已落盘的组织调整读取组织版本和逐人回执，防止一批人员仅部分生效。
+  let batches, storeEvents, staffOrders, anchors;
+  function reloadBatches() {
+    batches = OA.batchStore.all();
+    storeEvents = [];
+    staffOrders = new Map();
+    anchors = new Map();
+    for (const b of batches) {
+      // 预约后固定正式员工及来访样例的业务日期，避免跨日复核时生成一趟新的出差。
+      if (b.event || ['待生效', '待复核', '待准备'].includes(b.stage)) {
+        for (const id of b.datedPeople || b.members.map((m) => m.person))
+          if (!anchors.has(id) || anchors.get(id) > b.day) anchors.set(id, b.day);
+      }
+      if (b.event) storeEvents.push(b.event);
+      else if (!b.change) continue;
+      for (const item of b.members) {
+        if (!item.order) continue;
+        const id = item.person;
+        if (!staffOrders.has(id)) staffOrders.set(id, []);
+        staffOrders.get(id).push(item.order);
+      }
+    }
+    return batches;
+  }
+  reloadBatches();
+  const orders = (p) => [...(p?._transfers || []), ...(staffOrders.get(p?._id) || [])]
+    .sort((a, b) => b.at.localeCompare(a.at));
+  window.addEventListener('storage', (e) => {
+    if (e.key?.endsWith('org.handovers')) reloadBatches();
+  });
+  function events(rows = read(key, [])) {
+    const list = [systemEvent, ...rows, ...storeEvents.slice().reverse()];
+    if (bindingSince)
+      list.push({
+        id: 'ORG-BINDING', at: bindingSince, created: bindingSince, actor: '系统', type: '统一主体继承规则',
+        node: 'G001', label: '集团组织架构', after: '下级只读继承上级主体', patches: [],
+      });
+    if (treeChange) list.push({
+      id:'ORG-TREE', at:treeChange, created:treeChange, actor:'系统', type:'调整组织架构', node:'G001', label:'集团组织架构',
+      after:'线上销售、贝颜事业部、集团总部', patches:[],
+    });
+    return list.sort((a, b) => a.at.localeCompare(b.at) || Number(!!a.bindingRule) - Number(!!b.bindingRule));
+  }
+  function snapshot(at = now(), list = events()) {
+    const db = initial(bindingSince && at < bindingSince);
+    db.at = at;
+    db.day = at.slice(0, 10);
+    for (const e of list) {
+      if (e.at > at || e.cancelled) continue;
+      if (e.id === 'ORG-TREE') branches(db,e.at);
+      if (e.id === 'ORG-BINDING') {
+        // 只在旧配置的过渡时点处理历史冲突，不修改原始变更记录。
+        for (const n of nodes(db))
+          if (n.通讯录 && source(db, db.nodes[n.parent], '通讯录')) n.通讯录 = '';
+      }
+      for (const [tableName, k, patch] of e.patches) {
+        if (tableName === 'special') continue;
+        const t = db[tableName];
+        if (!patch) delete t[k];
+        else t[k] = { ...t[k], ...patch, id: k };
+      }
+    }
+    return db;
+  }
+  function path(db, n) {
+    const arr = [],
+      visited = new Set();
+    while (n && !visited.has(n.id)) {
+      arr.unshift(n);
+      visited.add(n.id);
+      n = db.nodes[n.parent];
+    }
+    return arr;
+  }
+  const label = (db, n) =>
+    path(db, n)
+      .map((x) => x.name)
+      .join(' / ');
+  const nodes = (db) => Object.values(db.nodes).sort((a, b) => (a.sort || 0) - (b.sort || 0));
+  const within = (db, n, root) => path(db, n).some((p) => p.id === root);
+  const storeOf = (db, n) => path(db,n).map((x) => linkedStore(x.id)).find(Boolean);
+  const active = (r, day) => !!r && (!r.from || r.from <= day) && (!r.to || r.to >= day);
+  const source = (db, n, k) =>
+    path(db, n)
+      .reverse()
+      .find((x) => x[k]?.length);
+  const corp = (db, n) => source(db, n, '通讯录')?.通讯录 || '';
+  const cname = (db, k) => db.corp[k]?.name || '未配置';
+  const shortName = (db,k) => db.corp[k]?.label || db.corp[k]?.name || '未绑定';
+  const coName = (db, n, k) => cname(db, corp(db, n, k));
+  function binding(db, n) {
+    const parent = source(db, db.nodes[n.parent], '通讯录');
+    const below = nodes(db).filter((x) => x.id !== n.id && x.通讯录 && within(db, x, n.id));
+    const reason = parent
+      ? '已继承' + parent.name + '的钉钉主体，不能重复设置'
+      : below.length ? '下级组织已绑定钉钉主体，请先解除下级绑定' : '';
+    return { parent, below, reason };
+  }
+  function baseStaff(i) {
+    const p = OA.staffBase(i);
+    p.入职日期 = p.入职时间 = sampleOffset(-360 - i * 20);
+    if (p.离职时间) p.离职时间 = sampleOffset(-i);
+    if (p.转正时间) p.转正时间 = sampleOffset(-270 - i * 20);
+    if (i === 6) Object.assign(p, { 部门: '华南运营部', 岗位: '区总', 状态: '在职', 转正时间: sampleOffset(-270) });
+    if (i === 26) p.钉钉ID = 'DT-B-1027';
+    if (i === 49) p.钉钉ID = 'DT-B-1050';
+    if (i === 26)
+      p._past = [
+        {
+          入职时间: '2022-04-01',
+          离职时间: '2023-09-01',
+          _home: 'S011',
+          岗位: '美容助理',
+          部门: '番禺店',
+          钉钉ID: 'DT-OLD-1027',
+          状态: '离职',
+          社保方案: '广州社保',
+          劳动合同: '合同 2022-1027',
+          合同开始日期: '2022-04-01',
+          合同结束日期: '2023-08-31',
+        },
+      ];
+    if (i >= people.length) {
+      const shop = stores[i < 49 ? 0 : i <= 50 ? 1 : i === 55 ? 10 : i - 49];
+      Object.assign(p, {
+        姓名: names[i],
+        名字: names[i],
+        部门: shop.name,
+        岗位: [27, 50].includes(i) ? '店长' : i % 2 ? '美容顾问' : '美容师',
+        状态: '在职',
+        离职时间: '',
+        入职时间: '2024-03-01',
+        入职日期: '2024-03-01',
+        转正时间: '2024-06-01',
+        性别: '女',
+      });
+    }
+    return p;
+  }
+  function post(r, db) {
+    const latest = (r._posts || []).find((p) => p.at <= db.at);
+    // 老档案只保存了原部门名称。改名或新增同名分支后，原任职仍跟随原编号。
+    const original = latest?.dept || r.部门, i = depts.indexOf(original);
+    const legacy = i >= 0 ? 'd' + i : original === '华南运营部' ? 'OPS' : stores.find((s) => s.name === original)?.id;
+    const node = latest?.node || r._home || legacy || initialId(original, db);
+    return { node, job: latest?.job || r.岗位 };
+  }
+  function initialId(name, db) {
+    const tagged = Object.values(db.nodes).find((n) => n.name + '（' + n.code + '）' === name);
+    if (tagged) return tagged.id;
+    const i = depts.indexOf(name);
+    const existing = Object.values(db.nodes).find((n) => n.name === name);
+    return existing?.id || (i >= 0 ? 'd' + i : undefined);
+  }
+  function present(r, db) {
+    const previous = r._past?.find((x) => x.入职时间 <= db.day && db.day < x.离职时间);
+    if (previous) r = { ...r, _posts: [], ...previous };
+    const { node, job } = post(r, db),
+      n = db.nodes[node];
+    const employed = (!r.入职时间 || r.入职时间 <= db.day) && (r.离职时间 ? r.离职时间 > db.day : r.状态 !== '离职');
+    const p = {
+      ...r,
+      _home: node,
+      岗位: job,
+      部门: n?.name || r.部门,
+      _node: node,
+      _active: employed,
+      集团人员号: 'P' + (r.ID || r._id),
+      组织路径: label(db, n),
+      所属门店: storeOf(db,n)?.name || '',
+      在岗主体: cname(db, corp(db, n)),
+    };
+    if (employed && r.状态 === '离职') p.状态 = '在职';
+    if (!employed && r.入职时间 > db.day) p.状态 = '待入职';
+    return p;
+  }
+  function staff(db = snapshot()) {
+    return dataset('员工档案', OA.seed(names.length, baseStaff))
+      .all()
+      .map((r) => present(r, db));
+  }
+  // 登录账号以集团人员号关联。旧版编辑过身份、没有关联凭证的独立账号保留原值，等待人工核实。
+  function accountRows(team = staff()) {
+    const patches = read('rows.账号管理',{});
+    const base = team.filter((p) => !p._id.startsWith('n')).map((p) => {
+      const i = Number(p._id)-1, old = patches[p._id];
+      const independent = old && !('_staff' in old) && (old.姓名 || old.手机号 || old.手机 || old.所属部门);
+      return { _id:p._id,_staff:independent ? '' : p.集团人员号,ID:p.ID,
+        所属角色:i < 22 ? OA.cycle(OA.choices.角色,i) : '员工',
+        状态:i < 22 && i % 9 === 1 ? '禁用' : '启用',_admin:p._id === '1' };
+    });
+    return dataset('账号管理',base).all();
+  }
+  // 只从组织的直属负责人反查负责组织。旧版协管、代理授权不作为负责人，也不扩展数据权限。
+  const leader = (db, node) =>
+    Object.values(db.manager).find((r) => r.node === node && r.role === '负责人' && active(r, db.day));
+  // 操作时刻与组织版本的生效分钟分开保存，避免改变任职、考勤等模块的时间边界。
+  function auditAction(actor = document.querySelector('#profile strong')?.textContent.trim()) {
+    const d = new Date();
+    const time = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0,23);
+    return { time, actor:actor || '未记录' };
+  }
+  // 保存操作当时的名称和路径，节点后续更名、转出时仍可从原上级追溯。
+  function auditChange(node, before, after) {
+    const a = before.nodes[node], b = after.nodes[node];
+    const oldPath = path(before,a), newPath = path(after,b);
+    const changes = [];
+    const add = (field, from, to) => {
+      if (from !== to) changes.push({ field, from:from || '—', to:to || '—' });
+    };
+    const parent = (db,n) => db.nodes[n?.parent];
+    const from = parent(before,a), to = parent(after,b);
+    if (from?.id !== to?.id) {
+      const sameName = from && from.name === to?.name;
+      add('上级组织',sameName ? label(before,from) : from?.name,sameName ? label(after,to) : to?.name);
+    }
+    const left = corp(before,a), right = corp(after,b);
+    if (left !== right) add('钉钉主体',left && shortName(before,left),right && shortName(after,right));
+    else if (left && !!a.通讯录 !== !!b.通讯录)
+      add('绑定方式',a.通讯录 ? '本级绑定' : '继承上级',b.通讯录 ? '本级绑定' : '继承上级');
+    add('组织名称',a?.name,b?.name);
+    if (a && b && a.enabled !== b.enabled) add('状态',a.enabled ? '启用' : '禁用',b.enabled ? '启用' : '禁用');
+    const oldId = leader(before,node)?.person, newId = leader(after,node)?.person;
+    if (oldId !== newId) {
+      const people = staff(after);
+      const name = (id) => id && (people.find((p) => p._id === id)?.姓名 || id);
+      const sameName = name(oldId) === name(newId);
+      const title = (id) => sameName ? name(id) + '（' + id + '）' : name(id);
+      add('负责人',title(oldId),title(newId));
+    }
+    if (a?.dingDept || b?.dingDept) {
+      const dept = (n) => n?.通讯录 && OA.deptSync.departmentName(OA.deptSync.target(n));
+      add('对应钉钉部门',dept(a),dept(b));
+    }
+    if (a || b?.sort) add('排序',a && String(a.sort || 0),b && String(b.sort || 0));
+    add('备注',a?.memo || '',b?.memo || '');
+    return {
+      name:a?.name || b?.name, newName:b?.name, changes,
+      scope:[...new Set([...oldPath,...newPath].map((n) => n.id))],
+      oldPath:label(before,a), newPath:label(after,b),
+    };
+  }
+  const responsibleNodes = (db, p) =>
+    p._active ? nodes(db).filter((n) => n.enabled && leader(db, n.id)?.person === p._id) : [];
+  function problem(message) {
+    toast(message, true);
+    return false;
+  }
+  // 本地原型的关联写入。后续表保存失败时恢复本次已写入的表，保留表单和失败提示。
+  function saveLinked(changes, save) {
+    const before = [];
+    const undo = () => {
+      for (const [k, previous] of before.reverse()) {
+        if (!write(k, previous)) return problem('关联记录恢复失败，请核对入离职记录和档案');
+      }
+      return false;
+    };
+    for (const [name, key, patch] of changes) {
+      const store = 'rows.' + name, previous = read(store, {});
+      if (!dataset(name, []).change([key ? { _id:key } : null],patch)) return undo();
+      before.push([store,previous]);
+    }
+    return save() === false ? undo() : true;
+  }
+  function validate(db) {
+    const all = nodes(db),
+      rows = staff(db);
+    for (const n of all) {
+      if (n.id !== 'G001' && !db.nodes[n.parent]) return '请先配置有效上级';
+      if (path(db, n)[0]?.id !== 'G001') return '移动会形成组织循环，请重新选择上级';
+      if (n.enabled && n.parent && !db.nodes[n.parent].enabled) return '请先处理下级组织或启用上级';
+      if (linkedStore(n.id) && storeOf(db,db.nodes[n.parent])) return '该调整会使两份 PC 门店档案的人员范围重叠，请核对归属';
+      if (!n.enabled) continue;
+      if (n.通讯录 && !db.corp[n.通讯录]?.enabled) return n.name + ' 的钉钉主体不可用';
+    }
+    const assigned = new Set();
+    for (const x of Object.values(db.manager)) {
+      if (x.role !== '负责人' || !active(x, db.day)) continue;
+      if (!db.nodes[x.node]?.enabled) return '停用组织不能设置负责人';
+      if (assigned.has(x.node)) return db.nodes[x.node].name + ' 在该时点已有负责人，请核对生效时间';
+      assigned.add(x.node);
+    }
+    for (const r of rows)
+      if ((r._active || r.入职时间 > db.day) && r._node && !db.nodes[r._node]?.enabled)
+        return '请先安置在岗及待入职人员';
+    for (const t of trips())
+      if (
+        t.状态 !== '已撤销' &&
+        t._legs?.some(
+          (l) =>
+            (l.day >= db.day || onDay(l, db.day)) &&
+            ((db.nodes[l.node] && !db.nodes[l.node].enabled) || (db.corp[l.co] && !db.corp[l.co].enabled))
+        )
+      )
+        return '请先处理未结束的出差行程';
+  }
+  function checkPlan(all, from, full = false) {
+    const times = new Set([from, ...all.filter((e) => !e.cancelled && !archived(e) && e.at >= from).map((e) => e.at)]);
+    for (const at of times) {
+      const db = snapshot(at, all);
+      if (!bindingSince || at >= bindingSince) {
+        for (const n of nodes(db)) {
+          if (!n.通讯录) continue;
+          const parent = source(db, db.nodes[n.parent], '通讯录');
+          if (parent) return parent.name + '与下级' + n.name + '不能同时绑定钉钉主体（' + db.day + '）';
+        }
+      }
+      const error = OA.deptSync?.checkBinding(db) || (full && validate(db));
+      if (error) return error + '（' + db.day + '）';
+    }
+  }
+  function commit(item, done) {
+    const rows = read(key, []);
+    if (item.cancel) {
+      const existing = rows.find((r) => r.id === item.cancel);
+      if (!existing || archived(existing) || existing.cancelled || existing.at <= now()) return problem('计划已发生变化，请刷新');
+      existing.cancelled = now();
+      existing.revoked = auditAction();
+    } else {
+      const at = item.at || now();
+      if (at.slice(0, 10) < start) return problem('生效日期早于演示档案起点');
+      if (item.patches.some(([kind]) => kind === 'special')) return problem('该设置已停用');
+      const record = { ...item, id: 'ORG-' + id().slice(0, 8), bindingRule: 1, at, created: now() };
+      if (item.node) {
+        const before = snapshot(at,events(rows));
+        const after = snapshot(at,events([...rows,record]));
+        record.audit = { ...auditAction(item.ding ? item.ding.operator || '未提供' : undefined),
+          ...auditChange(item.node,before,after) };
+      }
+      rows.push(record);
+    }
+    const error = checkPlan(events(rows), item.at || now(), true);
+    if (error) return problem(error);
+    if (!write(key, rows)) return false;
+    const synced = item.ding || !OA.deptSync || OA.deptSync.sync();
+    done?.();
+    if (!synced) { toast('组织已保存，通讯录同步未完成，请稍后重试', true); return true; }
+    toast(item.cancel ? '已撤销计划' : item.at > now() ? '已保存，等待生效' : '已保存');
+    return true;
+  }
+  function select(name, entries, current = '', empty = '请选择', required = true) {
+    return (
+      '<div class="field"><span class="label' +
+      (required ? ' required' : '') +
+      '">' +
+      esc(name) +
+      '：</span><div class="control"><select aria-label="' +
+      esc(name) +
+      '" name="' +
+      esc(name) +
+      '" ' +
+      (required ? 'required' : '') +
+      '>' +
+      (empty ? '<option value="">' + esc(empty) + '</option>' : '') +
+      entries
+        .map(
+          ([k, v]) => '<option value="' + esc(k) + '" ' + (k === current ? 'selected' : '') + '>' + esc(v) + '</option>'
+        )
+        .join('') +
+      '</select></div></div>'
+    );
+  }
+  const orgOptions = (db, filter = () => true) =>
+    nodes(db)
+      .filter((n) => n.enabled && filter(n))
+      .map((n) => [
+        n.id,
+        n.name +
+          ' · ' +
+          n.code +
+          '  /  ' +
+          path(db, n)
+            .slice(0, -1)
+            .map((x) => x.name)
+            .join(' / '),
+      ]);
+  function departmentChoices(db = snapshot()) {
+    const list = nodes(db).filter((n) => n.enabled);
+    return new Map(
+      list.map((n) => {
+        const text = list.some((x) => x.id !== n.id && x.name === n.name) ? n.name + '（' + n.code + '）' : n.name;
+        return [text, label(db, n) + ' · ' + n.code];
+      })
+    );
+  }
+  const corpOptions = (db, brief = false) => Object.values(db.corp).filter((x) => x.enabled)
+    .map((x) => [x.id,brief ? shortName(db,x.id) : x.name]);
+  const personOptions = (db) =>
+    staff(db)
+      .filter((p) => p._active)
+      .map((p) => [p._id, p.姓名 + ' · ' + p.集团人员号 + ' · ' + p.部门]);
+  const options = (entries, name, selected = []) =>
+    '<div class="picklist">' +
+    entries
+      .map(
+        ([k, v]) =>
+          '<label class="check"><input type="checkbox" name="' +
+          name +
+          '" value="' +
+          esc(k) +
+          '" ' +
+          (selected.includes(k) ? 'checked' : '') +
+          '>' +
+          esc(v) +
+          '</label>'
+      )
+      .join('') +
+    '</div>';
+  const checked = (f, name) => new FormData(f).getAll(name);
+  const form = (html) => '<div class="form">' + html + '</div>';
+  // 发生调动后固定该员工的样例日期，避免跨日重开原型把旧卡、审批和工资滚到新任职。
+  function demoDays() {
+    const saved = read('rows.员工档案', {});
+    return (person, offset = 0) => {
+      const anchor = saved[person]?._demoDay || anchors.get(String(person));
+      if (!anchor) return sampleOffset(offset);
+      const d = new Date(anchor + 'T00:00Z');
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
+  }
+  // 假勤审批、门店来访和员工详情引用同一份行程。
+  function tripSeeds() {
+    const day = demoDays();
+    const approvals = OA.seed(18, (i) => ({
+      ...OA.person(i),
+      _staff: String(i + 1),
+      日期: day(i + 1, -i % 7),
+      写入方式: '自动同步',
+      来源: '钉钉',
+      来源企业: 'H',
+      审批单号: 'DD' + (90422 + i),
+      类型: OA.cycle('请假 出差 外出 加班 补卡', i),
+      子类型: i % 5 ? '' : '年假',
+      开始时间: '09:00',
+      结束时间: '12:00',
+      审批完成时间: day(i + 1, -i),
+      时长: '3小时',
+      状态: '已通过',
+    }));
+    const trips = [
+      ['27', 'S042', 'B'],
+      ['50', 'S018', 'A'],
+    ].map(([pid, node, co], i) => ({
+      ...baseStaff(Number(pid) - 1),
+      _id: 'trip' + i,
+      _staff: pid,
+      姓名: names[pid - 1],
+      部门: i ? '越秀店' : '天河店',
+      类型: '出差',
+      日期: day(pid),
+      开始时间: i ? '09:00' : '13:00',
+      结束时间: '18:00',
+      状态: '已通过',
+      来源: '钉钉',
+      来源企业: i ? 'B' : 'A',
+      审批单号: 'CC20260' + (i + 1),
+      审批完成时间: day(pid, -1),
+      时长: i ? '9小时' : '5小时',
+      写入方式: '钉钉同步',
+      _legs: [
+        { node, co, day: day(pid), from: i ? '09:00' : '13:00', to: '18:00', mode: '目的企业打卡', state: '已就绪' },
+      ],
+    }));
+    return [...trips, ...(OA.worktime?.slips() || []), ...approvals];
+  }
+  const approvals = () =>
+    dataset('假勤审批', tripSeeds())
+      .all()
+      .filter((t) => t.来源 === '钉钉' && t.写入方式 !== '本地录入');
+
+  const trips = () => approvals().filter((r) => r.类型 === '出差' && r._legs);
+  const onDay = (l, day) =>
+    l.day === day || (l.from > l.to && l.to !== '00:00' && Date.parse(day) - Date.parse(l.day) === 86400000);
+  function visits(db) {
+    return trips()
+      .filter((t) => t.状态 === '已通过')
+      .flatMap((t) => t._legs.filter((l) => onDay(l, db.day)).map((l) => ({ ...l, person: t._staff, no: t.审批单号 })));
+  }
+  function recruitmentAreas() {
+    const db = snapshot();
+    return Object.values(read('rows.部门设置', {}))
+      .filter((r) => r?._node && r.状态 === '启用' && db.nodes[r._node]?.enabled)
+      .map((r) => db.nodes[r._node].name);
+  }
+  function unitNames(use) {
+    return Object.values(snapshot().units)
+      .filter((u) => u.enabled && active(u, date()) && u.uses.includes(use))
+      .map((u) => u.name);
+  }
+  OA.org = {
+    batches: () => batches, reloadBatches, orders, saveLinked,
+    recruitmentAreas,
+    departmentChoices,
+
+    unitNames,
+    stores,
+    names,
+    baseStaff,
+    demoDays, sampleDay,
+    storeOf, linkedStore, shortName,
+
+    capabilities,transferOptions,transferCaps,
+
+    id,
+    start,
+    now,
+    auditAction,
+    auditChange,
+    events,
+    snapshot,
+    path,
+    label,
+    nodes,
+    within,
+    source,
+    corp,
+    cname,
+    coName,
+    active,
+    staff,
+    accountRows,
+    present,
+    initialId,
+    binding,
+    checkPlan,
+    archived,
+    leader,
+    responsibleNodes,
+    problem,
+    commit,
+    select,
+    orgOptions,
+    corpOptions,
+    personOptions,
+    options,
+    checked,
+    form,
+    visits,
+    trips,
+
+    approvals,
+  };
+})();
