@@ -195,7 +195,10 @@
     importRows(b.dataset.act, c, {
       cols,
       commit(data) {
-        const matches = c.data.filter((r) => data.find((x) => x.钉钉ID === r.钉钉ID && x.姓名 === r.姓名));
+        const wages = c.name === '底薪发放';
+        const staff = wages && new Map(OA.org.staff().map(p => [p._id,p]));
+        const matches = c.data.filter(r => (!wages || r.发薪时间 === c.q.发薪时间) &&
+          data.some(x => x.钉钉ID === r.钉钉ID && x.姓名 === r.姓名));
         if (!matches.length || data.some((x) => !Number.isFinite(+x[cols[2]]))) {
           toast('请检查员工信息和金额', true);
           return false;
@@ -203,10 +206,17 @@
         return c.update(
           matches,
           (r) => {
-            const x = data.find((v) => v.钉钉ID === r.钉钉ID);
+            const x = data.find(v => v.钉钉ID === r.钉钉ID && v.姓名 === r.姓名);
             if (perf) return { ...x, 应发绩效: +x.绩效, 绩效差异: +x.绩效 - r.绩效 };
-            const diff = Number(c.name === '底薪发放' ? r.应发 : r.应发绩效) - Number(x.已发金额);
-            return { ...x, 发放状态: '已发放', 是否已发: '是', 相差: diff, 是否相差: diff ? '是' : '否' };
+            const diff = Math.round((Number(wages ? r.应发 : r.应发绩效) - Number(x.已发金额)) * 100) / 100;
+            const patch = { ...x, 发放状态: '已发放', 是否已发: '是', 相差: diff, 是否相差: diff ? '是' : '否' };
+            if (wages && staff.has(r._staff)) {
+              const ref = OA.records.attribution(OA.records.periods(staff.get(r._staff)),r,r.发薪时间);
+              const receipt = { ...ref, 发薪时间:r.发薪时间, 实发工资:Number(x.已发金额) };
+              Object.assign(patch, { _staff:r._staff, 发薪时间:r.发薪时间,
+                _receipts:{ ...r._receipts, [r.发薪时间]:receipt } });
+            }
+            return patch;
           },
           '已更新本地记录'
         );
@@ -227,17 +237,19 @@
     const config = () => {
       const period = name === '工资单' ? OA.payPeriod : null;
       if (period) delete OA.payPeriod;
+      const numbers = isSheet && new Map(OA.org.staff().map(p => [p._id,p.集团人员号]));
       return {
         store: perf ? '绩效记录' : '工资记录',
         rows: payrollRows().map((r) => ({
           ...r,
+          ...(isSheet ? { 集团人员号: numbers.get(r._staff) } : {}),
           成员状态: r.状态,
           是否发工资: r.是否已发,
           ...(perf
             ? { 已发金额: r.是否已发 === '是' ? r.应发绩效 : 0, 相差: r.是否已发 === '是' ? 0 : r.应发绩效 }
             : {}),
         })),
-        cols,
+        cols: isSheet ? cols.replace('姓名 ', '姓名 集团人员号 ') : cols,
         multi: true,
         size: 20,
         filters: isSheet
@@ -283,8 +295,13 @@
                   : ['未查看', '待核对'].includes(r.核对状态)
                     ? '确认核对'
                     : '撤回核对'),
-        cell: (r, k) => (k === '姓名' ? action(r.姓名, 'link', '详情') : undefined),
+        cell: (r, k) => k === '姓名' ? action(r.姓名, 'link', '详情') :
+          k === '集团人员号' && r[k] ? action(r[k], 'link', '查看档案') : undefined,
         actions: {
+          查看档案: (r,c) => OA.openModule('people', () => {
+            const month = (r.发薪时间 || r.发薪月 || '').slice(0,7);
+            OA.openProfile(r._staff,perf ? '绩效' : '薪酬',c.render,'',r._period || month || 'all');
+          }),
           详情: detail,
           编辑: modify,
           重新计算: recalc,
@@ -319,11 +336,13 @@
     };
     if (!isSheet) register(name, config);
     else OA.handlers[name] = () => {
-      const tabs = name + ' 月度结算', state = {}, original = config();
-      const switchTab = (tab) => tab === name
+      const legacy = '试算' + name, tabs = '月度结算 ' + legacy, state = {};
+      const trial = (name === '工资单' && OA.payPeriod) || [name, legacy].includes(OA.params.get('tab'));
+      const original = config();
+      const switchTab = (tab) => tab === legacy
         ? OA.list(name,{ ...original, tabs, defaultTab:tab, switchTab, hint:'<span class="note push">原有试算记录独立展示，不计入月度结算</span>' })
         : OA.settlementUI.list(tab,tabs,switchTab,perf ? '绩效来源' : '结算明细',state);
-      switchTab(name);
+      switchTab(trial ? legacy : '月度结算');
     };
   }
 })();

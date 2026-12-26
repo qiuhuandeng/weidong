@@ -32,13 +32,15 @@
   } = OA;
   const org = OA.org,
     R = OA.records;
+  const { contracts, contractOverlaps, contractSummary, contractState } = org;
   // 脱敏证件和手机号只能辅助核对，不能据此合并档案。
-  function duplicateCredential(value, except) {
-    const key = String(value || '')
-      .trim()
-      .toUpperCase();
-    if (!key || key.includes('*')) return;
-    return org.staff().find((r) => r._id !== except && r.身份证?.trim().toUpperCase() === key);
+  const credential = value => {
+    const key = String(value || '').replace(/\s/g,'').toUpperCase();
+    return key.includes('*') ? '' : key;
+  };
+  function matches(value, except, field='身份证') {
+    const key = credential(value);
+    return key ? org.staff().filter(r => r._id !== except && credential(r[field]) === key) : [];
   }
   const staff = () => {
     const day = org.demoDays();
@@ -49,36 +51,25 @@
       紧急联系人: cycle(people, i + 4),
       联系地址: '广州市天河区',
       钱包状态: cycle(choices.钱包状态, i),
-      劳动合同: i % 4 === 1 ? '' : '劳动合同 ' + (1000 + i),
-      合同开始日期: day(i + 1, -320 - i),
-      合同结束日期: day(i + 1, 410 - i),
       社保方案: '广州社保',
       薪酬方案: cycle(choices.薪酬方案, i),
     }));
   };
   const sections = {
-    基本信息: '姓名 手机号 身份证 性别 带教人 成才部门 转正时间 银行卡号 开户银行 开户支行 银行行号',
-    社保: '社保方案 缴纳规则 基本养老保险（个人） 基本医疗保险费（个人） 失业保险费（个人） 住房公积金（个人） 其他（个人） 公司社保部分 社保起始缴纳月 社保停止缴纳月 社保账号',
-    个税信息: '报税主体 底薪免税额度 绩效免税额度',
-    工作经历: '首次参加工作时间 工作单位 工作时间 职务 离职原因 直属上级 直属上级联系方式',
-    学历信息: '毕业院校 时间 所学专业 学历',
+    基本信息: '姓名 性别 出生日期 手机号 身份证 联系地址',
+    工作信息: '转正时间 带教人 成才部门',
     紧急联系人: '紧急联系人 联系人关系 联系电话',
+    学历信息: '毕业院校 时间 所学专业 学历',
+    工作经历: '首次参加工作时间 工作单位 工作时间 职务 离职原因 直属上级 直属上级联系方式',
     家庭信息: '婚姻状况 有无子女 家庭成员姓名 家庭关系 工作单位/职务 联系方式',
-    个人材料: '身份证正面 身份证反面 学历证明 个人简历 其他材料',
-  };
-  const archive = {
-    基本信息: '姓名 手机号 性别 身份证',
-    工作信息: '部门 岗位 入职时间 转正时间 离职时间 状态 带教人',
-    个人信息: '出生日期 联系地址',
-    学历信息: sections.学历信息,
     银行卡信息: '银行卡号 开户银行 开户支行 银行行号',
-    合同信息: '有效合同状态 劳动合同 合同开始日期 合同结束日期',
-    紧急联系人: sections.紧急联系人,
-    家庭信息: sections.家庭信息,
-    个人材料: sections.个人材料,
+    个税信息: '报税主体 底薪免税额度 绩效免税额度',
+    个人材料: '身份证正面 身份证反面 学历证明 个人简历 其他材料',
+    社保: '社保方案 缴纳规则 基本养老保险（个人） 基本医疗保险费（个人） 失业保险费（个人） 住房公积金（个人） 其他（个人） 公司社保部分 社保起始缴纳月 社保停止缴纳月 社保账号',
   };
   const titles = {
     手机号: '手机',
+    紧急联系人: '联系人',
     部门: '所属部门',
     银行卡号: '银行卡',
     社保方案: '参保方案',
@@ -96,7 +87,7 @@
       性别: '性别:女|男',
       状态: '状态:员工状态',
       缴纳规则: '缴纳规则:按方案|自定义',
-      社保方案: '社保方案:广州社保|深圳社保|杭州社保|总部社保',
+      社保方案: '社保方案:档案社保方案',
       婚姻状况: '婚姻状况:未婚|已婚|其他',
       有无子女: '有无子女:有|无',
     };
@@ -111,7 +102,7 @@
   function rejoinPatch(person, next) {
     const snapshot = {};
     for (const k of split(
-      '入职时间 离职时间 部门 岗位 钉钉ID _home _posts _contracts 劳动合同 合同开始日期 合同结束日期 _salary 社保方案 _insurance'
+      '入职时间 离职时间 部门 岗位 钉钉ID _home _posts _contracts 劳动合同 合同开始日期 合同结束日期 _salary 社保方案 _insurance _tax ' + sections.个税信息
     ))
       snapshot[k] = person[k];
     return {
@@ -121,9 +112,12 @@
       _contracts: [],
       _salary: [],
       _insurance: {},
+      _tax: {},
       _units: [],
       _payment: null,
       报税主体: '',
+      底薪免税额度: '',
+      绩效免税额度: '',
       劳动合同: '',
       合同开始日期: '',
       合同结束日期: '',
@@ -134,15 +128,40 @@
       状态: '试用',
     };
   }
+  // 岗位与主体分别取自任职和当日部门映射。上次任职不按今天的组织树反推。
+  function priorJob(person) {
+    if (!person) return '';
+    const prev=R.periods(person)[0];
+    return prev ? [org.shortName(org.snapshot(),prev.co),prev.部门,prev.岗位,person.离职时间 && person.离职时间+' 离职'].filter(Boolean).join(' · ') : '';
+  }
+  function hireContext(f) {
+    const orgField=f.elements.任职组织 || f.elements.部门, day=f.elements.入职时间;
+    const output=$('.hire-company output',f), tip=$('[data-hire-tip]',f);
+    function update() {
+      const db=org.snapshot((day.value || date())+'T00:00');
+      const node=db.nodes[f.elements.任职组织 ? orgField.value : org.initialId(orgField.value,org.snapshot())];
+      const co=node?.enabled && org.corp(db,node), company=db.corp[co];
+      output.textContent=!orgField.value?'请先选择部门':!node?.enabled?'请核对部门和入职日期':
+        company?company.name:'未绑定钉钉主体';
+      tip.textContent=!orgField.value?'':!company?'请核对该部门的主体绑定，当前无法同步钉钉成员。':
+        !company.enabled || !company.cap.includes('通讯录维护')?'请在钉钉后台核实成员并补充企业授权。':
+        '本地模拟 · 入职后请核实已加入「'+company.label+'」。如有邀请，请员工接受。若智能人事显示待入职，请 HR 确认入职。';
+    }
+    orgField.addEventListener('change',update);
+    day.addEventListener('change',update);
+    update();
+  }
+  const hireCompany='<div class="field hire-company"><span class="label">钉钉主体：</span><div class="control"><output aria-live="polite"></output></div></div>';
+  const hireTip='<p class="note" data-hire-tip></p>';
   function rejoin(person, save) {
     const db = org.snapshot();
     dialog(
       '再次入职',
       org.form(
-        fields('集团人员号:view 姓名:view 离职时间:view !入职时间:date', { ...person, 入职时间: date() }) +
-          org.select('任职组织', org.orgOptions(db)) +
+        fields('集团人员号:view 姓名:view 上次任职:view !入职时间:date', { ...person, 上次任职:priorJob(person), 入职时间: date() }) +
+          org.select('任职组织', org.orgOptions(db)) + hireCompany +
           fields('!岗位 钉钉ID')
-      ) + '<p class="note">保留原档案与历史记录，新增一段任职。</p>',
+      ) + '<p class="note">沿用原档案，新增任职后请重新定薪。</p>'+hireTip,
       (v) => {
         if (v.入职时间 < person.离职时间 || v.入职时间 > date()) return org.problem('入职日期须在上次离职至今天之间');
         const latest = org.staff().find((x) => x._id === person._id);
@@ -150,6 +169,7 @@
           return org.problem('原任职已变化，请重新打开档案核对');
         const node = org.snapshot(v.入职时间 + 'T00:00').nodes[v.任职组织];
         if (!node?.enabled) return org.problem('入职时该组织尚未启用');
+        v.钉钉ID=hireMember(node.id,v.入职时间,v.钉钉ID);
         if (!checkMember(node.id,v.入职时间,v.钉钉ID,person._id)) return false;
         const candidate = linkedCandidate(person);
         const updates = candidate ? [['人才库',candidate._id,hireResult(candidate,person._id,v)]] : [];
@@ -157,7 +177,7 @@
           rejoinPatch(person, { 入职时间: v.入职时间, 岗位: v.岗位, 钉钉ID: v.钉钉ID, _home: node.id, 部门: node.name })
         ));
       },
-      { ok: '确认入职' }
+      { ok:'确认再次入职', width:860, init:hireContext }
     );
   }
   const salaryParts = split('基本工资 岗位薪资 社保补贴 加班费 城市补贴 其他薪资');
@@ -165,26 +185,39 @@
     page = OA.page,
     id = OA.params.get('id'),
     initial = OA.params.has('contract') ? '合同' : OA.params.get('tab'),
-    point = ''
+    point = '',
+    initialPeriod = page === OA.page ? OA.params.get('period') : ''
   ) {
     const db = dataset('员工档案', staff());
-    let tab =
-        {
-          在岗记录: '任职概览',
-          钉钉与出差: '假勤审批',
-          薪资: '薪酬',
-          历史薪资: '薪酬',
-          历史岗位: '任职概览',
-          基础档案: '档案',
-        }[initial] ||
-        initial ||
-        '任职概览',
-      row;
+    const primaryTabs = ['个人资料','任职经历'];
+    const personalSections = ['基本信息','紧急联系人','学历信息','工作经历','家庭信息','银行卡信息','个人材料'];
+    const personalTabs = ['入职档案','面试记录','数字资产','操作日志'];
+    const businessTabs = ['任职概况','考勤','薪酬','绩效','合同与社保'];
+    // 旧链接仍可直达合并后的栏目。
+    const target = {
+      在岗记录:'任职概况', 任职概览:'任职概况', 任职信息:'任职概况', 任职经历:'任职概况', 任职变动:'任职概况',
+      历史岗位:'任职概况', 钉钉同步:'任职概况', 假勤审批:'考勤', 钉钉与出差:'考勤',
+      薪资:'薪酬', 工资单:'薪酬', 历史薪资:'薪酬', 个税信息:'薪酬', 绩效单:'绩效',
+      合同:'合同与社保', 社保:'合同与社保', 社保信息:'合同与社保',
+    }[initial] || initial;
+    let primary = businessTabs.includes(target) ? '任职经历' : '个人资料';
+    let tab = businessTabs.includes(target) ? target : '任职概况';
+    let personal = !point && personalTabs.includes(target) ? target : '入职档案';
+    const positions = {个人资料:{},任职经历:{}};
+    let row;
+    // 表格用简称缩短重复的企业名，悬停仍可核对完整名称。
+    let brands;
+    const companyText = (value) => String(value || '—').split('、').map(name =>
+      '<span title="' + esc(name) + '">' + esc(brands.get(name) || name) + '</span>'
+    ).join('、');
     const numbered = (cols, rows, cell) =>
       table('序号 ' + cols, rows, (r, k, i) =>
-        k === '序号' ? i + 1 : (cell?.(r, k, i) ?? esc(r[k] || r[k] === 0 ? r[k] : '—'))
+        k === '序号' ? i + 1 : (cell?.(r, k, i) ??
+          (['任职主体','钉钉主体','来源主体'].includes(k) ? companyText(r[k]) :
+            esc(r[k] || r[k] === 0 ? r[k] : '—')))
       );
-    const command = (n, key) => button(n, 'link', 'data-do="' + esc(key) + '"');
+    const command = (n, key, title = '') => button(n, 'link', 'data-do="' + esc(key) + '"' +
+      (title ? ' title="' + esc(title) + '"' : ''));
     function save(module, patch, description = '编辑') {
       const log = {
         操作模块: module,
@@ -193,59 +226,59 @@
         操作人: people[0],
       };
       if (!db.change([row], { ...patch, _log: [log, ...(row._log || [])] })) return false;
-      if (['任职', '再次入职', '离职'].includes(module)) {
-        selected = 'all';
-        filter = '';
-        personal = false;
-        tab = '任职概览';
-      }
-      draw();
+      if (['任职', '再次入职', '离职'].includes(module)) resetProfile();
+      else draw();
       toast('保存成功');
       return true;
     }
+    function resetProfile() {
+      selected = '';
+      primary = '任职经历';
+      tab = '任职概况';
+      draw(true);
+    }
     function changePost() {
-      OA.transferUI.start(id, () => {
-        selected = 'all';
-        filter = '';
-        personal = false;
-        tab = '任职概览';
-        draw();
-      });
+      OA.transferUI.start(id, resetProfile);
+    }
+    // 旧档案的个税字段只归到该次入职的最后一段任职。
+    function taxValues(period) {
+      const spell = period.spell;
+      if (spell._tax) return spell._tax[period.id] || {};
+      return periods.find(s => s.spell === spell)?.id === period.id ? spell : {};
     }
     function editSection(k) {
       choices.在岗岗位 = [...new Set([...choices.岗位, row.岗位].filter(Boolean))];
+      const insurance = row._insurance?.[active?.id];
+      if (k === '社保') {
+        const plans = split('广州社保 深圳社保 杭州社保 总部社保');
+        const saved = insurance?.社保方案 || row.社保方案;
+        choices.档案社保方案 = saved && !plans.includes(saved) ? [...plans, saved] : plans;
+      }
       edit(
         '编辑' + k,
         split(sections[k]).map(spec),
-        k === '社保' ? { ...row, ...row._insurance?.[active?.id] } : row,
+        k === '社保' ? { ...row, ...insurance } :
+          k === '个税信息' && active ? taxValues(active) : row,
         (v) => {
           if (k === '个人材料') for (const n in v) if (!v[n]) delete v[n];
-          if (k === '基本信息' && duplicateCredential(v.身份证, id))
+          if (k === '基本信息' && credential(row.身份证) && !credential(v.身份证))
+            return org.problem('请保留完整证件号');
+          if (k === '基本信息' && matches(v.身份证,id).length)
             return org.problem('该证件已关联其他员工，请核验原档案');
-          if (k === '社保' && active) return save(k, { _insurance: { ...row._insurance, [active.id]: v } });
+          if (k === '基本信息') {
+            if (credential(v.身份证)) v.身份证=credential(v.身份证);
+            if (v.手机号!==row.手机号 && matches(v.手机号,id,'手机号').length)
+              return org.problem('手机号已关联其他档案，请核对集团人员号与手机号');
+          }
+          if (k === '社保' && active) return save(k, { _insurance: { ...row._insurance, [active.id]: { ...insurance, ...v } } });
+          if (k === '个税信息' && active) return save(k, { ...v, _tax: { ...row._tax, [active.id]: v } });
           return save(k, v);
         },
         { width: 860, ok: '保存' }
       );
     }
-    function contracts(spell = row) {
-      return (
-        spell._contracts ||
-        (spell.劳动合同
-          ? [
-              {
-                合同甲方主体: '贝颜',
-                合同: spell.劳动合同,
-                合同签署时间: spell.合同开始日期,
-                开始日期: spell.合同开始日期,
-                结束日期: spell.合同结束日期,
-              },
-            ]
-          : [])
-      );
-    }
     function contract(i) {
-      const list = contracts(),
+      const list = contracts(row),
         old = list[i];
       choices.可签约单位 = [...new Set([...org.unitNames('合同'), ...(old ? [old.合同甲方主体] : [])])];
       edit(
@@ -265,46 +298,61 @@
           const next = (old ? list.map((r, j) => (j === i ? v : r)) : [v, ...list]).sort((a, b) =>
             b.结束日期.localeCompare(a.结束日期)
           );
-          const latest = next[0];
           return save(
             '劳动合同',
-            {
-              _contracts: next,
-              劳动合同: latest.合同,
-              合同开始日期: latest.开始日期,
-              合同结束日期: latest.结束日期,
-              有效合同状态: latest.结束日期 < date() ? '已过期' : '已签署',
-            },
+            { _contracts: next, ...contractSummary({_contracts:next}) },
             old ? '修改' : '添加'
           );
         }
       );
     }
-    function archiveBody(readonly) {
-      return Object.entries(readonly ? archive : sections)
-        .filter(([k]) => k !== '社保')
-        .map(([k, cols]) => {
-          const content = split(cols)
-            .map((n) => {
-              const v = row[n] || '—',
-                secret = ['手机号', '身份证', '银行卡号'].includes(n) && v !== '—';
-              const value = secret
-                ? '<span data-mask>' + esc(String(v).slice(0, 2) + '****') + '</span> ' + command('显示', '显示:' + n)
-                : esc(v);
-              return '<dt>' + esc(titles[n] || n) + '</dt><dd>' + value + '</dd>';
-            })
-            .join('');
-          return (
-            '<section class="line"><div class="hstack"><h3>' +
-            k +
-            '</h3>' +
-            (readonly ? '' : command('编辑', '编辑:' + k)) +
-            '</div><dl>' +
-            content +
-            '</dl></section>'
-          );
-        })
-        .join('');
+    const confidential = new Set(['手机号', '身份证', '银行卡号']);
+    const masked = (v) => String(v).slice(0, 2) + '****';
+    function profileFields(data, cols) {
+      return '<dl class="profile-fields">' + split(cols).map((n) => {
+        const v = data[n];
+        const value = v == null || v === '' ? '<span class="profile-blank">—</span>' :
+          confidential.has(n) ? '<span data-mask>' + esc(masked(v)) + '</span> ' + command('显示', '显示:' + n) : esc(v);
+        return '<div' + (n === '组织路径' ? ' class="profile-path"' : '') + '><dt>' +
+          esc(n === '组织路径' ? '所属组织' : titles[n] || n) + '</dt><dd>' + value + '</dd></div>';
+      }).join('') + '</dl>';
+    }
+    function profileBlock(heading, body, actions = '', hint = '') {
+      return '<section class="profile-section" data-section="' + esc(heading) + '">' +
+        '<div class="profile-heading"><h3>' + esc(heading) +
+        (hint ? '<small>' + esc(hint) + '</small>' : '') + '</h3>' + actions + '</div>' + body + '</section>';
+    }
+    function personalNav() {
+      if (point) return '';
+      return '<div class="profile-nav" role="tablist" aria-label="个人资料">' +
+        personalTabs.map(name => '<button type="button" role="tab" data-personal="' + name +
+          '" aria-selected="' + (personal === name) + '">' + name + '</button>').join('') + '</div>';
+    }
+    function personalInfo() {
+      return personalSections.map(k => {
+        const filled = split(sections[k]).some(n => row[n] || row[n] === 0);
+        return profileBlock(k, filled ? profileFields(row,sections[k]) : '',
+          point ? '' : command('编辑','编辑:' + k),filled ? '' : '未填写');
+      }).join('');
+    }
+    function employmentInfo(period, editable) {
+      if (!period) return '';
+      const atPoint = point && period.id === R.at(periods,point)?.id;
+      const current = period.id === active?.id;
+      const heading = atPoint ? '查询时任职' : current ? '当前任职' :
+        period.状态 === '待入职' ? '待入职' : '历史任职';
+      const data = {
+        ...period.spell, ...period,
+        ...(atPoint ? {组织路径:row.组织路径, 岗位:row.岗位} : {}),
+        集团入职:period.spell.入职时间, 任职开始:period.开始时间, 任职结束:period.结束时间,
+      };
+      const fields = current ? '任职编号 钉钉主体 岗位 组织路径 集团入职 任职开始 ' + sections.工作信息 :
+        '任职编号 钉钉主体 岗位 组织路径 集团入职 任职开始 任职结束 结束原因';
+      const db=org.snapshot(), mapped=org.corp(db,db.nodes[period.node]);
+      const hint=current && !point && period.co && mapped!==period.co
+        ? '<p class="note">'+(mapped?'部门已绑定「'+esc(org.shortName(db,mapped))+'」，员工仍在「'+esc(org.shortName(db,period.co))+'」任职。如需转入，请办理调动。':'部门已解绑，员工原任职保留。')+'</p>' : '';
+      return profileBlock(heading,hint+profileFields(data,fields),
+        editable ? command('编辑','编辑:工作信息') : '',period.入职类型);
     }
     function payConfig() {
       const names = ['底薪', '绩效'];
@@ -350,262 +398,278 @@
         }
       );
     }
+    function salaryDetail(band) {
+      const item = band.version?.record;
+      const data = {
+        月薪标准: band.rate == null ? '待定薪' : '¥' + band.rate.toFixed(2),
+        标准来源: band.source,
+        本段生效: band.from.replace('T',' '),
+        截止时间: band.to?.replace('T',' ') || '长期有效',
+      };
+      if (item) Object.assign(data, {
+        定薪主体: band.origin?.钉钉主体, 定薪岗位: item.岗位, 原生效时间: band.version.from.replace('T',' '),
+        薪资类型: item.薪资类型 || item.薪资标准依据, 操作说明: item.操作说明, 操作人: item.操作人,
+      });
+      return dialog('薪资标准详情', info(data) + (item ?
+        '<h3>月薪构成</h3>' + info(item,salaryParts) : ''), null, {width:860});
+    }
     function salaryEdit(i) {
-      const list = row._salary || [],
-        old = list[i];
-      edit(
-        '薪资标准依据',
-        [
-          '!岗位',
-          '!薪资类型:按岗位|自定义',
-          '!薪资合计:number',
-          '#薪资标准结构',
-          ...salaryParts.map((k) => k + ':number'),
-          '!生效日期:date',
-          '失效日期:date',
-          '!操作说明:area',
-        ],
-        old || {
-          岗位: row.岗位,
-          薪资类型: '按岗位',
-          生效日期: date(),
-          基本工资: 3200,
-          岗位薪资: 2100,
-          社保补贴: 500,
-          加班费: 200,
-          其他薪资: 100,
-          薪资合计: 6100,
-        },
-        (v) => {
-          if (v.失效日期 && v.失效日期 < v.生效日期) {
-            toast('请检查生效日期与失效日期', true);
-            return false;
+      const list = row._salary || [], old = list[i];
+      const current = R.at(lookup.salary,org.now());
+      const values = old || {
+        ...current?.version?.record, 岗位:row.岗位, 薪资类型:'自定义',
+        生效日期:current?.rate == null ? current?.from.slice(0,10) || date() : date(),
+        失效日期:'', 操作说明:'', 薪资合计:current?.rate ?? '',
+        基本工资:current?.version?.record.基本工资 ?? current?.rate ?? '',
+      };
+      const cents = v => Math.round(Number(v || 0) * 100);
+      const sum = v => salaryParts.reduce((s,k) => s + cents(v[k]),0);
+      const title = old ? '修改薪资标准' : current?.rate == null ? '定薪' : '调薪';
+      edit(title, [
+        '岗位:view','!薪资类型:按岗位|自定义','!生效日期:date','失效日期:date',
+        '#月薪构成','!薪资合计:number', ...salaryParts.map(k => k + ':number'), '!操作说明:area',
+      ], values, (v) => {
+        const latest = db.all().find(x => x._id === id);
+        if (!latest || R.periods(latest).find(x => x.状态 === '在职')?.id !== active.id ||
+            JSON.stringify(latest._salary || []) !== JSON.stringify(list))
+          return org.problem('任职或薪资已更新，请重新打开档案');
+        if (v.失效日期 && v.失效日期 < v.生效日期) return org.problem('失效日期不能早于生效日期');
+        if (v.生效日期 < active.from.slice(0,10)) return org.problem('生效日期早于本段任职');
+        const at = v.生效日期 === active.from.slice(0,10) ? active.from : v.生效日期 + 'T00:00';
+        if (org.salaryVersions(row,periods).some(x => x.index !== i && x.from === at))
+          return org.problem(v.生效日期 < date() ? '当天已有历史标准，请选择新的生效日期' : '当天已有薪资标准，请在对应记录上修改');
+        if (['薪资合计',...salaryParts].some(k => {
+          const amount = cents(v[k]);
+          return !Number.isSafeInteger(amount) || amount < 0 || amount / 100 !== Number(v[k] || 0);
+        })) return org.problem('薪资金额须为非负数，最多保留两位小数');
+        if (cents(v.薪资合计) !== sum(v)) return org.problem('薪资合计低于其他分项合计，请先调整分项金额');
+        const item = {
+          ...v, 岗位:active.jobs.findLast(job => job.生效时间 <= at.replace('T',' '))?.岗位 || row.岗位,
+          _period:active.id, _effectiveAt:at,
+          类型:v.薪资类型, 薪资标准依据:v.薪资类型, '薪资标准(合计)':v.薪资合计,
+          创建时间:date(), 操作人:people[0],
+        };
+        return save('薪资', { _salary:old ? list.map((r,j) => j === i ? item : r) : [item,...list] },
+          v.生效日期 + ' 起月薪 ¥' + Number(v.薪资合计).toFixed(2) + '，' + (old ? '修改' : '新增'));
+      }, {
+        width:860, ok:'确认',
+        after:'<p class="muted">修改合计时，差额计入基本工资。新标准从生效日开始计算，已封账的工资单保持不变。</p>',
+        init(f) {
+          const fields = f.elements;
+          for (const key of ['薪资合计',...salaryParts]) {
+            fields[key].step = '0.01';
+            fields[key].min = '0';
           }
-          if (v.生效日期 < active.from.slice(0, 10)) return org.problem('生效日期早于本段任职');
-          const item = {
-            ...v,
-            _period: active.id,
-            类型: v.薪资类型,
-            薪资标准依据: v.薪资类型,
-            '薪资标准(合计)': v.薪资合计,
-            创建时间: date(),
-            操作人: people[0],
+          fields.生效日期.min = active.from.slice(0,10);
+          for (const k of salaryParts) fields[k].oninput = () => {
+            fields.薪资合计.value = (sum(Object.fromEntries(new FormData(f))) / 100).toFixed(2);
           };
-          return save(
-            '薪资',
-            { _salary: old ? list.map((r, j) => (j === i ? item : r)) : [item, ...list] },
-            old ? '修改' : '新增'
-          );
+          fields.薪资合计.oninput = () => {
+            const rest = sum(Object.fromEntries(new FormData(f))) - cents(fields.基本工资.value);
+            fields.基本工资.value = (Math.max(0,cents(fields.薪资合计.value) - rest) / 100).toFixed(2);
+          };
         },
-        {
-          width: 860,
-          ok: '确认',
-          init(f) {
-            for (const k of salaryParts)
-              f.elements[k].oninput = () =>
-                (f.elements.薪资合计.value = salaryParts.reduce((sum, key) => sum + Number(f.elements[key].value), 0));
-          },
-        }
-      );
+      });
     }
     const accounts = () =>
       row._accounts ||
       (row.业务账号 ? [{ 业务系统名称: row.业务系统, 业务系统账号: row.业务账号, 状态: row.账号状态 }] : []);
-    const businessTabs = ['任职概览', '考勤', '薪酬', '合同', '社保', '绩效', '假勤审批', '钉钉同步'];
-    const personalTabs = ['档案', '面试记录', '操作日志', '数字资产'];
-    let selected = point ? '' : 'all',
-      filter = '',
-      periods = [],
-      subset = [],
-      active,
-      lookup = [],
-      personal = false;
-    function entryTable(cols, data, fn) {
-      lookup = data;
+    let selected = '', periods = [], subset = [], active;
+    function entryPeriod() {
+      if (/^\d{4}-\d{2}$/.test(initialPeriod)) {
+        return R.owner(periods,{},initialPeriod)?.id || '';
+      }
+      if (initialPeriod) return initialPeriod;
+      if (initial === '合同') {
+        const summary = contractSummary(row);
+        const latest = contracts(row).find(c => c.合同 === summary.劳动合同 && c.开始日期 === summary.合同开始日期);
+        if (latest) return periods.find(s => s.spell === row && contractOverlaps(s,latest))?.id || '';
+      }
+      return '';
+    }
+    let memberOpen = initial === '钉钉同步';
+    const syncTitle = '钉钉成员信息';
+    const lookup = {};
+    // 多种表格可同时显示，各自只查找当前展示的行。
+    function entryTable(key, cols, data, fn) {
+      lookup[key] = data;
       return numbered(cols, data, fn);
     }
     function records() {
       const editable = !point && row._active && subset.some((x) => x.id === active?.id);
       const includes = (id) => subset.some((x) => x.id === id);
-      const dated = (data, when) =>
+      const full = periods.length === 1;
+      const scopedRows = (data, when) =>
         data
           .map((x) => {
-            const day = (when(x) || '').slice(0, 10);
-            const eligible =
-              day.length === 7
-                ? periods.filter((p) => p.from.slice(0, 7) <= day && (!p.to || p.to.slice(0, 7) >= day))
-                : [];
-            const item = x._period
-              ? periods.find((s) => s.id === x._period)
-              : day.length === 7
-                ? eligible.length === 1
-                  ? eligible[0]
-                  : null
-                : R.at(periods, day + 'T' + (x.开始时间 || '12:00'));
-            return { ...x, _period: item?.id, 钉钉主体: item?.钉钉主体 || '待核对', 任职编号: item?.id || '待核对' };
+            const item = R.owner(periods,x,when(x));
+            return { ...x, _period:item?.id, 钉钉主体:item?.钉钉主体 || '待核对', 任职编号:item?.id || x._period || x.任职编号 || '待核对' };
           })
-          .filter((x) => includes(x._period) || (!x._period && selected === 'all' && !filter));
-      const fixture =
-        row._id === '27'
-          ? [
-              ['2023-06-12', 4800, 91, 320],
-              ['2024-06-10', 6150, 94, 388],
-              [org.demoDays()(id, -5), 7380, 96, 412],
-            ]
-          : [];
-      const summary = selected === 'all' ? '共 ' + subset.length + ' 段任职' : subset[0]?.钉钉主体 || '';
+          .filter(x => full || includes(x._period));
       const head = (name, ops = '') => '<div class="toolbar"><h3>' + esc(name) + '</h3>' + ops + '</div>';
-      const tickets = OA.transfers.orders(row).filter((r) =>
-        !point && (includes(r.from.period) || includes(r.to.period))
-      );
-      const orderTable = () => !tickets.length ? '' : head('调动单') + numbered(
-        '调动单号 生效时间 原主体 转入主体 任职状态 同步状态 操作',
-        tickets.map((r) => ({
-          调动单号: r.id, 生效时间: OA.transfers.stamp(r.at), 原主体: r.from.corp,
-          转入主体: r.to.corp, 任职状态: r.stage, 同步状态: r.sync,
-        })),
-        (r, k) => k === '操作' ? command('详情', '调动单:' + r.调动单号) :
-          k.endsWith('状态') ? status(r[k]) : undefined
-      );
-      if (tab === '任职概览') {
-        const list = numbered('钉钉主体 入职类型 开始时间 结束时间 部门 岗位 状态 操作', subset, (r, k) =>
-          k === '操作' ? command('详情', '期间:' + r.id) : k === '状态' ? status(r.状态) : undefined
+      const stacked = (main, sub) => esc(main || '—') + (sub ? '<small class="profile-sub">' + companyText(sub) + '</small>' : '');
+      if (tab === '任职概况') {
+        const tickets = OA.transfers.orders(row).filter(r =>
+          !point && (includes(r.from.period) || includes(r.to.period))
         );
-        const events = subset
-          .flatMap((s) => s.jobs.map((j) => ({ ...j, 钉钉主体: s.钉钉主体 })))
-          .sort((a, b) => b.生效时间.localeCompare(a.生效时间));
-        return (
-          head('任职记录 · ' + summary) +
-          list +
-          orderTable() +
-          head('组织与岗位变更') +
-          numbered('生效时间 钉钉主体 组织路径 岗位', events)
+        // 有调动单时以单据为准，旧档案只补充没有对应单据的调动。
+        const moves = tickets.map(r => ({
+          id:r.id, 生效时间:OA.transfers.stamp(r.at), 调动前:r.from, 调动后:r.to,
+          办理进度:OA.transferUI.progress(r), planned:!OA.transfers.applied(r),
+        }));
+        for (const s of subset) {
+          const position = j => ({ node:j.node, name:j.部门, job:j.岗位, path:j.组织路径, co:s.co, corp:s.钉钉主体 });
+          for (const {from,to} of R.jobChanges(s)) {
+            if (tickets.some(r => OA.transfers.applied(r) && r.from.period === s.id &&
+              OA.transfers.stamp(r.at) === to.生效时间)) continue;
+            moves.push({生效时间:to.生效时间, 调动前:position(from), 调动后:position(to), 办理进度:'已生效'});
+          }
+        }
+        moves.sort((a,b) => b.生效时间.localeCompare(a.生效时间));
+        const changes = !moves.length ? '' : head('调动记录') + numbered(
+          '生效时间 调动前 调动后 办理进度' + (tickets.length ? ' 操作' : ''),moves,(r,k) => {
+            if (k === '操作') return r.id ? command('详情','调动单:' + r.id) : '—';
+            if (k === '办理进度') return status(r[k]);
+            if (k === '生效时间' && r.planned) return stacked(r[k],'计划时间');
+            if (k === '调动前' || k === '调动后') {
+              const x = r[k], showCorp = r.调动前.co !== r.调动后.co;
+              const namesake = r.调动前.node !== r.调动后.node && r.调动前.name === r.调动后.name;
+              const dept = namesake && x.path ? x.path : x.name;
+              return '<span class="profile-org" title="' + esc(x.path || x.name) + '">' +
+                stacked([dept,x.job].filter(Boolean).join(' · '),showCorp && OA.transferUI.companyName(x)) + '</span>';
+            }
+          }
         );
+        const when=point || org.now(), db=org.snapshot(when);
+        const accounts=R.memberships(row,periods).filter(x=>x.from<=when && (!point || !x.pending)).map(x=>({
+          钉钉主体:org.shortName(db,x.co),企业用户ID:x.uid || '—',用途:x.purpose,
+          成员状态:x.state || (x.to && x.to<=when?(x.converted?'转为正式任职':'已移出'):x.pendingExit && x.workEnd<=when?'待移出':x.uid && x.uid!=='待加入'?'已加入':'待核实'),
+          生效时间:x.from.replace('T',' '),结束时间:x.to && x.to<=when?x.to.replace('T',' '):'—',
+        }));
+        const members = '<details class="profile-members"' + (memberOpen ? ' open' : '') +
+          '><summary>' + OA.icon('down') + syncTitle + '</summary>' +
+          numbered('钉钉主体 企业用户ID 用途 成员状态 生效时间 结束时间',accounts) +
+          head('本段任职同步记录') + numbered('时间 企业用户ID 操作 同步结果',
+            R.ledger(row).filter(r => includes(r.任职编号))) +
+          '</details>';
+        return employmentInfo(subset[0],editable) + changes + members;
       }
       if (tab === '考勤') {
-        const daily = R.daily(R.raw().filter((x) => x._staff === id));
-        const rows = selected === 'all' && !filter ? daily : daily.map((r) => OA.worktime.project(r, includes)).filter(Boolean);
+        const daily = R.daily(R.raw().filter((x) => x._staff === id)).sort((a,b) => b.日期.localeCompare(a.日期));
+        const rows = full ? daily : daily.map((r) => OA.worktime.project(r, includes)).filter(Boolean);
+        const approvals = scopedRows(R.approvals().filter(x => x._staff === id), x => x.日期 + (x.开始时间 ? 'T' + x.开始时间 : ''))
+          .sort((a,b) => b.日期.localeCompare(a.日期));
+        const approvalCell = (r,k,i) => {
+          if (k === '任职主体') return companyText(r.钉钉主体);
+          if (k === '审批主体') return companyText(r.来源主体);
+          if (k === '申请内容') {
+            if (r.补卡方向) return esc(r.补卡方向 + ' ' + r.补卡时间);
+            return stacked([r.开始时间,r.结束时间].filter(Boolean).join('–'),[r.目的地,r.时长].filter(Boolean).join(' · '));
+          }
+          if (k === '类型') return stacked(r.类型,r.子类型);
+          if (k === '状态') return r.状态 === '已撤销' ? '<span class="muted">已撤销</span>' : status(r.状态);
+          if (k === '操作') return command('详情','审批:' + i);
+        };
         return (
-          head('每日考勤 · ' + rows.length + ' 天') +
-          entryTable(
-            '日期 任职主体 上班打卡时间 上班来源 下班打卡时间 下班来源 归集方式 打卡结果 核对状态 可计薪(分钟) 操作',
+          head('每日考勤 · ' + rows.length + ' 天','<span class="note">每人每天一条，跨夜班归起班日。计薪时间按班段相加，不含班间空档。</span>') +
+          entryTable('卡',
+            '日期 任职主体 上班打卡 下班打卡 打卡结果 核对状态 可计薪(分钟) 操作',
             rows,
-            (r, k, i) => (k === '操作' ? command('归集明细', '卡:' + i) : undefined)
-          )
+            (r, k, i) => k === '操作' ? command('明细', '卡:' + i) :
+              k === '上班打卡' ? stacked(r.上班打卡时间,r.上班来源) :
+              k === '下班打卡' ? stacked(r.下班打卡时间,r.下班来源) :
+              k === '打卡结果' ? stacked(r.打卡结果,r.归集方式) :
+              k === '核对状态' ? status(r.核对状态) : undefined
+          ) + head('假勤审批','<span class="note">审批在钉钉办理，OA 按审批单展示同步结果。</span>') +
+          entryTable('审批','日期 任职主体 审批主体 审批单号 类型 申请内容 状态 操作', approvals, approvalCell)
         );
       }
-      if (tab === '假勤审批') {
-        const rows = dated(
-          R.approvals().filter((x) => x._staff === id),
-          (x) => x.日期
-        );
-        return (
-          head('钉钉审批记录') +
-          entryTable('日期 钉钉主体 来源主体 审批单号 类型 目的地 时长 状态 操作', rows, (r, k, i) =>
-            k === '操作' ? command('详情', '审批:' + i) : undefined
-          )
-        );
-      }
-      if (tab === '钉钉同步') {
-        return (
-          head('企业成员身份') +
-          numbered('钉钉主体 企业用户ID 任职编号 状态', subset) +
-          orderTable() +
-          head('成员同步记录') +
-          numbered(
-            '时间 钉钉主体 操作 任职编号 同步结果',
-            R.ledger(row).filter((r) => includes(r.任职编号))
-          )
-        );
-      }
+      const history = R.history(row,periods,!!point);
+      const warning = history.unsaved ? '<p class="note">历史记录未能保存到本机，本次仅供查看。</p>' : '';
       if (tab === '薪酬') {
-        const history = Object.values(read('rows.工资记录', {})).filter((r) => r && r._staff === id);
-        const wages = dated(
-          [...history, ...fixture.map(([d, v]) => ({ 发薪时间: d, 实发工资: v, 来源: '示例工资单' }))],
-          (x) => x.发薪时间
-        );
-        const standards = dated(
-          [...(row._past || []), row].flatMap((spell) =>
-            (spell._salary || []).map((s, i) => ({ ...s, index: spell === row ? i : -1 }))
-          ),
-          (x) => x.生效日期
-        );
+        const wages = scopedRows(history.wages,x => x.发薪时间).sort((a,b) => b.发薪时间.localeCompare(a.发薪时间));
+        const total = wages.reduce((sum,w) => sum + Math.round(w.实发工资 * 100),0);
+        const when = point || org.now();
+        const standards = subset.flatMap(p => R.salaryBands(row,periods,p)).reverse();
+        lookup.salary = standards;
+        const current = R.at(standards,when);
+        const standardTable = head('薪资标准', editable ?
+          command(current?.rate == null ? '定薪' : '调薪','薪资') + command('支付方式','支付') : '') +
+          numbered('月薪标准 标准来源 本段生效 截止时间 状态 操作', standards, (r,k,i) => {
+            if (k === '月薪标准') return r.rate == null ? '—' : '<b>¥' + r.rate.toFixed(2) + '</b>';
+            if (k === '标准来源') return r.rate == null ? '—' : esc(r.source);
+            if (k === '本段生效') return esc(r.from.replace('T',' '));
+            if (k === '截止时间') return esc(r.to?.replace('T',' ') || '—');
+            if (k === '状态') return status(r.to && r.to <= when ? '已结束' : r.rate == null ? '待定薪' :
+              r.from > when ? '待生效' : '生效中');
+            if (k === '操作') {
+              const canEdit = editable && r.version && !r.inherited && r.from.slice(0,10) >= date();
+              return command('详情','标准详情:' + i) + (canEdit ? command('修改','薪资:' + r.version.index) : '');
+            }
+          });
+        const taxes = subset.map(s => {
+          const saved = taxValues(s);
+          return {钉钉主体:s.钉钉主体,任职编号:s.id,报税主体:saved.报税主体,底薪免税额度:saved.底薪免税额度,绩效免税额度:saved.绩效免税额度};
+        });
         return (
-          (point ? '' : OA.settlementUI.profile(id,tab,includes,selected === 'all' && !filter)) +
-          head('历史工资记录 · 实发合计 ¥' + wages.reduce((acc, w) => acc + (Number(w.实发工资) || 0), 0).toFixed(2)) +
-          numbered('发薪时间 钉钉主体 任职编号 实发工资', wages) +
-          head('薪资标准', editable ? command('新增薪资', '薪资') + command('支付方式配置', '支付') : '') +
-          numbered('钉钉主体 岗位 薪资标准依据 薪资标准(合计) 生效日期 失效日期 操作', standards, (r, k) =>
-            k === '操作' && editable && r.index >= 0 && r._period === active.id
-              ? command('修改', '薪资:' + r.index)
-              : undefined
-          ) +
-          (editable && row._payment ? info(row._payment) : '')
+          warning + '<section class="profile-section">' + standardTable + '</section>' +
+          (point ? '' : OA.settlementUI.profile(id,tab,includes,full)) +
+          head('历史实发', '<span class="profile-total">实发合计 <b>¥' + (total / 100).toFixed(2) + '</b></span>') +
+          numbered('发薪时间 钉钉主体 任职编号 实发工资', wages, (r,k) =>
+            k === '实发工资' ? Number(r[k]).toFixed(2) : undefined) +
+          (editable && row._payment ? info(row._payment) : '') +
+          head('个税信息', editable ? command('编辑','编辑:个税信息') : '') +
+          numbered('钉钉主体 任职编号 报税主体 底薪免税额度 绩效免税额度',taxes)
         );
       }
-      if (tab === '合同') {
+      if (tab === '合同与社保') {
         const items = [];
         for (const spell of new Set(subset.map((s) => s.spell))) {
           contracts(spell).forEach((c, i) => {
-            const ranges = subset.filter(
-              (s) => s.spell === spell && c.开始日期 + 'T00:00' < (s.to || '9999') && c.结束日期 + 'T23:59' >= s.from
-            );
+            const ranges = subset.filter(s => s.spell === spell && contractOverlaps(s,c));
             if (!ranges.length) return;
             items.push({
               ...c,
+              合同状态: contractState(c,point ? point.slice(0,10) : date()),
               钉钉主体: [...new Set(ranges.map((x) => x.钉钉主体))].join('、'),
               index: spell === row ? i : -1,
-              有效期: c.开始日期 + ' 至 ' + c.结束日期,
+              有效期: (c.开始日期 || '—') + ' 至 ' + (c.结束日期 || '长期'),
               任职编号: ranges.map((x) => x.id).join('、'),
               可编辑: editable && ranges.some((x) => x.id === active.id),
             });
           });
         }
-        return (
-          head('劳动合同', editable ? command('添加合同', '合同') : '') +
-          entryTable('钉钉主体 合同甲方主体 合同 合同签署时间 有效期 操作', items, (r, k, i) =>
-            k === '操作'
-              ? command('详情', '合同详情:' + i) + (r.可编辑 ? command('编辑', '合同:' + r.index) : '')
-              : undefined
-          )
-        );
-      }
-      if (tab === '社保') {
-        const contributions = dated(
-          fixture.map(([d, , , value]) => ({ 缴纳日期: d, 个人缴纳: value, 方案: '广州社保' })),
-          (r) => r.缴纳日期
-        );
         const plans = subset.map((s) => ({
           钉钉主体: s.钉钉主体,
           任职编号: s.id,
           社保方案: s.spell._insurance?.[s.id]?.社保方案 || s.spell.社保方案 || '待配置',
         }));
         return (
-          head('参保信息', editable ? command('编辑当前社保', '编辑:社保') : '') +
-          numbered('钉钉主体 任职编号 社保方案', plans) +
-          head('缴纳记录') +
-          numbered('缴纳日期 钉钉主体 任职编号 方案 个人缴纳', contributions)
+          warning + head('劳动合同', editable ? command('新增', '合同') : '') +
+          entryTable('合同详情','合同 钉钉主体 合同甲方主体 合同签署时间 有效期 合同状态 操作', items, (r, k, i) =>
+            k === '合同状态' ? status(r[k]) : k === '操作'
+              ? command('详情', '合同详情:' + i) + (r.可编辑 ? command('编辑', '合同:' + r.index) : '')
+              : undefined
+          ) +
+          head('参保信息', editable ? command('编辑', '编辑:社保') : '') +
+          numbered('钉钉主体 任职编号 社保方案', plans)
         );
       }
       if (tab === '绩效') {
-        const rows = dated(
-          fixture.map(([d, , score]) => ({ 考核日期: d, 考核项目: '月度服务考核', 绩效得分: score })),
-          (x) => x.考核日期
-        );
-        return (point ? '' : OA.settlementUI.profile(id,tab,includes,selected === 'all' && !filter)) +
-          head('绩效记录') + numbered('考核日期 钉钉主体 任职编号 考核项目 绩效得分', rows);
+        const rows = scopedRows(history.scores,x => x.考核日期);
+        return warning + (point ? '' : OA.settlementUI.profile(id,tab,includes,full)) +
+          head('绩效考核') + numbered('考核日期 钉钉主体 任职编号 考核项目 绩效得分', rows);
       }
     }
     function content() {
-      if (!personal) return records();
-      switch (tab) {
-        case '档案':
-          return archiveBody(!!point);
+      if (primary === '任职经历') return records();
+      const title = '<div class="toolbar"><h3>' + esc(personal) + '</h3></div>';
+      switch (personal) {
         case '操作日志':
-          return numbered('操作模块 操作内容 操作时间 操作人', row._log || []);
+          return title + numbered('操作时间 操作人 操作模块 操作内容', row._log || []);
         case '面试记录':
-          return numbered(
-            '姓名 邀约时间 面试时间 面试岗位 简历 招聘者 状态 跟进情况 入职时间 离职时间',
+          return title + numbered(
+            '邀约时间 面试时间 面试岗位 简历 招聘者 状态 跟进情况 入职时间 离职时间',
             Object.values(read('rows.人才库', {}))
               .filter((r) => r && r._staff === id)
               .map((r) => ({
@@ -618,22 +682,73 @@
           );
         case '数字资产':
           return (
-            '<div class="tools">' +
-            button('开通账号', 'primary', 'data-do="开通"') +
+            '<div class="toolbar"><h3>数字资产</h3>' +
+            button('开通', 'primary', 'data-do="开通" title="开通账号"') +
             '</div>' +
             numbered('业务系统名称 业务系统账号 状态 创建时间 操作人 操作', accounts(), (r, k, i) =>
               k === '操作' ? command(r.状态 === '启用' ? '禁用' : '启用', '账号:' + i) : undefined
             )
           );
+        default:
+          return personalInfo();
       }
     }
-    function draw() {
+    // 同一主体可有多段任职，始终按任职编号切换。
+    function spellList(view) {
+      if (periods.length < 2) return '';
+      const choice = (key, label, title) =>
+        '<button type="button" role="tab" data-spell="' + esc(key) + '" aria-selected="' + (key === selected) +
+        '" title="' + esc(title) + '">' + label + '</button>';
+      const items = periods.map(s => {
+        const company = view.corp[s.co]?.label || s.钉钉主体;
+        const label = [company,s.部门].filter(Boolean).join(' · ');
+        return choice(s.id,
+          '<strong>' + esc(label) + '</strong><span class="period-state" data-state="' + esc(s.状态) + '">' +
+          esc(s.状态) + '</span><small>' +
+          esc(s.from.slice(0,10) + (s.to ? ' 至 ' + s.to.slice(0,10) : ' 至今')) + '</small>',
+          [s.钉钉主体,s.组织路径,s.开始时间 + (s.to ? ' 至 ' + s.结束时间 : ' 至今')].join(' · '));
+      }).join('');
+      return '<div class="spell-tabs" role="tablist" aria-label="任职记录">' + items + '</div>';
+    }
+    function identity(responsible, scoped) {
+      const canAct = !scoped || selected === (active || periods[0])?.id;
+      const actions = point ? '<span class="note">历史查询 · 只读</span>' : !canAct ? '' :
+        row._active ? button('调动','','data-do="任职"') + button('离职','','data-do="离职"') :
+        row.状态 === '离职' ? button('返聘','primary','data-do="返聘" title="再次入职"') : '';
+      const role = [brands.get(row.在岗主体),row.部门,row.岗位].filter(Boolean).join(' · ');
+      const roleLabel = point ? '查询时任职' : row._active ? '当前任职' : row.状态 === '待入职' ? '拟入职' : '最近任职';
+      return '<div class="staff-identity"><span class="profile-avatar" aria-hidden="true">' +
+        esc(Array.from(row.姓名 || '员')[0]) + '</span><div class="profile-person"><div class="profile-name"><h2>' +
+        esc(row.姓名) + '</h2><span>' + esc(row.集团人员号) + '</span>' + status(row.状态) + '</div>' +
+        '<div class="staff-meta" title="' + esc([row.在岗主体,row.组织路径].join(' · ')) + '">' +
+        '<div><small>' + roleLabel + '</small>' + esc(role || '—') + '</div>' +
+        (responsible.length ? '<span>负责组织　' + esc(responsible.join('、')) + '</span>' : '') +
+        '</div></div>' + actions + '</div>';
+    }
+    const initialAnchor = {假勤审批:'假勤审批',钉钉与出差:'假勤审批',社保:'参保信息',社保信息:'参保信息',个税信息:'个税信息',
+      钉钉同步:syncTitle,历史岗位:'调动记录',任职变动:'调动记录'}[initial];
+    function locate(pane, node) {
+      if (!node) return;
+      const offset = node.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      pane.scrollTop += offset - parseFloat(getComputedStyle(pane).paddingTop);
+    }
+    function draw(resetScroll = false) {
+      const previous = page.querySelector('.staff-profile');
+      if (previous) {
+        const nav = previous.querySelector('.profile-nav,.spell-tabs');
+        positions[previous.dataset.primary] = {
+          top:previous.querySelector('.staff-content').scrollTop,
+          tables:[...previous.querySelectorAll('.staff-content .grid')].map(el => el.scrollLeft),
+          navTop:nav?.scrollTop, navLeft:nav?.scrollLeft,
+        };
+      }
       const original = db.all().find((x) => x._id === id);
       if (!original) {
         page.innerHTML = '<section class="panel padded">未找到员工档案</section>';
         return;
       }
       const view = org.snapshot(point || org.now());
+      brands = new Map(Object.values(view.corp).map(c => [c.name,c.label]));
       row = org.present(original, view);
       periods = R.periods(point ? original : row);
       const responsible = org.responsibleNodes(view, row).map((node) =>
@@ -642,134 +757,90 @@
           : node.name
       );
       active = periods.find((p) => p.状态 === '在职');
-      if (!selected) selected = R.at(periods, point)?.id || 'all';
-      if (!periods.some((p) => p.id === selected)) selected = 'all';
-      const shown = periods.filter((p) => !filter || p.co === filter);
-      subset = selected === 'all' ? shown : shown.filter((p) => p.id === selected);
-      const present = active || periods[0];
-      const canAct = personal || (!filter && selected === 'all') || subset.some((s) => s.id === active?.id);
-      const profileHeader =
-        '<div class="toolbar staff-identity"><div><h2>' +
-        esc(row.姓名) +
-        '</h2><span>' +
-        esc(row.集团人员号) +
-        '</span>' +
-        status(row.状态) +
-        '</div>' +
-        (point
-          ? '<span class="note">历史查询 · 只读</span>'
-          : (!personal ? button('个人资料', '', 'data-do="个人"') : '') +
-            (!canAct
-              ? ''
-              : row._active
-                ? button('调动', '', 'data-do="任职"') + button('办理离职', '', 'data-do="离职"')
-                : row.状态 === '离职'
-                  ? button('再次入职', 'primary', 'data-do="返聘"')
-                  : '')) +
-        (personal ? button('返回任职', '', 'data-do="任职页"') : '') +
-        '</div>';
-      const job = point
-        ? ['查询时任职', row.在岗主体, row.组织路径, row.岗位]
-        : present && [active ? '当前任职' : '最近任职', present.钉钉主体, present.组织路径, present.岗位];
-      const heading =
-        (job ? '<div class="staff-meta">' + esc(job[0] + '　' + job.slice(1).join('　·　')) + '</div>' : '') +
-        (responsible.length ? '<div class="staff-meta">负责组织　' + esc(responsible.join('、')) + '</div>' : '');
-      const options = [...new Map(periods.map((s) => [s.co, s.钉钉主体]))];
-      const tabs =
-        '<div class="spell-row"><div class="spell-tabs" role="tablist" aria-label="任职记录">' +
-        [{ id: 'all', 钉钉主体: '全部任职' }, ...shown]
-          .map(
-            (s) =>
-              '<button type="button" role="tab" data-spell="' +
-              esc(s.id) +
-              '" aria-selected="' +
-              (selected === s.id) +
-              '"><strong>' +
-              esc(s.钉钉主体) +
-              '</strong>' +
-              (s.from ? status(s.状态) : '') +
-              '<small>' +
-              esc(
-                s.from
-                  ? s.from.slice(0, 10) + ' 至 ' + (s.to ? s.to.slice(0, 10) : '今')
-                  : '共 ' + shown.length + ' 段记录'
-              ) +
-              '</small></button>'
-          )
-          .join('') +
-        '</div>' +
-        org.select('筛选主体', options, filter, '全部主体', false) +
-        '</div>';
-      page.innerHTML =
-        '<div class="staff-profile"><section class="panel">' +
-        profileHeader +
-        heading +
-        (personal ? '' : tabs) +
-        tabBar(personal ? personalTabs : businessTabs, tab) +
-        '</section><section class="panel padded staff-content">' +
-        content() +
-        '</section></div>';
-      page.querySelector('[data-spell][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (!previous) selected = entryPeriod();
+      // 旧链接和跨任职入口未指定有效任职时，选中当前或最近一段。
+      const period = periods.find(p => p.id === selected) || (point && R.at(periods,point)) || active || periods[0];
+      selected = period?.id || '';
+      subset = period ? [period] : [];
+      const employment = primary === '任职经历';
+      const list = employment ? spellList(view) : personalNav();
+      page.innerHTML = '<div class="staff-profile panel" data-primary="' + primary + '">' +
+        identity(responsible,employment) + tabBar(primaryTabs,primary) +
+        '<div class="profile-body">' + list + '<div class="profile-main">' +
+        (employment ? tabBar(businessTabs,tab,'business') : '') +
+        '<section class="staff-content" aria-label="' + esc(employment ? tab : personal) +
+        '">' + content() + '</section></div></div></div>';
       if (!point) OA.transfers.watch(page.querySelector('.staff-profile'), draw);
-      const selector = page.querySelector('[name="筛选主体"]');
-      if (selector)
-        selector.onchange = () => {
-          filter = selector.value;
-          selected = 'all';
-          draw();
+      const members = page.querySelector('.profile-members');
+      if (members) members.ontoggle = () => { memberOpen = members.open; };
+      const pane = page.querySelector('.staff-content');
+      const nav = page.querySelector('.profile-nav,.spell-tabs');
+      const pos = positions[primary];
+      if (nav) {
+        nav.scrollTop = pos.navTop || 0;
+        nav.scrollLeft = pos.navLeft || 0;
+      }
+      if (!resetScroll) {
+        pane.scrollTop = pos.top || 0;
+        pane.querySelectorAll('.grid').forEach((el,i) => { el.scrollLeft = pos.tables?.[i] || 0; });
+      }
+      if (!previous && personalSections.includes(target)) {
+        locate(pane,pane.querySelector('[data-section="' + target + '"]'));
+      } else if (!previous && initialAnchor) {
+        const anchor = [...pane.querySelectorAll('h3,summary')].find(el => el.textContent === initialAnchor);
+        locate(pane,anchor);
+      }
+      page.querySelector('.profile-main [aria-selected="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (resetScroll || !previous)
+        nav?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+      for (const bar of page.querySelectorAll('[role="tablist"]')) {
+        if (bar === nav) bar.setAttribute('aria-orientation',getComputedStyle(bar).display === 'flex' ? 'horizontal' : 'vertical');
+        else bar.setAttribute('aria-label',bar.closest('.profile-main') ? '任职业务' : '档案分类');
+        const buttons = [...bar.querySelectorAll('[role="tab"]')];
+        for (const b of buttons) b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
+        bar.onkeydown = e => {
+          const keys = bar === nav && getComputedStyle(bar).display !== 'flex' ? ['ArrowUp','ArrowDown'] : ['ArrowLeft','ArrowRight'];
+          if (!keys.includes(e.key)) return;
+          e.preventDefault();
+          const index = buttons.indexOf(e.target) + (e.key === keys[0] ? -1 : 1);
+          chooseTab(buttons[(index + buttons.length) % buttons.length]);
         };
+      }
+    }
+    function chooseTab(b) {
+      if (b.getAttribute('aria-selected') === 'true') return;
+      const {spell,business,personal:section,tab:area} = b.dataset;
+      if (spell) selected = spell;
+      else if (section) personal = section;
+      else if (business) tab = business;
+      else primary = area;
+      draw(!area);
+      const attr = spell ? 'spell' : section ? 'personal' : business ? 'business' : 'tab';
+      page.querySelector('[data-' + attr + '][aria-selected="true"]')?.focus({preventScroll:true});
     }
     page.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.dataset.spell) {
-        selected = b.dataset.spell;
-        draw();
-        return;
-      }
-      if (b.dataset.tab) {
-        tab = b.dataset.tab;
-        draw();
-        return;
-      }
+      if (b.dataset.personal || b.dataset.spell || b.dataset.business || b.dataset.tab) return chooseTab(b);
       const [key, n] = (b.dataset.do || '').split(':');
-      if (key === '个人' || key === '任职页') {
-        personal = key === '个人';
-        tab = personal ? '档案' : '任职概览';
-        draw();
-        return;
-      }
-      if (key === '期间') {
-        const item = periods.find((x) => x.id === n);
-        return dialog(
-          '任职详情',
-          info(item, '任职编号 钉钉主体 入职类型 开始时间 结束时间 结束原因 组织路径 岗位 状态') +
-            '<h3>钉钉成员记录</h3>' +
-            table(
-              '时间 操作 同步结果',
-              R.ledger(row).filter((x) => x.任职编号 === item.id)
-            ),
-          null,
-          { width: 860 }
-        );
-      }
       if (key === '月结') return OA.settlementUI.detail(n,id,tab === '绩效' ? '绩效来源' : '结算明细',true);
-      if (key === '卡') return R.detail(lookup[n], { readOnly: !!point });
-      if (key === '审批') return R.approvalDetail(lookup[n]);
+      if (key === '卡') return R.detail(lookup[key][n], { readOnly: true });
+      if (key === '审批') return R.approvalDetail(lookup[key][n]);
       if (key === '合同详情')
-        return dialog('合同详情', info(lookup[n], '合同 合同甲方主体 合同签署时间 有效期 钉钉主体 任职编号'));
+        return dialog('合同详情', info(lookup[key][n], '合同 合同状态 合同甲方主体 合同签署时间 有效期 钉钉主体 任职编号'));
       if (key === '任职') return changePost();
       if (key === '调动单') return OA.transferUI.detail(n, draw);
       if (key === '返聘') return rejoin(row, (patch) => save('再次入职', patch, '办理'));
       if (key === '编辑') return editSection(n);
       if (key === '显示') {
         const reveal = b.textContent === '显示';
-        b.previousElementSibling.textContent = reveal ? row[n] : String(row[n]).slice(0, 2) + '****';
+        b.previousElementSibling.textContent = reveal ? row[n] : masked(row[n]);
         b.textContent = reveal ? '隐藏' : '显示';
       }
       if (key === '合同') contract(Number(n));
       if (key === '支付') payConfig();
-      if (key === '薪资') salaryEdit(Number(n));
+      if (key === '标准详情') return salaryDetail(lookup.salary[n]);
+      if (key === '薪资') return salaryEdit(Number(n));
       if (key === '开通')
         edit('开通账号', '!业务系统名称:业务系统 !业务系统账号 !角色', {}, (v) =>
           save(
@@ -785,25 +856,17 @@
           })
         );
       if (key === '离职') leaveForm(null,{
-        save:(_,v) => confirmDeparture(row,v,null,() => {
-          selected = 'all';
-          filter = '';
-          personal = false;
-          tab = '任职概览';
-          draw();
-        }),
+        save:(_,v) => confirmDeparture(row,v,null,resetProfile),
       },row);
     };
-    personal = personalTabs.includes(tab) && !point;
-    if (!personal && !businessTabs.includes(tab)) tab = '任职概览';
     draw();
   }
   OA.handlers.档案详情 = () => staffProfile();
-  OA.openProfile = (id, tab, done, point = '') => {
+  OA.openProfile = (id, tab = '个人资料', done, point = '', period = '') => {
     const d = dialog('员工档案', '<div data-profile></div>', null, {
       width: 1120,
       init(f) {
-        staffProfile($('[data-profile]', f), id, tab, point);
+        staffProfile($('[data-profile]', f), id, tab, point, period);
       },
     });
     const owner = OA.page.firstElementChild;
@@ -818,7 +881,8 @@
   function importStaff(_, c) {
     OA.importRows('导入员工档案', c, {
       cols: ['集团人员号', '姓名', '手机号', '身份证', '部门', '岗位', '入职时间'],
-      before: '<p class="note">新员工留空集团人员号。已有员工请填写人员号核对身份，调动、返聘在原档案办理。</p>',
+      optionalCols: ['组织编码'],
+      before: '<p class="note">新员工留空集团人员号，填写模拟证件号。同名部门请填写组织编码。调动、返聘请在原档案办理。</p>',
       commit: (rows) => {
         const staff = c.all(),
           db = org.snapshot(),
@@ -826,10 +890,16 @@
           changes = [];
         let max = Math.max(2000, ...staff.map((p) => Number(p.ID) || 0));
         for (const [i, x] of rows.entries()) {
-          const key = x.身份证.toUpperCase(),
+          const key = credential(x.身份证),
             person = staff.find((p) => p.集团人员号 === x.集团人员号),
-            node = org.initialId(x.部门, db);
+            node = org.initialId(x.部门, db, x.组织编码);
           const fail = (why) => org.problem('第 ' + (i + 1) + ' 条记录' + why);
+          if (!node) return fail('部门未匹配或存在重名，请核对部门和组织编码');
+          if (person && key && credential(person.身份证) && key !== credential(person.身份证))
+            return fail('证件号与原档案不一致，请核实原档案');
+          if (credential(x.手机号) && x.手机号!==person?.手机号 &&
+              (matches(x.手机号,person?._id,'手机号').length || changes.some(y=>credential(y.手机号)===credential(x.手机号))))
+            return fail('手机号重复，请从入职管理核实身份');
           if (
             !x.姓名 ||
             !x.岗位 ||
@@ -839,7 +909,7 @@
           )
             return fail('请核对姓名、部门、岗位及入职时间');
           if (x.集团人员号 && !person) return fail('未找到对应人员号');
-          if (!person && (!key || key.includes('*'))) return fail('新增员工须填写完整的模拟证件号');
+          if (!person && !key) return fail('新增员工须填写完整的模拟证件号');
           if (
             person &&
             (person.姓名 !== x.姓名 ||
@@ -851,15 +921,15 @@
           if (
             (key && seen.has(key)) ||
             (person && seen.has(person.集团人员号)) ||
-            duplicateCredential(key, person?._id)
+            matches(key, person?._id).length
           )
             return fail('存在重复员工或证件');
           if (key) seen.add(key);
           if (person) seen.add(person.集团人员号);
           changes.push(
             person
-              ? { _id: person._id, 手机号: x.手机号 || person.手机号, 身份证: x.身份证 || person.身份证 }
-              : { ...x, _home: node, ID: ++max, 状态: '在职' }
+              ? { _id: person._id, 手机号: x.手机号 || person.手机号, 身份证: key || person.身份证 }
+              : { ...x, 身份证:key, 部门:db.nodes[node].name, _home: node, ID: ++max, 钉钉ID:hireMember(node,x.入职时间), 状态: '在职' }
           );
         }
         return c.update(changes, (x) => x, '已导入 ' + changes.length + ' 条档案');
@@ -873,36 +943,39 @@
       ready: (ctx) => OA.transfers.watch($('.listing', OA.page), ctx.render),
       all: () => {
         const db = org.snapshot(),
-          visits = org.visits(db);
+          labels = org.departmentChoices(db), visits = org.visits(db);
         return dataset('员工档案', staff())
           .all()
           .map((r) => {
             const p = org.present(r, db);
             const periods = R.periods(p);
+            p._deptLabel = labels.has(p.部门) ? p.部门 : p.部门 + '（' + db.nodes[p._node]?.code + '）';
             p.任职次数 = periods.length;
+            p._memberIds = [...new Set(R.memberships(p,periods).map(x=>x.uid).filter(x=>x && x!=='待加入'))].join('、');
             p.任职主体 = [...new Set(periods.map((s) => s.钉钉主体))].join('、');
             p.当前主体 = p._active ? p.在岗主体 : '—';
             p.钉钉ID = periods.find((s) => s.状态 === '在职')?.企业用户ID || p.钉钉ID;
-            return { ...p, 出差状态: p._active && visits.some((l) => l.person === r._id) ? '出差中' : '—' };
+            return { ...p, ...contractSummary(r,db.day), 出差状态: p._active && visits.some((l) => l.person === r._id) ? '出差中' : '—' };
           })
           .sort((a, b) => Number(b._id.startsWith('n')) - Number(a._id.startsWith('n')) || b.任职次数 - a.任职次数);
       },
-      alias: { 关键词: (r) => [r.集团人员号, r.姓名, r.手机号, r.钉钉ID, r.岗位, r.组织路径].join(' ') },
+      alias: { 部门:r=>r._deptLabel, 钉钉ID:r=>r._memberIds, 关键词: (r) => [r.集团人员号, r.姓名, r.手机号, r._memberIds, r.岗位, r.组织路径].join(' ') },
       size: 20,
       filters:
         '入职时间:quick 关键词 任职主体:档案企业 钱包状态 合同状态 转正时间:quick 钉钉ID:text:请输入完整的钉钉ID 部门:@部门 岗位 离职时间:quick 状态:员工状态',
       search: '查看',
-      tools: '导出 导入 员工档案字段配置',
+      tools: '导出 导入 字段',
+      resetWidthLabel: '复原',
       ops: (r) => r._active ? '查看 调动' : '查看',
       cols: '序号 集团人员号 姓名 当前主体 部门 岗位 任职次数 任职主体 出差状态 钉钉ID 手机号 入职时间 转正时间 离职时间 有效合同状态 劳动合同 钱包状态 状态',
       cell: (r, k) =>
-        k === '姓名' ? action(r.姓名, 'link', '查看') : k === '劳动合同' && r[k] ? action('查看合同') : undefined,
+        k === '姓名' ? action(r.姓名, 'link', '查看') : k === '劳动合同' && r[k] ? action('查看','link','查看合同') : undefined,
       actions: {
         调动:(r,c)=>OA.transferUI.start(r._id,c.render),
         导入: importStaff,
-        查看: (r, c) => OA.openProfile(r._id, '任职概览', c.render),
+        查看: (r, c) => OA.openProfile(r._id, '个人资料', c.render),
         查看合同: (r, c) => OA.openProfile(r._id, '合同', c.render),
-        员工档案字段配置: () =>
+        字段: () =>
           OA.openModule('system', () =>
             dialog('员工档案字段配置', '<div data-fields></div>', null, {
               width: 860,
@@ -918,20 +991,27 @@
   function onboard(r, c, options = {}) {
     return edit(
       '确认入职',
-      '#基本信息 !姓名 !手机号:tel 性别:女|男 身份证 钉钉ID #工作信息 !入职时间:date !部门:@部门 !岗位 上级:@人员 试用期:一个月|三个月|六个月 转正时间:date 备注:area',
-      { ...r, 入职时间:options.day || date(), 转正时间:'' },
+      '#基本信息 !姓名 !手机号:tel 性别:女|男 身份证 #工作信息 !入职时间:date !岗位 !部门:@部门 钉钉主体:view 钉钉ID 上级:@人员 试用期:一个月|三个月|六个月 转正时间:date 备注:area',
+      { ...r, 身份证:r._staff?r.身份证:credential(r.身份证), 入职时间:options.day || date(), 转正时间:'' },
       (v, f, d) => {
-        const duplicate = duplicateCredential(v.身份证);
+        const hits = matches(v.身份证);
+        if (hits.length > 1) return org.problem('该证件关联多份档案，请先核对集团人员号');
+        const duplicate = hits[0];
         const existing = duplicate || (r._staff && org.staff().find((p) => p._id === r._staff));
+        if (r._staff && !existing) return org.problem('未找到已关联的原档案，请先核实集团人员号');
+        if (existing && !credential(v.身份证)) v.身份证=existing.身份证;
+        if (!existing && !credential(v.身份证)) return org.problem('身份待核实，请填写完整模拟证件号或在原档案办理返聘');
+        if (credential(v.身份证)) v.身份证=credential(v.身份证);
         if (existing && (existing._active || existing.状态 !== '离职' || existing.姓名 !== v.姓名 ||
           v.入职时间 < existing.离职时间 || (r._staff && r._staff !== existing._id)))
           return org.problem('该记录已关联 ' + existing.集团人员号 + '，请核对姓名、任职状态和入职日期');
         if (existing && !duplicate && existing.身份证 && !existing.身份证.includes('*') &&
-            existing.身份证.toUpperCase() !== v.身份证.toUpperCase())
+            credential(existing.身份证) !== credential(v.身份证))
           return org.problem('证件与原档案不一致，请核对后再次入职');
         if (v.入职时间 > date()) return org.problem('尚未到入职日期，请保留在待入职名单');
         if (v.转正时间 && v.转正时间 < v.入职时间) return org.problem('转正日期不能早于入职日期');
         v._home = org.initialId(v.部门, org.snapshot());
+        if (!v._home) return org.problem('部门未匹配或存在重名，请重新选择带编码的部门');
         const node = org.snapshot(v.入职时间 + 'T00:00').nodes[v._home];
         if (!node?.enabled) return org.problem('入职时该组织尚未启用，请核对部门和入职日期');
         v.部门 = node.name;
@@ -942,8 +1022,9 @@
             return org.problem('入职记录已处理或取消，请刷新后核对');
           const person = dataset('员工档案', staff()).all().find((p) => p._id === key);
           if (person && (!existing || person.状态 !== '离职' || person.离职时间 !== existing.离职时间) ||
-              !person && existing || duplicateCredential(v.身份证,key))
+              !person && existing || matches(v.身份证,key).length)
             return org.problem('档案已变化，请重新核对后办理');
+          v.钉钉ID=hireMember(v._home,v.入职时间,v.钉钉ID);
           if (!checkMember(v._home,v.入职时间,v.钉钉ID,key)) return false;
           const patch = person ? rejoinPatch(person,v) : {
             ...v, ID:Math.max(2000,...org.staff().map((p) => Number(p.ID) || 0)) + 1,
@@ -962,14 +1043,45 @@
           if (saved) options.done?.();
           return saved;
         };
-        if (!existing) return complete();
-        confirm('确认再次入职','匹配已离职档案 ' + existing.集团人员号 + '，确认沿用该档案并保留历史记录？',() => {
+        if (!existing) {
+          const similar = matches(v.手机号,null,'手机号');
+          if (!similar.length) return complete();
+          if (similar.some(x=>!credential(x.身份证)))
+            return org.problem('手机号关联 '+similar.map(x=>x.集团人员号).join('、')+'，原证件不完整，请先核对原档案');
+          confirm('核对同号员工','手机号与 '+similar.map(x=>x.集团人员号).join('、')+' 相同，证件号不同。确认是另一位员工后再新建档案。',()=>{
+            if (!complete()) return false;
+            d.close();
+          });
+          return false;
+        }
+        confirm('确认再次入职',existing.姓名+' · '+existing.集团人员号+' 将入职「'+$('.hire-company output',f).textContent+' / '+v.部门+'」。沿用原档案并新增任职，入职后请重新定薪。',() => {
           if (!complete()) return false;
           d.close();
         });
         return false;
       },
-      { width:860 }
+      { width:860, after:'<div data-match aria-live="polite"></div>'+hireTip, init(f) {
+        const hint = $('[data-match]',f);
+        $('.form output',f).closest('.field').classList.add('hire-company');
+        hireContext(f);
+        const work=$$('.form h3',f)[1];
+        hint.className='full hire-match';
+        work.before(hint);
+        function check() {
+          const id=f.elements.身份证.value, hits=matches(id), mobile=matches(f.elements.手机号.value,null,'手机号');
+          const linked=r._staff && org.staff().find(x=>x._id===r._staff);
+          hint.textContent = linked && hits.some(x=>x._id!==linked._id) ? '证件与原档案不一致，请核实身份' :
+            linked ? '已关联 '+linked.姓名+' · '+linked.集团人员号+'，沿用原档案办理' :
+            hits.length>1 ? '证件关联多份档案，请核实身份' :
+            hits.length ? '已匹配 '+hits[0].姓名+' · '+hits[0].集团人员号+'，'+(hits[0].状态==='离职'?'将沿用原档案办理返聘':'已在职，请从原档案办理调动') :
+            mobile.length ? '手机号与 '+mobile.map(x=>x.集团人员号).join('、')+' 相同，请核对原档案' :
+            credential(id) ? '未匹配历史档案，将创建新档案' : '请填写模拟证件号，核对是否已有档案';
+          const prior=linked || (hits.length===1 && hits[0]);
+          if (prior?.状态==='离职') hint.textContent+='　上次任职　'+priorJob(prior);
+        }
+        for (const field of [f.elements.身份证,f.elements.手机号]) field.addEventListener('input',check);
+        check();
+      } }
     );
   }
   function hireResult(candidate, key, v, count = 0) {
@@ -993,6 +1105,13 @@
         return true;
       },
     },{ day:v.入职时间, done:() => parent.close() });
+  }
+  // 仅在模拟通讯录可写且归属明确时生成成员回执，未核实的身份不能参与打卡归集。
+  function hireMember(node, day, value) {
+    const db=org.snapshot(day+'T00:00'), co=org.corp(db,db.nodes[node]);
+    if (value?.trim()) return value.trim();
+    if (!db.corp[co]?.enabled || !db.corp[co].cap.includes('通讯录维护')) return '';
+    return 'DT-'+co+'-'+org.id().replaceAll('-','').slice(0,10).toUpperCase();
   }
   function checkMember(node, day, uid, except) {
     if (!uid) return true;
@@ -1021,6 +1140,11 @@
       (c.tab === '已取消入职' ? ' 取消原因' : ''),
     rows: seed(8, (i) => ({
       ...person(i + 9),
+      // 两位返聘样例显式关联原档案，其他候选人使用独立的模拟身份。
+      ...([0,5].includes(i) ? {_staff:String(i+10)} : {
+        姓名:['','邹可欣','吴若兰','黄思悦','罗依依','','白梓涵','黎楚楚'][i],
+        手机号:'139****80'+(10+i), 身份证:'DEMO-HIRE-'+(10+i),
+      }),
       钉钉ID:'',
       录用日期: date(-i - 1),
       预计入职日期: date(i + 1),
@@ -1068,7 +1192,7 @@
           for (const job of item.jobs) {
             if (previous && (previous.co !== item.co || previous.node !== job.node || previous.岗位 !== job.岗位))
               moves.push({
-                来源:previous.node === job.node && previous.co !== item.co ? '组织调整' : '个人调动',
+                来源:previous.node === job.node && previous.co !== item.co ? '组织迁移' : '个人调动',
                 _id: p._id + '-' + job.生效时间,
                 _staff: p._id,
                 集团人员号: p.集团人员号,
@@ -1090,8 +1214,8 @@
       })
       .sort((a, b) => b.生效时间.localeCompare(a.生效时间));
   }
-  OA.handlers.调动记录 = () => {
-    OA.views('调动记录', {
+  OA.handlers.调动管理 = () => {
+    OA.views('调动管理', {
       员工调动: () => OA.transferUI.listConfig(transferRows, (r) =>
         dialog(
           '调动详情',
@@ -1105,8 +1229,8 @@
           { width: 860 }
         )
       ),
-      组织调整:()=>OA.handoverUI.listConfig(),
-    },OA.params.get('tab'));
+      组织迁移:()=>OA.handoverUI.listConfig(),
+    },OA.params.get('tab')==='组织调整'?'组织迁移':OA.params.get('tab'));
     const id=OA.params.get('id') || OA.params.get('batch');
     if (id) OA.handoverUI.detail(id);
   };
@@ -1227,7 +1351,7 @@
   };
   function leaveForm(r, c, staffRow) {
     return edit(
-      r ? '修改离职信息' : '办理离职',
+      r ? '修改离职信息' : '办理集团离职',
       (staffRow ? '姓名:view' : '!姓名:@人员') +
         ' !离职日期:date !离职类型:主动离职|被动离职 !离职原因:' +
         reasons().join('|') +
@@ -1253,7 +1377,22 @@
           附件: v.附件 || r?.附件 || '',
         });
       },
-      { width: 860, ok:staffRow ? '确认离职' : '确定' }
+      { width:860, ok:staffRow?'确认集团离职':r?'保存':'提交离职单',
+        after:'<div data-exit-scope aria-live="polite"></div>',init(f){
+          const scope=$('[data-exit-scope]',f);
+          function show() {
+            const name=f.elements.姓名?.value;
+            const id=OA.directory().find(x=>x.name===name)?.staff;
+            const person=staffRow || org.staff().find(p=>p._id===id);
+            const job=person && R.periods(person)[0];
+            const co=job && org.shortName(org.snapshot(),job.co);
+            scope.innerHTML=(job?info({集团人员号:person.集团人员号,当前部门:job.部门,钉钉主体:job.钉钉主体,岗位:job.岗位}):'')+
+              '<p class="ding-warning">集团离职将结束本次任职并保留历史档案。仅更换部门或钉钉主体，请使用「调动」。</p>'+
+              (co?'<p class="note">离职前核对考勤、审批与假期余额并备份材料。请到「'+esc(co)+'」核实离职手续及通讯录移出结果。原型仅记录本地操作。</p>':'');
+          }
+          f.elements.姓名?.addEventListener('change',show);
+          show();
+        }}
     );
   }
   register('离职管理', () => ({
@@ -1291,7 +1430,8 @@
           c.save(r, { 离职前工作状态: '已离职', _suspect: false })
         ),
       确认离职信息: (r, c) =>
-        confirm('确认离职信息', '确定 ' + r.姓名 + ' 于 ' + r.离职日期 + ' 离职吗？', () => {
+        confirm('确认集团离职',r.姓名+' 将于 '+r.离职日期+' 结束集团任职。请核对「'+
+          org.shortName(org.snapshot(),org.staff().find(x=>x._id===r._staff)?._workCo)+'」的离职手续和通讯录移出结果。', () => {
           const current = c.find(r._id);
           if (!current || current.离职确认 !== '待确认' || current.离职日期 !== r.离职日期 || current._staff !== r._staff)
             return org.problem('离职单已更新，请刷新核对');

@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1260" height="914" viewBox="0 0 1260 914" role="img" aria-labelledby="title description">
+<title id="title">集团 OA · 组织架构与员工任职</title>
+<desc id="description">集团组织分别绑定贝颜和半角的钉钉主体，原始打卡和审批数据进入考勤。员工唯一档案下的三段任职分别属于贝颜、半角和贝颜，考勤、薪酬、绩效按任职归集。</desc>
+<style>
+ text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-weight:600;text-anchor:middle;font-size:26px;fill:#102F4E}
+ .head{font-size:30px;fill:#fff;letter-spacing:1px}
+ .blue{fill:#175FC0}.teal{fill:#047A72}
+ .link{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+ .l{stroke:#5595E9}.r{stroke:#38AB9C}
+ .ico{fill:none;stroke:currentColor;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
+ .minor{font-weight:500;font-size:23px}
+</style>
+<defs>
+ <linearGradient id="navy" x2="1" y2="1"><stop stop-color="#183F68"/><stop offset="1" stop-color="#0A213D"/></linearGradient>
+ <linearGradient id="azure" x2="1" y2=".15"><stop stop-color="#154FB7"/><stop offset="1" stop-color="#287CE8"/></linearGradient>
+ <linearGradient id="pine" x2="1" y2=".15"><stop stop-color="#026C70"/><stop offset="1" stop-color="#0A9D88"/></linearGradient>
+ <linearGradient id="transition"><stop stop-color="#397DDF"/><stop offset="1" stop-color="#0E9D91"/></linearGradient>
+ <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#EAF3FF"/><stop offset="1" stop-color="#F7FAFF"/></linearGradient>
+ <linearGradient id="mint" x2="0" y2="1"><stop stop-color="#E5F7F4"/><stop offset="1" stop-color="#F6FCFB"/></linearGradient>
+ <g id="oa">
+  <path fill="#4D92FA" d="M-26 12 0 0 26 12 0 25Z"/>
+  <path fill="#72DFDB" d="M-26 0 0-12 26 0 0 13Z"/>
+  <path fill="white" d="M-26-12 0-24 26-12 0 1Z"/>
+ </g>
+ <g id="org" class="ico">
+  <rect x="-8" y="-19" width="16" height="11" rx="2.5"/>
+  <path d="M0-8V8M-16 8V2Q-16 0-14 0H14Q16 0 16 2V8"/>
+  <rect x="-21" y="8" width="10" height="10" rx="2"/><rect x="-5" y="8" width="10" height="10" rx="2"/><rect x="11" y="8" width="10" height="10" rx="2"/>
+ </g>
+ <g id="profile" class="ico">
+  <rect x="-18" y="-17" width="36" height="36" rx="6"/><path d="M-6-21H6M-5 13H5"/>
+  <circle cy="-5" r="5"/><path d="M-10 7C-9-2 9-2 10 7"/>
+ </g>
+ <g id="building" class="ico">
+  <path d="M-17 15H17M-13 15V-13Q-13-16-10-16H3Q6-16 6-13V15M6-6H12Q15-6 15-3V15M-7-9H-5M-1-9H0M-7-3H-5M-1-3H0M-7 3H-5M-1 3H0M-6 15V10H-1V15"/>
+ </g>
+ <g id="clock" class="ico"><circle r="16"/><path d="M0-9V1L7 5"/></g>
+ <g id="pay" class="ico"><rect x="-18" y="-14" width="36" height="28" rx="5"/><path d="M-6-7 0 0 6-7M-6 0H6M-6 5H6M0 0V9"/></g>
+ <g id="chart" class="ico"><path d="M-15 15V6M-2 15V1M11 15V-5M-17-2-7-10 0-6 15-18M6-18H15V-9"/></g>
+ <g id="docs" class="ico"><rect x="-14" y="-17" width="28" height="34" rx="4"/><path d="M-7-9H7M-7-2H2M-7 6-3 10 6 2"/></g>
+ <g id="data" class="ico"><ellipse cy="-11" rx="16" ry="6"/><path d="M-16-11V11C-16 19 16 19 16 11V-11M-16 0C-16 8 16 8 16 0"/></g>
+ <g id="branch">
+  <rect x="-100" y="390" width="200" height="144" rx="16" fill="#DCE9F9"/>
+  <rect x="-100" y="386" width="200" height="144" rx="16" fill="white" stroke="#BED6F5" stroke-width="1.5"/>
+  <use xlink:href="#building" transform="translate(-40 426) scale(.85)" color="#256ACC"/>
+  <path d="M-76 458H76" stroke="#DCE7F5" stroke-width="1.5"/>
+  <path d="M-52 487L-23 478-34 508-39 496-52 487ZM-39 496-23 478" fill="#2186F6" stroke="#2186F6" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M-40 496-25 481" stroke="white" stroke-width="1.6"/>
+ </g>
+ <g id="job">
+  <rect x="-87" y="390" width="174" height="144" rx="16" fill="#D8EDE9"/>
+  <rect x="-87" y="386" width="174" height="144" rx="16" fill="white" stroke="#ADDCD4" stroke-width="1.5"/>
+  <path d="M-62 458H62" stroke="#D6EAE7" stroke-width="1.5"/>
+ </g>
+ <g id="joint"><circle r="6" fill="white" stroke="currentColor" stroke-width="3"/></g>
+ <g id="target"><rect x="-87" y="-35" width="174" height="70" rx="15" fill="url(#navy)"/></g>
+</defs>
+<rect width="1260" height="914" fill="white"/>
+<!-- 集团入口 -->
+<path d="M630 120V159" stroke="#355678" class="link"/>
+<path d="M295 201V174Q295 159 310 159H870Q885 159 885 174V201" class="link" stroke="url(#transition)"/>
+<use xlink:href="#joint" transform="translate(630 159)" color="#294D72"/>
+<rect x="460" y="39" width="340" height="90" rx="21" fill="#E5ECF6"/>
+<rect x="460" y="34" width="340" height="90" rx="21" fill="url(#navy)"/>
+<use xlink:href="#oa" transform="translate(530 79)"/>
+<text x="666" y="92" class="head" style="font-size:38px">集团 OA</text>
+<!-- 两条主线 -->
+<rect x="64" y="195" width="462" height="544" rx="24" fill="url(#ice)"/>
+<rect x="574" y="195" width="622" height="544" rx="24" fill="url(#mint)"/>
+<g class="link l">
+ <path d="M295 275V297M295 343V362M184 386V374Q184 362 196 362H394Q406 362 406 374V386"/>
+ <path d="M184 533V554Q184 566 196 566H394Q406 566 406 554V533M295 566V622"/>
+</g>
+<g class="link r">
+ <path d="M885 275V297M885 343V386M691 386V374Q691 362 703 362H1067Q1079 362 1079 374V386"/>
+ <path d="M691 533V554Q691 566 703 566H1067Q1079 566 1079 554V533M885 533V622"/>
+</g>
+<g color="#5595E9"><use xlink:href="#joint" x="295" y="362"/><use xlink:href="#joint" x="295" y="566"/></g>
+<g color="#38AB9C"><use xlink:href="#joint" x="885" y="362"/><use xlink:href="#joint" x="885" y="566"/></g>
+<path d="M287 613 295 622 303 613" class="link l"/><path d="M877 613 885 622 893 613" class="link r"/>
+<rect x="64" y="195" width="462" height="82" rx="20" fill="url(#azure)"/>
+<rect x="574" y="195" width="622" height="82" rx="20" fill="url(#pine)"/>
+<use xlink:href="#org" x="185" y="235" color="white"/>
+<text x="326" y="247" class="head">集团组织架构</text>
+<use xlink:href="#profile" x="772" y="236" color="white"/>
+<text x="913" y="247" class="head">员工唯一档案</text>
+<text x="295" y="329" class="blue">组织与主体绑定</text>
+<text x="885" y="329" class="teal">任职经历</text>
+<!-- 两个独立钉钉主体 -->
+<use xlink:href="#branch" x="184"/><use xlink:href="#branch" x="406"/>
+<text x="207" y="436">贝颜</text><text x="429" y="436">半角</text>
+<text x="204" y="502" class="minor blue">钉钉</text><text x="426" y="502" class="minor blue">钉钉</text>
+<!-- 同一员工三次任职 -->
+<use xlink:href="#job" x="691"/><use xlink:href="#job" x="885"/><use xlink:href="#job" x="1079"/>
+<g class="minor">
+ <text x="691" y="432" class="minor teal">任职一</text><text x="885" y="432" class="minor teal">任职二</text><text x="1079" y="432" class="minor teal">任职三</text>
+</g>
+<text x="691" y="502">贝颜</text><text x="885" y="502">半角</text><text x="1079" y="502">贝颜</text>
+<!-- 归集与业务数据 -->
+<rect x="84" y="633" width="422" height="82" rx="16" fill="#DCEBFF"/>
+<use xlink:href="#docs" x="177" y="674" color="#175FC0"/>
+<text x="324" y="684" class="blue">原始打卡、审批</text>
+<rect x="604" y="633" width="562" height="82" rx="16" fill="#D1F0E9"/>
+<use xlink:href="#data" x="773" y="674" color="#007C73"/>
+<text x="914" y="684" class="teal">业务数据归集</text>
+<path d="M885 715V805M691 805V784Q691 772 703 772H1067Q1079 772 1079 784V805" class="link r"/>
+<use xlink:href="#joint" x="885" y="772" color="#38AB9C"/>
+<path d="M295 715V823Q295 840 312 840H591M581 831 591 840 581 849" class="link" style="stroke:#2471D8;stroke-width:3.5"/>
+<use xlink:href="#target" x="691" y="840"/><use xlink:href="#target" x="885" y="840"/><use xlink:href="#target" x="1079" y="840"/>
+<use xlink:href="#clock" x="655" y="840" color="#81D4FF"/>
+<use xlink:href="#pay" x="849" y="840" color="#7BE2DA"/>
+<use xlink:href="#chart" x="1043" y="840" color="#7BE2DA"/>
+<text x="715" y="849" style="fill:white">考勤</text><text x="909" y="849" style="fill:white">薪酬</text><text x="1103" y="849" style="fill:white">绩效</text>
+</svg>

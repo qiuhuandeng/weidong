@@ -14,13 +14,310 @@
   const ordered = (db) => O.nodes(db).filter((n) => n.enabled && O.corp(db,n))
     .sort((a,b) => O.path(db,a).length - O.path(db,b).length);
   // 各主体独立的模拟存量部门。根部门和已有部门仅作为范围起点，不用 OA 名称覆盖。
-  const catalog = {'1':'企业根部门','201':'运营管理部','202':'业务发展部','203':'培训中心'};
+  const stock = [
+    ['201','1','运营管理部'],['211','201','区域运营组'],['212','201','督导组'],
+    ['202','1','业务发展部'],['221','202','广州一区'],['222','202','深圳区域'],
+    ['223','221','第一区经'],['224','223','客户拓展组'],['225','222','深圳一组'],
+    ['203','1','培训中心'],['231','203','培训组'],
+  ];
+  const catalog=Object.fromEntries([['1','企业根部门'],...stock.map(([id,,name])=>[id,name])]);
+  const parents=new Map(stock.map(([id,parent])=>[id,parent]));
   const target = (n) => n?.通讯录 && n.dingDept || 'auto';
   const departmentName = (id) => catalog[id] || '自动创建同名部门';
-  function targets(db,co,node) {
+  function overlaps(a,b) {
+    if (a==='1' || b==='1') return true;
+    if (a==='auto' || b==='auto') return false;
+    for (let up=a;up;up=parents.get(up)) if (up===b) return true;
+    for (let up=b;up;up=parents.get(up)) if (up===a) return true;
+    return false;
+  }
+  function targets(db,co,node,all=false) {
     const others = bound(db,co).filter((n) => n.id !== node);
     return [['auto',departmentName('auto')],...Object.entries(catalog).filter(([id]) =>
-      !others.some((n) => id === '1' || target(n) === '1' || target(n) === id))];
+      (all || id==='1' || parents.get(id)==='1' || id===target(db.nodes[node])) &&
+      !others.some((n) => overlaps(id,target(n))))];
+  }
+  // 每个企业单独读取模拟目录。已关联的分支按本机映射和未处理的事件对比。
+  function bindingOptions(db,co,node) {
+    const available=targets(db,co,node,true);
+    const company=db.corp[co], demo=company.corpId==='demo-'+co.toLowerCase();
+    const entries=[['1','',company.name],...stock.filter(([,parent])=>demo || parent==='1')];
+    const allowed=new Set(available.map(([id])=>id));
+    const opts=entries.filter(([id])=>id==='1' || available.some(([k])=>k!=='auto' && overlaps(k,id)));
+    const tree={nodes:{}};
+    for (const [id,parent,name] of opts) {
+      if (parent && !tree.nodes[parent]) continue;
+      tree.nodes[id]={id,parent,name,code:id,enabled:true,sort:1+Object.values(tree.nodes).filter(n=>n.parent===parent).length};
+    }
+    tree.nodes.auto={id:'auto',parent:'',code:'auto',name:'新建同名部门',enabled:true,sort:0};
+    return {tree,allowed};
+  }
+  // 企业目录以企业为根。绑定前后均读取当前部门和未回写的钉钉事件，不按 OA 名称裁剪。
+  function companyTree(db,co) {
+    const company=db.corp[co], s=load(), rows=new Map();
+    rows.set('1',{id:'1',parent:'',name:company.name,sort:0});
+    for (const [id,parent,name] of stock)
+      if (company.corpId==='demo-'+co.toLowerCase() || parent==='1') rows.set(id,{id,parent,name,sort:rows.size});
+    const retained=new Map();
+    for (const x of s.paused || []) if (x.co===co && !x.superseded) retained.set(x.node,x);
+    const paused=s.rows.filter(r=>!r.active && !r.removed && !r.staged && r.co===co &&
+      retained.get(r.scope)?.ids.includes(r.deptId));
+    const pending=[...retained.values()].filter(x=>paused.some(r=>r.scope===x.node)).flatMap(x=>x.pending);
+    const records=[...paused,...pending,...s.rows.filter(r=>r.active),...s.inbox]
+      .filter(r=>r.co===co && r.corpId===company.corpId);
+    const references=new Map(records.filter(r=>r.ref).map(r=>[r.deptId,r.ref]));
+    for (const r of records) {
+      const id=r.deptId;
+      if (id==='1' || r.ref) continue;
+      if (r.remove) rows.delete(id);
+      else rows.set(id,{id,parent:references.get(r.parentId) || r.parentId || parents.get(id) || '1',
+        name:r.name,sort:r.sort || 0,node:r.node,scope:r.scope});
+    }
+    // 未回写的删除事件可能先于子级到达，保留仍可见的部门。
+    for (const r of rows.values()) if (r.parent && !rows.has(r.parent)) r.parent='1';
+    return [...rows.values()].sort((a,b)=>a.sort-b.sort || a.id.localeCompare(b.id));
+  }
+  function bindingTrees(db,co,node,remote=companyTree(db,co)) {
+    const local=O.nodes(db).filter(x=>O.within(db,x,node)).map(x=>({...x,parent:x.id===node?'':x.parent}));
+    return {db,co,node,local,remote};
+  }
+  function compareBinding(db,co,node,choice,includeDisabled=false) {
+    const s=load(), company=db.corp[co], n=db.nodes[node], scope=root(db,n);
+    const current=O.corp(db,n)===co && (!choice || choice===target(n));
+    const {tree,allowed}=bindingOptions(db,co,node);
+    // 同一企业重新接回原分支时，优先沿用部门 ID，并把解绑前未处理的差异交还给操作人。
+    const previous=s.paused?.findLast(x=>x.co===co && x.node===node && x.ids?.length &&
+      allowed.has(x.choice) && (!choice || choice===x.choice));
+    const paused=previous?s.rows.filter(r=>r.co===co && r.scope===node && !r.active && !r.removed &&
+      !r.staged && previous.ids.includes(r.deptId)):[];
+    const resume=!current && paused.length>0 && paused.length===previous.ids.length &&
+      paused.some(r=>r.node===node);
+    if (resume) choice=previous.choice;
+    const local=O.nodes(db).filter(x=>(includeDisabled || x.enabled) && O.within(db,x,node)).map(x=>({
+      id:x.id,name:x.name,parent:x.id===node?'':x.parent,sort:x.sort || 0,code:x.code,...(!x.enabled?{enabled:false}:{}),
+    })).sort((a,b)=>O.path(db,db.nodes[a.id]).length-O.path(db,db.nodes[b.id]).length);
+    const foreign=new Map(), byNode=new Map();
+    if (current || resume) {
+      const rows=current?[...s.rows.filter(x=>x.active),...s.inbox]:[...paused,...previous.pending];
+      for (const r of rows) {
+        if (r.co!==co || r.scope!==(current?scope:node) || r.corpId!==company.corpId) continue;
+        if (r.remove) { foreign.delete(r.deptId);continue; }
+        foreign.set(r.deptId,{id:r.deptId,parent:r.node===node?'':r.parentId,name:r.name,sort:r.sort || 0,node:r.node});
+      }
+      // 选中继承主体的下级时，只比较它在钉钉中的对应子树。
+      if (current && scope!==node) {
+        const start=[...foreign.values()].find(r=>r.node===node);
+        const tree={nodes:Object.fromEntries(foreign)};
+        for (const r of foreign.values()) if (!start || !O.within(tree,r,start.id)) foreign.delete(r.id);
+      }
+      for (const r of foreign.values()) byNode.set(r.node,r);
+      if (current) choice=target(n);
+    } else {
+      // 旧版未生效的关联单沿用原来保存的部门 ID。
+      choice ||= 'auto';
+      if (!allowed.has(choice)) return {error:'原部门映射已变更'};
+      if (choice!=='auto') for (const x of Object.values(tree.nodes)) {
+        if (O.within(tree,x,choice)) foreign.set(x.id,{...x,parent:x.id===choice?'':x.parent});
+      }
+    }
+    const ranks=new Map(local.map((x,i)=>[x.id,i]));
+    const rank=x=>ranks.get(x.node) ?? local.length;
+    const remote=[...foreign.values()].sort((a,b)=>a.sort-b.sort || rank(a)-rank(b));
+    const diff=new Map(), remoteDiff=new Map(), pairs=new Map(), matched=new Set();
+    // 日常同步按企业和部门 ID 对照。
+    for (const left of local) {
+      if (left.enabled===false) continue;
+      const parent=pairs.get(left.parent);
+      const right=byNode.get(left.id);
+      if (!right) { diff.set(left.id,'仅 OA');continue; }
+      pairs.set(left.id,right);matched.add(right.id);
+      if (left.id===node && (!current || target(n)!=='auto')) continue;
+      const reason=left.name!==right.name?'名称不同':right.parent!==(parent?.id || '')?'上级不同':
+        left.sort!==right.sort?'排序不同':'';
+      if (reason) {diff.set(left.id,reason);remoteDiff.set(right.id,reason);}
+    }
+    for (const right of remote) if (!matched.has(right.id)) remoteDiff.set(right.id,'仅钉钉');
+    const count=diff.size+remote.length-matched.size;
+    const stamp=current?version(db,s):JSON.stringify([company.corpId,O.corp(db,n),local,remote]);
+    return {db,co,node,choice,current,resume,local,remote,pairs,diff,remoteDiff,count,stamp,
+      original:resume?{rows:paused,pending:previous.pending}:null};
+  }
+  // 仅在确认时生成本次同步。两侧保留根名称，使用稳定 ID 搬运下级结构。
+  function prepareBinding(view,direction) {
+    const {db,co,node,local,remote}=view, corpId=db.corp[co].corpId, s=load();
+    const patches=[['nodes',node,{通讯录:co,dingDept:''}]];
+    const link={co,node,choice:'auto',direction,rows:[],held:[],pending:[],protected:0};
+    const localIds=new Set(local.map(n=>n.id));
+    // 对比仍展示完整企业。写入只使用本分支的映射，不能从同名部门推断归属。
+    const own=remote.find(x=>x.node===node && x.scope===node);
+    const anchor=own?.id || nextId(s,co);
+    const reserved=new Set(remote.filter(r=>r.scope && !localIds.has(r.scope)).map(r=>r.id));
+    const available=remote.filter(r=>!reserved.has(r.id) && r.id!=='1' && r.id!==anchor &&
+      (!own || r.scope===node));
+    const existing=new Map(available.filter(r=>r.node).map(r=>[r.node,r.id]));
+    const row=(id,deptId,parentId,name,sort,kind,ref='')=>link.rows.push({
+      node:id,co,corpId,scope:node,deptId,parentId,name,sort:sort || 0,kind,
+      fixed:false,anchor:id===node,borrowed:direction===IN,ref,
+    });
+    const n=db.nodes[node];
+    row(node,anchor,'1',n.name,n.sort,'绑定组织');
+    if (direction===OUT) {
+      const ids=new Map([[node,anchor]]);
+      let serial=Number(nextId(s,co))+(own?0:1);
+      for (const x of local) if (x.id!==node && x.enabled) {
+        const id=existing.get(x.id) || String(serial++);
+        ids.set(x.id,id);
+      }
+      for (const x of local) if (x.id!==node && x.enabled)
+        row(x.id,ids.get(x.id),ids.get(x.parent),x.name,x.sort,existing.has(x.id)?'更新钉钉部门':'新增钉钉部门');
+    } else {
+      const ids=new Map([[anchor,node]]), used=new Set([node]);
+      for (const r of available) {
+        const id=localIds.has(r.node) && !used.has(r.node)?r.node:'D'+O.id().slice(0,8).toUpperCase();
+        ids.set(r.id,id);
+        used.add(id);
+      }
+      for (const r of available) {
+        const id=ids.get(r.id), parent=ids.get(r.parent) || node, old=db.nodes[id];
+        const patch={parent,name:r.name,sort:r.sort,enabled:true,通讯录:'',dingDept:''};
+        if (!old) Object.assign(patch,{code:id,created:db.day});
+        patches.push(['nodes',id,patch]);
+        row(id,r.id,ids.has(r.parent)?r.parent:anchor,r.name,r.sort,old?'更新 OA 组织':'新增 OA 组织');
+      }
+      // 有人员、负责人、门店档案或计划引用的旧组织留在 OA，不反推到钉钉。
+      const keep=new Set();
+      const protect=id=>{
+        for (const x of O.path(db,db.nodes[id]).reverse()) {
+          if (used.has(x.id) || !localIds.has(x.id)) break;
+          keep.add(x.id);
+        }
+      };
+      for (const p of O.staff(db)) protect(p._node);
+      for (const m of Object.values(db.manager)) protect(m.node);
+      for (const b of O.batches()) if (!b.event && b.stage!=='已撤销') {
+        protect(b.store);protect(b.target);
+      }
+      for (const x of local) if (O.linkedStore(x.id) || !x.enabled) protect(x.id);
+      for (const x of local) if (!used.has(x.id)) {
+        if (!keep.has(x.id)) patches.push(['nodes',x.id,null]);
+        else if (x.enabled) link.held.push(x);
+      }
+    }
+    return {type:'绑定组织',node,link,reason:'绑定钉钉主体「'+O.shortName(db,co)+'」 · '+direction,patches};
+  }
+  function bindingSummary(link) {
+    const inbound=link.direction===IN, held=link.held.length+link.pending.length;
+    const added=link.rows.filter(x=>x.kind.startsWith('新增')).length-link.protected;
+    const sorted=link.rows.filter(x=>x.kind==='同步排序').length;
+    const renamed=link.rows.filter(x=>x.kind==='同步名称').length;
+    const impact=[added?'在'+(inbound?' OA ':'钉钉')+'新增 '+added+' 个'+(inbound?'组织':'部门'):'',
+      renamed?'更新 '+renamed+' 个名称':'',
+      sorted?'更新 '+sorted+' 项排序':'',link.protected?'为在岗员工在钉钉补建 '+link.protected+' 个必要部门':'',
+      held?'保留 '+held+' 个仅在'+(inbound?' OA ':'钉钉')+'的节点，暂不同步':''].filter(Boolean);
+    return (impact.join('，') || '关联已有部门，无需新增')+'。';
+  }
+  function validateBinding(db,s,link,batchId,issues,standalone=false) {
+    const {co,node,choice,stamp,rows}=link, c=db.corp[co];
+    const error='关联范围或部门数据已变化，请重新选择组织核对';
+    if (!enabled(c,'通讯录读取') || !enabled(c,'通讯录维护'))
+      return issues.push('请先核对钉钉企业的通讯录读取和维护权限');
+    if (compareBinding(db,co,node,choice).stamp!==stamp) return issues.push(error);
+    const held=new Set(link.held.map(x=>x.id));
+    if (!standalone && held.size && O.staff(db).some(p=>p._active && held.has(p._node)))
+      return issues.push('待保留的组织已有在岗员工，请重新核对目标部门');
+    if (O.batches().some(b=>b.id!==batchId && !b.event && b.stage!=='已撤销' && b.change?.link?.co===co &&
+      b.store!==node && overlaps(choice,b.change.link.choice)))
+      return issues.push('该范围已有其他组织的待生效关联，请核对已有绑定');
+    for (const r of rows) {
+      // 不同分支的同名组织使用独立的模拟部门 ID，不能复用其他分支的映射。
+      const occupied=x=>x.co===co && (x.deptId===r.deptId ||
+        !r.fixed && (!standalone || x.scope===node) && x.parentId===r.parentId && x.name===r.name);
+      if (s.rows.some(x=>!x.removed && (x.active || x.staged && x.staged!==batchId) && occupied(x)) ||
+        s.inbox.some(x=>!x.remove && occupied(x)))
+        return issues.push('钉钉部门「'+r.name+'」已被占用，请重新核对');
+    }
+  }
+  function activateBinding(s,b) {
+    const link=b.change.link, {co,node,direction}=link;
+    const details=[];
+    for (const {kind,...row} of link.rows) {
+      saveRow(s,{...row,active:true,borrowed:row.borrowed ?? (kind!=='新增钉钉部门' && kind!=='恢复原部门'),staged:'',removed:false,issue:''});
+      delete s.failures[itemKey(co,row.node)];
+      if (s.held) delete s.held[itemKey(co,row.node)];
+      details.push({node:row.node,scope:node,name:row.name,deptId:row.deptId,kind,action:direction,result:'成功',
+        reason:kind==='关联已有部门'?'保留原部门 ID':kind});
+    }
+    s.inbox.push(...link.pending);
+    for (const r of link.pending) details.push({node:r.node,scope:node,name:r.name,deptId:r.deptId,kind:r.add?'仅钉钉':'钉钉变更',
+      action:'保留原数据',result:'暂不处理',reason:'可在主体列表点击同步核对'});
+    for (const x of link.held) {
+      const id=x.id;
+      s.held ||= {};
+      s.held[itemKey(co,id)]=JSON.stringify([x.name,x.parent,x.sort,node,co,true]);
+      details.push({node:id,scope:node,name:x.name,kind:'仅 OA',action:'保留 OA 组织',result:'暂不处理',reason:'未推送到钉钉，可在主体列表点击同步推送'});
+    }
+    log(s,co,direction,b.change.type==='修改绑定'?'修改绑定':'组织绑定',details);
+    b.linkApplied=true;
+  }
+  // 配置同步范围只写映射和组织事件，不创建调整批次，也不接替员工调动计划。
+  function branchStaff(db,node) {
+    return O.staff(db).filter(p=>p._active && O.within(db,db.nodes[p._node],node));
+  }
+  // 原型允许重复选择。重叠的映射随本次确认一起替换，仍保持每条路径只有一个绑定点。
+  function replacedBindings(db,node) {
+    const n=db.nodes[node];
+    const {parent,below}=O.binding(db,n);
+    return parent?[parent]:n.通讯录?[n]:below;
+  }
+  const bindingVersion=()=>version(O.snapshot(),load());
+  function configure(co,node,expected,change,done) {
+    const db=O.snapshot(), n=db.nodes[node], previous=load(), s=structuredClone(previous);
+    if (!n || version(db,previous)!==expected ||
+      (change ? !n.enabled || !db.corp[co]?.enabled || change.node!==node || change.link.co!==co : n.通讯录!==co))
+      return O.problem('组织或同步范围已变化，请重新打开核对');
+    if (change && ![IN,OUT].includes(change.link.direction)) return O.problem('请选择同步方向');
+    const type=change?change.type:'解除绑定', at=O.now();
+    const released=change?replacedBindings(db,node):[n];
+    const patches=released.map(r=>['nodes',r.id,{通讯录:'',dingDept:''}]);
+    for (const old of released) {
+      const source=old.通讯录, inScope=x=>x.co===source && x.scope===old.id;
+      const paused=s.rows.filter(x=>x.active && inScope(x));
+      for (const x of paused) {
+        x.active=false;
+        delete s.failures[itemKey(source,x.node)];
+      }
+      // 旧分支未回写的消息随历史保存，不能在新映射上继续执行。
+      const pending=s.inbox.filter(inScope);
+      (s.paused ||= []).push({co:source,node:old.id,at,pending,choice:target(old),ids:paused.map(x=>x.deptId)});
+      s.inbox=s.inbox.filter(x=>!inScope(x));
+      if (!change || source!==co || old.id!==node) log(s,source,BOTH,'解除绑定',[{scope:old.id,node:old.id,name:old.name,deptId:lookup(old.id,previous)?.deptId,
+        kind:'解除绑定',action:'停止同步',result:'成功',reason:'保留两端部门、成员及历史数据'}]);
+    }
+    if (change) {
+      patches.push(...change.patches);
+      // 仅接替本次映射的旧回执，其他分支（含已解绑分支）保持原样。
+      const mapped=new Set(change.link.rows.map(r=>r.deptId));
+      const replaced=new Set(released.filter(old=>O.within(db,old,node)).map(old=>old.id));
+      replaced.add(node);
+      for (const prior of s.paused || []) if (prior.co===co && replaced.has(prior.node)) prior.superseded=true;
+      // 只移除已被本次同步接收的旧消息。
+      for (const prior of s.paused || []) if (prior.co===co && !prior.superseded)
+        prior.pending=prior.pending.filter(r=>!mapped.has(r.deptId));
+      activateBinding(s,{change});
+    }
+    // 绑定只变更部门同步范围。即使更换主体也不生成调动、离职或新任职。
+    const affected=O.binding(db,n).parent?.id || node;
+    for (const p of branchStaff(db,affected)) {
+      const mapped=change && O.within(db,db.nodes[p._node],node)?co:'';
+      if (p._workCo && p._workCo!==mapped)
+        patches.push(['retained',p._id,{co:p._workCo,node:p._node,hire:p.入职时间,mapped,at}]);
+      else if (db.retained[p._id]) patches.push(['retained',p._id,null]);
+    }
+    const item={type,node,label:n.name,at,origin:'OA 钉钉主体管理',reason:change?.reason || type,patches};
+    if (!write(key,s)) return false;
+    if (O.commit(item,done)) return true;
+    if (!write(key,previous)) O.problem('恢复目录失败，请检查本地存储');
+    return false;
   }
   function checkBinding(db) {
     for (const c of Object.values(db.corp)) {
@@ -29,7 +326,7 @@
         const id = target(n);
         if (id === 'auto') continue;
         if (!catalog[id]) return '对应钉钉部门已不可用，请重新选择';
-        if (roots.some((x) => n.id !== x.id && (id === '1' || target(x) === id)))
+        if (roots.some((x) => n.id !== x.id && overlaps(id,target(x))))
           return O.shortName(db,c.id) + '的绑定范围重叠，请选择未占用的钉钉部门';
       }
     }
@@ -136,8 +433,8 @@
     const deptId = fixed ? target(n) : d.msg?.remove ? nextId(s,co) : old?.deptId || nextId(s,co);
     const name = fixed ? departmentName(deptId) : n.name;
     if (s.rows.some((x) => x.co === co && (x.active || x.staged) && x.node !== n.id &&
-      (x.deptId === deptId || x.parentId === parentId && x.name === name)) ||
-      s.inbox.some((x) => x.co === co && x.node !== n.id && !x.remove && x.parentId === parentId && x.name === name))
+      (x.deptId === deptId || x.scope===scope && x.parentId === parentId && x.name === name)) ||
+      s.inbox.some((x) => x.co === co && x.scope===scope && x.node !== n.id && !x.remove && x.parentId === parentId && x.name === name))
       return '钉钉同级已存在同名部门或对应部门被占用，请核对映射';
     if (d.msg?.remove) {
       if (s.rows.some((x) => x.active && x.co === co && x.parentId === d.msg.deptId))
@@ -173,7 +470,7 @@
       after:(parent ? O.label(db,parent) + ' / ' : '') + m.name + ' · 排序 ' + m.sort,
       reason:O.shortName(db,m.co) + ' · 部门 ID ' + m.deptId, patches:[['nodes',m.node,patch]],
     };
-    const check = O.checkPlan(O.events([...read('org.events',[]),{...item,bindingRule:1}]),db.at,true);
+    const check = O.checkPlan(O.events([...read('org.events',[]),{...item,bindingRule:1,eventOrder:O.nextEventOrder(db.at)}]),db.at,true);
     if (check) return check;
     if (n && parentId !== n.parent) {
       if (!OA.handovers) return '请进入组织架构核对本次上级变更';
@@ -239,6 +536,7 @@
         if (error) s.failures[d.id] = {reason:error,stamp:fingerprint(d)};
         else {
           delete s.failures[d.id];
+          if (s.held) delete s.held[d.id];
           if (d.msg) s.inbox = s.inbox.filter((x) => x.id !== d.msg.id);
           applied.push(d.node);
         }
@@ -351,22 +649,32 @@
     return true;
   }
   // 跨企业没有可复用的部门 ID。按父级优先预留目标部门，旧映射在正式切换前保持有效。
-  function departmentPlan(db,next,scope,issues,batchId,replaced=[]) {
+  function departmentPlan(db,next,scope,issues,batchId,link) {
     const s=load(), result=[];
-    // 仅在预览副本释放将撤销的预建部门。已生效的映射仍参与重名检查。
+    // 其他演示单的预建部门仅保留编号，不参与本次预览。
     for (const row of s.rows)
-      if (row.staged && !row.active && replaced.includes(row.staged)) row.removed=true;
+      if (row.staged && !row.active && row.staged!==batchId) row.removed=true;
+    if (link && validateBinding(db,s,link,batchId,issues)) return result;
     for (const n of ordered(next)) {
       if (!scope.includes(n.id)) continue;
       const original=db.nodes[n.id], co=O.corp(next,n), source=O.corp(db,original);
       if (!source || source===co) continue;
       const old=lookup(n.id,s), company=next.corp[co];
       const problem=(msg)=>issues.push(n.name+' · '+msg);
+      if (link && !old && s.held?.[itemKey(source,n.id)]) continue;
       if (!old || old.co!==source || old.corpId!==db.corp[source]?.corpId) {
         problem('请先同步原钉钉部门，核对原部门 ID');continue;
       }
       if (![db.corp[source],company].every((c)=>enabled(c,'通讯录读取') && enabled(c,'通讯录维护'))) {
         problem('请先核对两个企业的通讯录读写权限');continue;
+      }
+      if (link) {
+        const to=link.rows.find(x=>x.node===n.id);
+        const from={node:n.id,co:source,corpId:old.corpId,scope:old.scope,deptId:old.deptId,name:old.name,
+          keep:!!old.fixed || !!old.borrowed || old.deptId==='1'};
+        // 借用已有部门不预建、不撤回。仅 OA 的空分支可留到日后手动推送。
+        result.push({from,to:to || {node:n.id,co,scope:link.node,deferred:true}});
+        continue;
       }
       if (target(n)!=='auto') {problem('跨主体调整须在新企业创建独立部门');continue;}
       const parent=lookup(n.parent,s);
@@ -378,7 +686,7 @@
         problem('新企业同一上级已有同名部门，请核对后再调整');continue;
       }
       const from={node:n.id,co:source,corpId:old.corpId,scope:old.scope,deptId:old.deptId,name:old.name,
-        keep:!!old.fixed || old.deptId==='1'};
+        keep:!!old.fixed || !!old.borrowed || old.deptId==='1'};
       const to={node:n.id,co,corpId:company.corpId,scope:root(next,n),parentId,deptId:reserved?.deptId || nextId(s,co),
         name:n.name,sort:n.sort || 0,fixed:false};
       result.push({from,to});
@@ -402,6 +710,7 @@
   }
   function updateDirectory(s,b) {
     const list=b.departments;
+    const borrowed=(d)=>d.deferred || d.kind && d.kind!=='新增钉钉部门';
     const row=(d)=>s.rows.find((x)=>match(x,d) && x.node===d.node);
     function history(d,kind,reason) {
       log(s,d.co,OUT,'组织调整',[{node:d.node,name:d.name,scope:d.scope,deptId:d.deptId,kind,
@@ -411,6 +720,7 @@
     }
     if (b.stage==='已撤销') {
       for (const {to} of list.slice().reverse()) {
+        if (borrowed(to)) continue;
         const target=row(to);
         if (target?.staged!==b.id) continue;
         Object.assign(target,{removed:true,staged:''});
@@ -421,6 +731,13 @@
         const old=row(from);
         let dest=row(to);
         if (!old || old.removed) return O.problem('原部门映射发生变化，请重新核对');
+        if (borrowed(to)) {
+          if (b.event && old.active) {
+            old.active=false;
+            delete s.failures[itemKey(from.co,from.node)];
+          }
+          continue;
+        }
         if (!dest) {
           if (!old.active || s.rows.some((x)=>match(x,to))) return O.problem('目标部门 ID 已变化，请重新核对');
           dest={...to,active:false,staged:b.id,issue:''};
@@ -435,6 +752,7 @@
           history(to,'切换部门映射','原部门保留至全部员工移出');
         }
       }
+      if (b.event && b.change?.link && !b.linkApplied) activateBinding(s,b);
       if (b.event && b.stage==='已完成') {
         // 人员移出结果先保留。部门清理若受阻，仅重试清理，不能再次办理离职。
         const db=O.snapshot();
@@ -479,6 +797,11 @@
   function sync() {
     const db = O.snapshot(), s = load(), serialized = JSON.stringify(s), initial = !s.schema;
     if (initial) migrate(s);
+    // 仅在钉钉的演示部门仍在模拟目录和原绑定单中。解绑后停止旧分支的拉取，避免重绑时重复占用。
+    s.inbox=s.inbox.filter(m=>{
+      const deferred=m.fromBinding || (m.missed && m.add && !('operator' in m) && catalog[m.deptId]===m.name);
+      return !deferred || db.nodes[m.scope]?.通讯录===m.co;
+    });
     // 普通解绑、停用只暂停映射。跨主体调整由 changeBatch 按单独的交接结果处理。
     for (const r of s.rows) {
       if (!r.active) continue;
@@ -491,6 +814,7 @@
     }
     const list = differences(db,s).filter((d) => {
       if (s.failures[d.id]?.stamp === fingerprint(d) || d.msg?.missed) return false;
+      if (d.flow==='out' && s.held?.[d.id]===signature(db,db.nodes[d.node])) return false;
       return d.flow === 'out' || d.flow === 'in' && enabled(db.corp[d.co],'事件订阅');
     });
     const before = list.some((x) => x.flow === 'in') ? read('org.events',[]) : null;
@@ -498,5 +822,5 @@
     if (initial) examples(s,db);
     return serialized === JSON.stringify(s) || persist(s,before);
   }
-  OA.deptSync = {departmentPlan,changeBatch,BOTH,OUT,IN,lookup,state,load,sync,receive,overview,plan,apply,targets,target,departmentName,checkBinding};
+  OA.deptSync = {bindingTrees,companyTree,compareBinding,prepareBinding,bindingSummary,branchStaff,replacedBindings,bindingVersion,configure,departmentPlan,changeBatch,BOTH,OUT,IN,lookup,state,load,sync,receive,overview,plan,apply,targets,target,departmentName,checkBinding};
 })();

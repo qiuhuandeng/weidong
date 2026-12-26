@@ -11,7 +11,16 @@
       来源主体:O.cname(O.snapshot(),co),状态:feed[no]?'已通过':'审批中',审批完成时间:feed[no] || '—',
       集团人员号:'P'+(1000+Number(id)),来源:'钉钉',写入方式:'钉钉同步',
     });
-    return [make('41','A','BX-1041','报销'),make('13','H','DD300133','调岗')];
+    const priorDay=O.sampleOffset(-1);
+    return [make('41','A','BX-1041','报销'),make('13','H','DD300133','调岗'),
+      {...make('42','A','WC-1042','外出'),日期:priorDay},
+      {...make('42','A','WC-1042-2','外出'),日期:O.sampleOffset(-2)},
+      {...make('42','A','CC-1042-1','出差'),日期:O.sampleOffset(-3)},
+      {...make('42','A','CC-1042-2','出差'),日期:O.sampleOffset(-4)},
+      {...make('42','A','CC-1042-3','出差'),日期:O.sampleOffset(-5)},
+      {...make('42','A','MDK-1042-1','出差免打卡'),日期:O.sampleOffset(-6)},
+      {...make('42','A','MDK-1042-2','出差免打卡'),日期:O.sampleOffset(-7)},
+      {...make('43','A','CC-1043','出差免打卡'),日期:priorDay}];
   }
   function receive(no) {
     const source=otherApprovals().find((x)=>x.审批单号===no);
@@ -68,7 +77,7 @@
     }));
     const waiting = slips.filter((s)=>s.role==='本人发起' && !terminal(s.state));
     const tasks = slips.filter((s)=>s.role==='本人审批' && !terminal(s.state)).map((s)=>s.id);
-    const spanning = slips.filter((s)=>s.role==='本人发起' && s.state==='已通过' && ['出差','请假','加班','外出'].includes(s.type) && s.until>=at);
+    const spanning = slips.filter((s)=>s.role==='本人发起' && s.state==='已通过' && ['出差','出差免打卡','请假','加班','外出'].includes(s.type) && s.until>=at && s.until>=now);
     const shifts=[],cards=[],faults=[];
     for (const row of data) {
       if (!cardAccess || row._staff!==person) continue;
@@ -109,7 +118,7 @@
     const has=(co,cap)=>O.transferCaps(co).includes(cap);
     const op=snapshot.team.find((x)=>x._id===src?.owner);
     const restriction=person==='1'?'主管理员需先交接管理权':src?.owner===person?'需另指派原企业非本人操作员':
-      !op?._active || !op.钉钉ID || O.corp(db,db.nodes[op._node])!==from.co?'未核实本企业在职操作员':'';
+      !op?._active || !op.钉钉ID || op._workCo!==from.co?'未核实本企业在职操作员':'';
     const direct=has(src,'智能人事离职交接');
     const policy={
       exit:direct && !restriction, restriction:direct?restriction:'未开通智能人事离职交接',operatorName:op?.姓名,
@@ -211,7 +220,8 @@
       missing.add(s.id);
     c.missing=[...missing];
     for (const s of version.slips) if (!r.evidence.some((a)=>a.id===s.id && a.co===s.co)) r.evidence.push(s);
-    if (!old || JSON.stringify([old.cards,old.slips])!==JSON.stringify([version.cards,version.slips]))
+    const priorData = old && JSON.stringify([old.cards,old.slips],(k,v) => k === 'source' ? O.displayCorpName(v) : v);
+    if (!old || priorData!==JSON.stringify([version.cards,version.slips]))
       prior.versions.push({...structuredClone(version),at:O.now()});
     return prior.versions.length;
   }

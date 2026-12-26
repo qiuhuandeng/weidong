@@ -46,7 +46,7 @@
       '<div class="org-pop" hidden><input type="search" aria-label="搜索' + esc(name) + '" placeholder="搜索组织名称或编码">' +
       '<div class="org-options"></div></div></div></div>';
   }
-  function parentPicker(f,db,except,onPick) {
+  function parentPicker(f,db,except,onPick,unavailable=()=> '') {
     const box = $('.org-parent',f);
     if (!box) return;
     const trigger = $('.org-trigger',box), menu = $('.org-pop',box), list = $('.org-options',box),
@@ -57,17 +57,18 @@
     function render() {
       const word = input.value.trim().toLowerCase();
       const hits = items.filter((x) => !word || [x.name,x.code].join(' ').toLowerCase().includes(word));
-      list.innerHTML = flatten(items,expanded,lineage(db,hits)).map((r) =>
-        '<div class="org-line" style="--depth:' + r.depth + '">' + arrow(r,'branch') +
-        '<button type="button" data-parent-id="' + esc(r.n.id) + '" title="' + esc(label(db,r.n)) +
-        '" aria-pressed="' + (field.value === r.n.id) + '">' + glyph(r.n) + esc(r.n.name) + '</button></div>'
-      ).join('') || '<p class="note">暂无匹配组织</p>';
+      list.innerHTML = flatten(items,expanded,lineage(db,hits)).map((r) => {
+        const reason=unavailable(r.n);
+        return '<div class="org-line" style="--depth:' + r.depth + '">' + arrow(r,'branch') +
+          '<button type="button" data-parent-id="' + esc(r.n.id) + '" title="' + esc(reason || label(db,r.n)) +
+          '" aria-pressed="' + (field.value === r.n.id) + '"'+(reason?' aria-disabled="true"':'')+'>' + glyph(r.n) + esc(r.n.name) + '</button></div>';
+      }).join('') || '<p class="note">暂无匹配组织</p>';
     }
     function close() {
       menu.hidden = true;
       trigger.setAttribute('aria-expanded','false');
     }
-    trigger.onclick = () => {
+    if (trigger) trigger.onclick = () => {
       if (!menu.hidden) return close();
       menu.hidden = false;
       trigger.setAttribute('aria-expanded','true');
@@ -89,19 +90,24 @@
         return;
       }
       const parent = db.nodes[b.dataset.parentId];
+      const reason=unavailable(parent);
+      if (reason) return problem(reason);
       field.value = parent.id;
+      if (!trigger) {
+        $('[aria-pressed=true]',list)?.setAttribute('aria-pressed','false');
+        b.setAttribute('aria-pressed','true');
+        onPick();
+        return;
+      }
       $('span',trigger).textContent = parentTitle(db,parent);
       trigger.title = label(db,parent);
       close();
       trigger.focus();
       onPick();
     };
-    // 树展开会替换原按钮，使用点击时的路径判断是否点在选择器外。
-    f.addEventListener('click',(e) => { if (!e.composedPath().includes(box)) close(); });
-    f.addEventListener('focusin',(e) => { if (!box.contains(e.target)) close(); });
     box.onkeydown = (e) => {
-      if (menu.hidden) return;
-      if (e.key === 'Escape') { e.preventDefault(); close(); trigger.focus(); }
+      if (menu?.hidden) return;
+      if (trigger && e.key === 'Escape') { e.preventDefault(); close(); trigger.focus(); }
       if (e.target === input && e.key === 'Enter') {
         e.preventDefault();
         const word = input.value.trim().toLowerCase();
@@ -116,6 +122,17 @@
         else problem('没有匹配的组织，请更换关键词');
       }
     };
+    // 绑定组织时树始终可见，复用弹出选择器的搜索、层级、单选和键盘操作。
+    if (!trigger) {
+      input.oninput();
+      return;
+    }
+    const host=f.closest('form') || f;
+    f.orgListeners?.abort();
+    f.orgListeners=new AbortController();
+    const {signal}=f.orgListeners;
+    host.addEventListener('click',(e) => { if (!e.composedPath().includes(box)) close(); },{signal});
+    host.addEventListener('focusin',(e) => { if (!box.contains(e.target)) close(); },{signal});
     return (latest) => {
       db = latest;
       items = selectable();

@@ -1,0 +1,124 @@
+/* 账号列表与部门树各自滚动，筛选和分页始终在表格之外。 */
+.account-page {
+  flex:1; min-height:510px; align-items:stretch;
+  grid-template-columns:220px minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+}
+.account-page > div:last-child, .acc-nav, .account-page .panel:has(.listing), .account-page .listing {
+  min-height:0; min-width:0; display:flex; flex-direction:column;
+}
+.account-page .panel:has(.listing), .account-page .listing { flex:1 }
+#page .account-page .listing .grid { flex:1; min-height:135px; max-height:none }
+.acc-nav { padding:12px 8px; gap:8px }
+.acc-nav input { margin-inline:4px }
+.acc-orgs { flex:1; overflow:auto; scrollbar-width:thin }
+.acc-orgs .org-line { padding-left:calc(var(--depth) * 14px); border-radius:3px }
+.acc-orgs .org-line:hover { background:#f5f7fa }
+.acc-orgs .org-line:has([aria-pressed=true]) { background:var(--light); color:var(--blue) }
+.acc-orgs [data-unit] { flex:1; padding:4px 8px 4px 0; min-height:28px }
+.acc-orgs .org-tag { margin-left:3px }
+.account-page .filters { padding:12px 16px }
+.account-page .conditions {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px 18px;
+}
+.account-page .filters .control { flex:1; width:auto }
+.account-page .filters .tools { margin:0; flex-wrap:nowrap }
+.account-page .filters :is(input:not([type=checkbox]),select,.btn) { height:32px; font-size:13px }
+.account-page .toolbar { padding:16px 14px 12px }
+.account-page .toolbar .btn { height:32px; font-size:13px }
+.account-page .grid :is(th,td) { padding-inline:4px }
+.account-page .pin { padding-block:3px; width:140px; min-width:140px }
+.account-page .row-actions [data-act="更多"] { gap:2px }
+.account-page .row-actions [data-act="更多"] svg { height:12px; width:12px }
+.account-page .pin:has(:popover-open) [data-act="更多"] svg { transform:rotate(180deg) }
+.account-page .row-actions .link:disabled { color:var(--blue); opacity:.4 }
+.acc-more-menu {
+  position:fixed; inset:auto; margin:0; width:112px; padding:4px 0;
+  border:1px solid var(--line); border-radius:5px; box-shadow:0 3px 14px #18223424;
+}
+.acc-more-menu .link {
+  display:flex; width:100%; height:32px; justify-content:flex-start; padding-inline:16px;
+}
+.acc-more-menu .link:not(.danger) { color:var(--text) }
+.acc-more-menu .link:not(.danger):is(:hover,:focus-visible) { background:var(--light); color:var(--blue) }
+.acc-more-menu .danger { border-top:1px solid var(--line); color:var(--red) }
+.acc-more-menu .danger:is(:hover,:focus-visible) { background:#fef0f0 }
+.acc-role-cell { white-space:normal; overflow-wrap:anywhere; min-width:56px; max-width:158px; margin:auto }
+@container (max-width:875px) {
+  .account-page .conditions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@container (max-width:740px) {
+  .account-page .conditions { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@container (max-width:420px) {
+  .account-page .conditions { grid-template-columns:1fr }
+}
+/* 选择主体和级联部门 */
+.acc-choice {
+  display:flex; align-items:center; gap:4px; min-width:0; width:100%; min-height:32px;
+  padding:3px 7px 3px 9px; border:1px solid var(--border); border-radius:4px; cursor:pointer;
+}
+.acc-choice:focus-within, .acc-choice:has(:popover-open) { border-color:var(--blue) }
+.acc-values { display:flex; flex:1; flex-wrap:wrap; gap:4px; min-width:0; overflow-wrap:anywhere }
+.acc-placeholder { color:#a8abb2 }
+.acc-trigger { color:var(--muted); width:20px; height:24px }
+.acc-trigger svg, .acc-option svg { width:13px; height:13px; flex:none }
+.acc-trigger[aria-expanded=true] svg { transform:rotate(180deg) }
+.acc-choice:not(.is-single) .acc-value {
+  display:inline-flex; align-items:center; gap:4px; padding:1px 5px;
+  background:#f2f4f7; border-radius:3px; min-width:0; font-size:12px; line-height:20px;
+}
+.acc-value .icon, .acc-value .icon svg { width:14px; height:14px }
+.acc-pop {
+  position:fixed; inset:auto; margin:0; padding:0; background:#fff; color:var(--text); border:1px solid var(--line);
+  border-radius:4px; box-shadow:0 3px 14px #18223424; cursor:default; overflow:hidden;
+}
+.acc-pop:popover-open { display:flex; flex-direction:column }
+.acc-pop input[type=search] { width:calc(100% - 16px); margin:8px; height:28px; flex:none; font-size:13px }
+.acc-levels { display:flex; overflow-x:auto; min-height:0; scrollbar-width:thin }
+.acc-level { flex:0 0 calc(100% / var(--columns)); overflow:auto; padding-block:4px; max-height:240px; scrollbar-width:thin; overscroll-behavior:contain }
+.acc-level + .acc-level { border-left:1px solid var(--line) }
+.acc-option { display:flex; align-items:center; padding-left:12px; gap:8px; font-size:13px }
+.acc-option.current, .acc-option:hover { background:#f5f7fa }
+.acc-option:has(:checked) { color:var(--blue); background:var(--light) }
+.acc-option button { flex:1; min-width:0; min-height:34px; justify-content:space-between; padding-right:10px; text-align:left }
+.acc-option button span { overflow:hidden; text-overflow:ellipsis }
+.acc-option svg { transform:rotate(-90deg) }
+.acc-empty { color:var(--muted); text-align:center; padding:20px 0 }
+.acc-spacer { width:14px }
+/* 资料与头像 */
+.acc-editor .acc-form { --label:92px; gap:22px 24px; align-items:start }
+.acc-editor .acc-job { display:grid; gap:18px }
+.acc-editor .acc-job output { min-width:0; overflow-wrap:anywhere }
+.acc-editor .acc-avatar { align-items:flex-start }
+.acc-editor .acc-avatar .label { line-height:32px }
+.acc-editor .acc-upload {
+  width:100px; height:100px; border:1px dashed var(--border); border-radius:5px; overflow:hidden; color:var(--muted);
+}
+.acc-editor .acc-upload:hover { border-color:var(--blue); color:var(--blue) }
+.acc-editor .acc-upload svg { width:34px; height:34px }
+.acc-editor .acc-upload img { width:100%; height:100%; object-fit:cover }
+.acc-photo { width:100%; display:block }
+.acc-avatar .hstack { margin-top:6px; justify-content:space-around }
+.acc-editor input[readonly] { background:#f5f7fa; color:var(--muted) }
+/* 账号权限按账号整体保存，切换页签保留选择与树的展开状态。 */
+.acc-permissions .dbody { display:flex; flex-direction:column; min-height:0; padding-top:12px }
+.acc-permissions .tabs { flex:none; overflow-x:auto; scrollbar-width:thin }
+.acc-permissions [role=tabpanel] { display:flex; flex-direction:column; min-height:0; flex:1; overflow:auto; padding-top:16px }
+.acc-roles { display:flex; flex-wrap:wrap; gap:14px 28px; padding:4px 0 }
+.acc-scope { --label:78px; gap:20px; padding-top:6px }
+.acc-scope .field { max-width:100%; width:386px }
+.acc-scope .field:has([data-choice="部门"],[data-choice="分类"]) { width:446px }
+.acc-find { margin-bottom:8px; flex:none }
+.acc-find input { width:260px; max-width:100% }
+.acc-rights { overflow:auto; min-height:0; scrollbar-width:thin }
+.acc-right { min-height:27px; padding-right:12px }
+.acc-right:hover { background:#f5f7fa }
+.acc-right.located { background:var(--light) }
+.acc-right label { flex:1; align-self:stretch }
+@media (max-width:760px) {
+  .account-page { grid-template-columns:1fr; grid-template-rows:175px auto; min-height:890px }
+  .acc-editor .acc-form { --label:76px; gap:14px }
+  .acc-editor .acc-job { gap:14px }
+  .acc-scope { --label:65px }
+  .acc-find input { flex:1; min-width:90px }
+}

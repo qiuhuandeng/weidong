@@ -173,6 +173,7 @@
       适用对象: i < 3 ? depts.filter((_, j) => j % 3 === i).join('、') : depts[i],
       状态: '启用',
       来源: i < 3 ? '考勤组' : '钉钉考勤组',
+      ...(i >= 3 ? { co: ['H', 'A', 'B'][i - 3] } : {}),
     }));
   function editTeam(r, c) {
     const rows = regularShifts();
@@ -202,15 +203,14 @@
       { ok: '确认' }
     );
   }
-  register('考勤组', () => {
+  function regularTeams() {
     const shifts = regularShifts(),
       directory = OA.directory();
     return {
-      tabs: '考勤组 钉钉考勤组',
-      filter: (r, c) => r.来源 === c.tab,
+      filter: r => r.来源 === '考勤组',
       cols: '序号 考勤组名称 考勤组时间 适用对象 状态',
-      tools: (c) => (c.tab === '考勤组' ? '新增' : '一键同步'),
-      ops: (r, c) => (c.tab === '考勤组' ? '修改' : '查看'),
+      tools: '新增',
+      ops: '修改',
       switches: '状态',
       rows: teams(),
       cell: (r, k) =>
@@ -221,7 +221,11 @@
             : undefined,
       actions: { 新增: editTeam, 修改: editTeam },
     };
-  });
+  }
+  handlers.考勤组 = () => OA.views('考勤组', {
+    考勤组: regularTeams,
+    钉钉考勤组: () => OA.supportUI.groups(teams()),
+  }, OA.params?.get('tab'));
   const days = (m) => {
     const [y, n] = m.split('-');
     return Array.from({ length: new Date(+y, +n, 0).getDate() }, (_, i) => pad(i + 1));
@@ -483,7 +487,10 @@
   }
   const backToGroups = () => OA.navigate('排班组', { tab: '排班组' });
   handlers.排班组 = () =>
-    OA.views('排班组', { 排班列表: () => scheduleList(), 排班组: groupList }, OA.params?.get('tab'));
+    OA.views('排班组', {
+      排班列表: () => scheduleList(),
+      排班组: groupList,
+    }, OA.params?.get('tab'));
   function selectedGroup() {
     const group = groups().find((g) => g._id === OA.params?.get('id'));
     if (!group) backToGroups();
@@ -580,12 +587,17 @@
     show();
   };
   const R = OA.records;
-  const rawCols =
-    '集团人员号 姓名 日期 考勤日期 来源主体 企业用户ID 明细ID 班段编号 上班打卡时间 下班打卡时间 关联的审批单 打卡结果 无效原因 计划上班 计划下班 写入方式 同步时间 手机号 职位 部门 上班打卡照片 下班打卡照片';
+  function originalPunch(r) {
+    dialog('原始打卡记录',
+      '<h3>打卡信息</h3>' + info(r,'姓名 集团人员号 考勤日期 来源主体 部门 职位 上班打卡时间 下班打卡时间 打卡结果 无效原因 关联的审批单 日期') +
+      (r.微动排班号 ? '<h3>微动排班</h3>' + info(r,'微动排班号 考勤组 应到门店 实际打卡门店 打卡距离 定位范围 钉钉排班ID') : '') +
+      '<h3>班次与凭证</h3>' + info(r,'计划上班 计划下班 班段编号 上班打卡照片 下班打卡照片') +
+      '<h3>来源信息</h3>' + info(r,'企业用户ID 明细ID 写入方式 同步时间 手机号'), null, { width:860 });
+  }
   function sourceOptions() {
     choices.考勤来源 = Object.values(OA.org.snapshot().corp).map((c) => c.name);
   }
-  const keywords = (r) => [r.集团人员号, r.姓名, r.手机号, r.部门, r.审批单号, r.关联的审批单, r.企业用户ID, r.调整单号, r.明细ID, r.任职编号].join(' ');
+  const keywords = (r) => [r.集团人员号, r.姓名, r.手机号, r.部门, r.审批单号, r.关联的审批单, r.企业用户ID, r.调整单号, r.明细ID, r.任职编号, r.微动排班号, r.服务组织, r.应到门店].join(' ');
   function syncAttendance(_, c) {
     edit(
       '同步考勤数据',
@@ -603,9 +615,11 @@
           toast('当前范围没有可同步的本地记录', true);
           return false;
         }
-        const keys = [...new Set(rows.map((r) => r._receipt).filter((k) => k && !OA.worktime.receipts()[k]))];
+        const feed=OA.worktime.receipts();
+        const keys = [...new Set(rows.map(r=>OA.worktime.pendingReceipt(r,feed)).filter(Boolean))];
         if (keys.length) {
-          confirm('核对同步范围', '所选范围有 ' + keys.length + ' 条新回执，确认同步并重新核对受影响的工时？', () => {
+          const pending=keys.includes('approved33')?'补卡审批通过后，仍需单独同步考勤回执。':'';
+          confirm('核对同步范围', '所选范围有 ' + keys.length + ' 条新回执，确认同步并重新核对受影响的工时？'+pending, () => {
             if (!OA.worktime.receive(keys)) return false;
             toast('已更新 ' + keys.length + ' 条回执');
           });
@@ -622,49 +636,65 @@
     });
   const related = (r) => {
     const ids = r._cards || [r];
-    const match = R.approvals().filter((a) =>
+    const match = (r._slips || R.approvals()).filter((a) =>
       ids.some(
         (x) => a._staff === x._staff && a.审批单号 === x.关联的审批单 && a.来源企业 === (x._approvalCorp || x._corp)
       )
     );
     if (match.length === 1) return R.approvalDetail(match[0]);
-    if (match.length) return R.detail(r);
+    if (match.length) return R.detail(r._review?r:R.daily().find(d=>d._cards.some(x=>x._id===r._id)));
     toast('未匹配到同一员工和来源企业的审批单', true);
   };
+  const profileLink = (r,k) => k === '集团人员号' && r._staff && r[k] && r[k] !== '待匹配'
+    ? action(r[k],'link','查看档案') : undefined;
+  function attendanceProfile(r,c) {
+    // 打卡来源可能是出差企业，任职仍按归集班段确定。
+    const slots = r._slots || R.daily(R.raw().filter(x => x._staff === r._staff && x.考勤日期 === r.考勤日期))
+      .flatMap(day => day._slots).filter(s => s.cards.some(card => card._id === r._id));
+    const periods = new Set(slots.filter(s => !s.excluded).map(s => s.job?.id));
+    const period = periods.size === 1 && [...periods][0] || 'all';
+    OA.openModule('people',() => OA.openProfile(r._staff,'考勤',c.render,'',period));
+  }
   const punchCfg = {
     store: '打卡',
     ready: (ctx) => OA.transfers.watch(OA.$('.listing', OA.page), ctx.render),
     search: '查看',
     alias: { 关键词: keywords },
-    cell: (r, k) => (k === '关联的审批单' && r[k] ? action(r[k], 'link', '关联审批') : undefined),
+    cell: (r, k) => k === '关联的审批单' && r[k] ? action(r[k], 'link', '关联审批') : profileLink(r,k),
   };
   register('原始打卡', () => {
     sourceOptions();
     return {
       ...punchCfg,
       all: R.raw,
-      filters: '日期:quick 部门:@部门 来源主体:考勤来源 关键词:text:人员号、姓名、审批单号',
-      cols: '序号 ' + rawCols,
+      filters: '日期:quick 部门:@部门 来源主体:考勤来源 关键词:text:人员号、姓名、审批单号或微动排班号',
+      cols: '序号 集团人员号 姓名 考勤日期 来源主体 上班打卡时间 下班打卡时间 打卡结果 关联的审批单',
       tools: '导入原始打卡 同步考勤数据',
-      ops: (r) => '归集明细' + (r._changes?.length ? ' 打卡变更记录' : ''),
+      ops: (r) => '归集明细 原始记录' + (r._changes?.length ? ' 打卡变更记录' : ''),
       actions: {
+        查看档案: attendanceProfile,
         关联审批: related,
         同步考勤数据: syncAttendance,
         打卡变更记录: changes,
+        原始记录: originalPunch,
         归集明细: (r) => R.detail(R.daily().find((d) => d._cards.some((x) => x._id === r._id))),
         导入原始打卡: (_, c) =>
           importRows('导入原始打卡', c, {
             cols: ['集团人员号', '来源主体', '日期', '上班打卡时间', '下班打卡时间'],
-            optionalCols: ['明细ID','考勤日期','班段编号','计划上班','计划下班','应到门店','企业用户ID'],
-            before: '<p class="note">日期填实际打卡日，时间填 HH:mm。保留原五列时默认日班 09:00–18:00。多段班分行填写不同班段编号，跨夜卡的考勤日期填起班日，计划上下班成对填写。企业用户 ID 可选，按打卡时的来源主体核对。</p>',
+            optionalCols: ['明细ID','考勤日期','班段编号','计划上班','计划下班','应到门店','企业用户ID','关联的审批单','审批主体'],
+            before: '<p class="note">日期填实际打卡日，时间填 HH:mm。保留原五列时默认日班 09:00–18:00。多段班分行填写不同班段编号，跨夜卡的考勤日期填起班日，计划上下班成对填写。跨主体出差可填写关联的审批单和审批主体。企业用户 ID 按实际打卡时间核对。</p>',
             commit: (rows) => {
               const db = OA.org.snapshot(),
                 staff = OA.org.staff(db),
                 items = [];
               const jobs = new Map(staff.map((p) => [p._id,R.periods(p)]));
+              const members = new Map(staff.map(p=>[p._id,R.memberships(p,jobs.get(p._id))]));
               for (const [i, r] of rows.entries()) {
                 const person = staff.find((p) => p.集团人员号 === r.集团人员号),
-                  co = Object.values(db.corp).find((c) => c.name === r.来源主体 || c.corpId === r.来源主体);
+                  co = OA.org.findCorp(db,r.来源主体),
+                  approvalCo = r.审批主体 ? OA.org.findCorp(db,r.审批主体) : co;
+                if (r.审批主体 && (!approvalCo || !r.关联的审批单))
+                  return OA.org.problem('第 '+(i+1)+' 条记录请核对审批主体和审批单号');
                 const times = [r.上班打卡时间, r.下班打卡时间].filter(Boolean);
                 const validDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10) === d;
                 const workday = r.考勤日期 || r.日期;
@@ -678,11 +708,20 @@
                   [...times,r.计划上班,r.计划下班].filter(Boolean).some((t) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(t))
                 )
                   return OA.org.problem('请核对第 ' + (i + 1) + ' 条记录的人员号、主体和日期时间');
-                const when = R.punchTime(r), member = R.memberAt(jobs.get(person._id),co.id,when);
-                if (r.企业用户ID && ((member && member !== r.企业用户ID) || staff.some((p) =>
-                  p._id !== person._id && R.memberAt(jobs.get(p._id),co.id,when) === r.企业用户ID)))
+                const timesAt = [r.上班打卡时间 && R.punchTime(r),
+                  r.下班打卡时间 && R.punchTime({...r,上班打卡时间:''})].filter(Boolean);
+                const start = workday + 'T' + (r.计划上班 || '09:00');
+                const ids = timesAt.map((t,i)=>R.identityAt(members.get(person._id),co.id,t,
+                  r.下班打卡时间 && i===timesAt.length-1?start:''));
+                if (new Set(ids).size>1)
+                  return OA.org.problem('第 '+(i+1)+' 条记录跨越成员变更，请按实际来源拆分上下班卡');
+                const member=ids[0];
+                if (r.企业用户ID && member && member!==r.企业用户ID ||
+                    (r.企业用户ID || member) && staff.some(p=>p._id!==person._id && timesAt.some(t=>
+                      R.identityAt(members.get(p._id),co.id,t)===(r.企业用户ID || member))))
                   return OA.org.problem('第 ' + (i + 1) + ' 条记录的企业用户 ID 与该时点的人员归属冲突');
-                items.push({ ...r, 企业用户ID:r.企业用户ID || member, _staff:person._id, _corp:co.id, 写入方式:'手动导入' });
+                const ref = R.attribution(jobs.get(person._id),{},start);
+                items.push({ ...r, ...ref, _approvalCorp:r.关联的审批单?approvalCo.id:'', 企业用户ID:r.企业用户ID || member, _staff:person._id, _corp:co.id, 写入方式:'手动导入' });
               }
               return c.update(items, (r) => r, '已导入 ' + items.length + ' 条，按人员号自动归集');
             },
@@ -691,31 +730,49 @@
     };
   });
   const exceptions = '迟到(分钟) 早退(分钟) 旷工(天) 上班 下班 事假 病假';
+  const dayExport = '集团人员号 姓名 考勤日期 部门 岗位 任职主体 任职编号 考勤场景 归集方式 上班打卡时间 上班来源 下班打卡时间 下班来源 ' +
+    '打卡结果 核对状态 核对原因 工作时长(分钟) 可计薪(分钟) 未核班段 关联的审批单 调整单号 班次 服务组织 考勤组 工作日 休息日 节假日 加班(小时) 外出(小时) ' +
+    exceptions + ' 年假 婚假 丧假 加班调休 福利假 正常休息 出差(小时)';
   register('每日考勤汇总', () => {
     sourceOptions();
+    const batch=OA.org.batches().find(b=>b.id===OA.params.get('migration') && b.event);
+    const members=new Set(batch?.members.filter(m=>m.order).map(m=>m.person));
     return {
       ...punchCfg,
-      all: R.daily,
+      all() {
+        const rows=R.daily().sort((a,b)=>b.日期.localeCompare(a.日期) || a.集团人员号.localeCompare(b.集团人员号)), corp=this.q?.任职主体;
+        return !corp || corp==='全部' ? rows :
+          rows.map(r=>OA.worktime.project(r,(_,job)=>job?.钉钉主体===corp)).filter(Boolean);
+      },
+      defaults:batch?{关键词:batch.id}:{},
+      alias:{关键词:r=>keywords(r)+(batch && members.has(r._staff) && r.考勤日期?.startsWith(batch.at.slice(0,7))?' '+batch.id:'')},
+      columnKey:'每日考勤汇总.按班段',
+      label:k=>k==='核对原因'?'核对提示':k,
       states: '全部 待核对 已核对 自动核定',
       stateKey: '核对状态',
-      filters: '日期:range 部门:@部门 任职主体:考勤来源 归集方式:单主体|跨主体 考勤场景:出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 关键词:text:人员号、姓名、审批单号或调整单号',
+      filters: '日期:range 部门:@部门 任职主体:考勤来源 归集方式:单主体|跨主体 考勤场景:跨主体支援|微动排班|出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 关键词:text:人员号、姓名、审批单号或微动排班号',
       tools: '重新归集 导出 导出计薪明细',
-      hint: (c) => '<span class="note">共 ' + c.filtered.length + ' 条日记录　待核对 ' +
+      hint: (c) => '<span class="note">'+(batch && c.q.关键词===batch.id?esc(batch.name)+' · '+batch.at.slice(0,7)+' · 迁移 '+members.size+' 人，缺少日记录 '+(members.size-new Set(c.filtered.map(r=>r._staff)).size)+' 人　':'')+'共 ' + c.filtered.length + ' 条日记录　待核对 ' +
         c.filtered.filter((r) => r.未核班段).length + ' 条　可计薪 ' +
         c.filtered.reduce((n,r) => n+r['可计薪(分钟)'],0) + ' 分钟</span>',
-      cols:
-        '序号 集团人员号 姓名 考勤日期 考勤场景 核对状态 可计薪(分钟) 上班打卡时间 上班来源 下班打卡时间 下班来源 打卡结果 任职主体 核对原因 未核班段 归集方式 关联的审批单 调整单号 部门 班次 考勤组 岗位 工作日 休息日 节假日 加班(小时) 外出(小时) ' +
-        exceptions +
-        ' 年假 婚假 丧假 加班调休 福利假 正常休息 出差(小时)',
-      groups: {
-        '出勤(天)': '工作日 休息日 节假日',
-        '缺卡(次数)': '上班 下班',
-        '请假(小时)': '事假 年假 婚假 病假 丧假 加班调休 福利假 正常休息',
+      cols:'序号 集团人员号 姓名 考勤日期 任职主体 上班首卡 下班末卡 考勤场景 打卡结果 核对状态 核对原因 可计薪(分钟)',
+      cell(r,k) {
+        if (k==='任职主体') return R.corpText(r.任职主体);
+        if (k==='上班首卡' || k==='下班末卡') {
+          const dir=k.slice(0,2), t=r[dir+'打卡时间'];
+          return t ? esc(t)+' · '+R.corpText(r[dir+'来源']) : '<span class="muted">—</span>';
+        }
+        if (k==='考勤场景') return esc(r.考勤场景).split('、').join('、<wbr>');
+        if (k==='核对原因' && !r.核对原因 && r._review.pendingReceipt==='make34') return '<span class="time-issue">撤销回执待同步</span>';
+        if (k==='核对原因' && r.核对原因) return '<span class="time-issue">'+esc(r.核对原因)+'</span>';
+        return profileLink(r,k);
       },
       ops: '归集明细',
       actions: {
+        查看档案: attendanceProfile,
         关联审批: related,
         归集明细: (r) => R.detail(r),
+        导出: (_,c) => OA.download('每日考勤汇总',split(dayExport),c.filtered),
         导出计薪明细: (_,c) => {
           const rows = OA.worktime.payroll(c.filtered);
           if (!rows.length) return toast('当前筛选范围内没有可计薪班段', true);
@@ -773,7 +830,7 @@
             缺卡: Number(r.上班) + Number(r.下班) + ' 次',
             旷工: r['旷工(天)'] + ' 天',
             请假: Number(hours > 0) + ' 次，共 ' + hours + ' 小时',
-            补卡: r._slips.filter((a) => a.类型 === '补卡' && a.状态 === '已通过').length + ' 次',
+            补卡: r._slots.filter(s=>!s.excluded).flatMap(s=>[s.first,s.last]).filter(x=>x?.slip).length + ' 次',
           };
           const detail = {
             ...r,
@@ -880,7 +937,10 @@
   register('假勤审批', () => {
     sourceOptions();
     return {
-      all: R.approvals,
+      all: () => {
+        const days = R.daily(), index = OA.worktime.approvalDayIndex(days);
+        return R.approvals().map(a => ({ ...a, _day:days[index.get(a._id)] }));
+      },
       ready: punchCfg.ready,
       filters:
         '假勤时间:range 类型:请假|出差|外出|加班|补卡 来源主体:考勤来源 状态:已通过|审批中|已撤销|已拒绝 部门:@部门 关键词:text:人员号、姓名、审批单号',
@@ -889,9 +949,17 @@
       tools: '刷新 导出',
       hint: '<span class="note">来自钉钉 OA 审批 · 本地只读演示</span>',
       cols: '序号 集团人员号 姓名 来源主体 审批单号 类型 状态 日期 补卡方向 补卡时间 开始时间 结束时间 时长 目的地 部门 岗位 审批完成时间',
-      cell: (r, k) => (k === '审批单号' ? action(r[k], 'link', '详情') : undefined),
-      ops: '详情',
-      actions: { 详情: R.approvalDetail },
+      cell: (r, k) => k === '审批单号' ? action(r[k], 'link', '详情') : profileLink(r,k),
+      ops: (r) => r._day ? '详情 查看考勤' : '详情',
+      actions: {
+        详情: R.approvalDetail,
+        查看考勤: (r) => R.detail(r._day),
+        查看档案: (r,c) => {
+          const person = OA.org.staff().find(x => x._id === r._staff);
+          const period = person && R.owner(R.periods(person),r,r.日期 + (r.开始时间 ? 'T' + r.开始时间 : ''));
+          OA.openModule('people',() => OA.openProfile(r._staff,'假勤审批',c.render,'',period?.id || 'all'));
+        },
+      },
     };
   });
 })();

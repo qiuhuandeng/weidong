@@ -47,13 +47,13 @@ const OA = (() => {
       '员工关系',
       'staffRelations',
       'people',
-      '入职管理:onboardingManagement 调动记录:transferRecord 离职管理:dimissionManagement',
+      '入职管理:onboardingManagement 调动管理:transferRecord 离职管理:dimissionManagement',
     ],
     [
       '考勤管理',
       'attendance',
       'attendance',
-      '考勤规则:attendanceRule 班次:frequency 考勤组:attendanceTeam 排班组:scheduling 原始打卡:originalPunch 每日考勤汇总:attendanceSummary 异常考勤统计:attendanceStatistics 假勤审批:attendanceApproval',
+      '考勤规则:attendanceRule 班次:frequency 考勤组:attendanceTeam 排班组:scheduling 支援考勤记录:supportAttendance 原始打卡:originalPunch 每日考勤汇总:attendanceSummary 异常考勤统计:attendanceStatistics 假勤审批:attendanceApproval',
     ],
     [
       '薪酬管理',
@@ -227,16 +227,22 @@ const OA = (() => {
   };
   $('#user').insertAdjacentHTML('beforeend', icon('down'));
   $('#profile').onclick = () => $('#profile').hidePopover();
+  // 组织对比与调动检查的界面、数据和样式使用同一入口版本。
+  const checkVersion = new URL(document.currentScript.src).search;
+  const orgFiles = new Set(['js/list.js','css/account.css','pages/account.js','pages/system.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
+    'css/organization.css','js/organization.js','js/directory.js','js/org-tree.js','js/handovers.js','pages/directory.js','pages/organization.js',
+    'js/ui.js','js/worktime.js','pages/worktime.js','js/settlement.js','pages/pay.js','pages/settlement.js','pages/sheets.js','pages/attendance.js','js/support.js','pages/weid-scheduling.js','pages/people.js']);
   function load(src) {
     return (requests[src] ||= new Promise((ok, fail) => {
       const css = src.endsWith('.css');
+      const url = orgFiles.has(src) ? src + checkVersion : src;
       const el = document.createElement(css ? 'link' : 'script');
       if (css) {
         el.rel = 'stylesheet';
-        el.href = src;
+        el.href = url;
       } else {
         el.async = false;
-        el.src = src;
+        el.src = url;
       }
       el.onload = ok;
       el.onerror = () => {
@@ -255,6 +261,10 @@ const OA = (() => {
   async function route() {
     const step = ++seq;
     let [path, query] = location.hash.split('?');
+    if (path === '#/attendance/scheduling' && new URLSearchParams(query).get('tab') === '微动排班') {
+      location.replace('#/attendance/supportAttendance');
+      return;
+    }
     if (path === '#/system/orgChanges') {
       path = '#/system/department';
       query = 'tab=操作日志';
@@ -304,12 +314,15 @@ const OA = (() => {
       const settlement = ['薪酬核算', '工资单', '绩效单'].includes(r.name);
       if (['organization', 'people', 'attendance'].includes(r.file) || settlement || r.name === '账号管理')
         paths.push(...recordFiles);
+      if (r.name === '底薪发放') paths.push('js/records.js');
       if (r.file === 'people' || settlement) paths.push(...settlementFiles);
       if (['people','organization'].includes(r.file) || r.name === '账号管理') paths.push(...transferFiles);
-      if (r.name === '调动记录' || r.file === 'organization') paths.push('pages/handovers.js');
+      if (r.name === '调动管理' || r.file === 'organization') paths.push('pages/handovers.js');
       if (r.file === 'organization') paths.push('pages/directory.js');
       if (r.file === 'sheets') paths.push('pages/pay.js');
       paths.push('pages/' + r.file + '.js');
+      if (['考勤组','支援考勤记录'].includes(r.name)) paths.push('js/support.js','pages/weid-scheduling.js');
+      if (r.name === '账号管理') paths.push('css/account.css','pages/account.js');
       if (r.parent && r.file === 'pay') paths.push('pages/pay-forms.js');
       await Promise.all(paths.map(load));
       if (step === seq) handlers[r.name]();

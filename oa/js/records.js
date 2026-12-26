@@ -5,6 +5,89 @@
   const keyOf = (r) => 'P' + (r.ID || r._id);
   const periodId = (person, t) => keyOf(person) + '-' + t.replace(/\D/g, '');
   const at = (periods, t) => periods.find((x) => x.from <= t && (!x.to || t < x.to));
+  // 已入账的业务按原编号查询。旧记录只有日期或月份时，必须唯一命中才可补全归属。
+  function owner(list, record, when) {
+    const key = record._period ?? record.任职编号;
+    if (key != null) return list.find(s => s.id === key && (!record._periodCorp || record._periodCorp === s.co));
+    const value = String(when || '').trim().replace(' ','T');
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return at(list,value);
+    if (!/^\d{4}-\d{2}(-\d{2})?$/.test(value)) return;
+    const start = (value.length === 7 ? value + '-01' : value) + 'T00:00';
+    const matches = list.filter(s => s.from.slice(0,value.length) <= value && (!s.to || s.to > start));
+    if (matches.length === 1) return matches[0];
+  }
+  function attribution(list, record, when) {
+    const period = owner(list,record,when);
+    return {
+      _period: period?.id ?? record._period ?? record.任职编号 ?? '',
+      _periodCorp: period?.co || record._periodCorp || '',
+    };
+  }
+  // 标准跟随连续在职期。档案和月结按相同的半开区间截取每段任职实际适用的标准。
+  function salaryBands(person,periods,period) {
+    const {spell,from,to}=period;
+    const versions=O.salaryVersions(spell,periods);
+    const points=new Set([from]);
+    for (const v of versions) for (const t of [v.from,v.to])
+      if (t && t>from && (!to || t<to)) points.add(t);
+    const starts=[...points].sort();
+    const index=Number(person._id);
+    // 旧样例的首段入职允许按演示月薪试算。返聘和明确到期的标准不能回退到演示值。
+    const demo=index>0 && index<=O.names.length && periods.at(-1)?.spell===spell;
+    return starts.map((start,i)=>{
+      const end=starts[i+1] || to;
+      const v=at(versions,start);
+      const origin=v && at(periods,v.from);
+      const inherited=!!origin && origin.id!==period.id;
+      const fallback=!v && demo && (!versions.length || start<versions[0].from);
+      const value=v?.record.薪资合计 ?? v?.record['薪资标准(合计)'];
+      const rate=fallback ? (index<=24 ? 6100+(index-1)*100 : 6000) :
+        (value!=='' && value!=null && Number.isFinite(Number(value)) && Number(value)>=0 ? Number(value) : null);
+      const source=rate===null ? '待定薪' : fallback ? '演示月薪' :
+        inherited ? '沿用 · '+O.shortName(O.snapshot(v.from),origin.co) : '档案薪资标准';
+      return {from:start,to:end,rate,source,origin,inherited,version:v};
+    });
+  }
+  // 与月结单分开保存。演示数据的归属取自最初的入职和组织迁移记录，不随之后的调动重算。
+  function history(person, list, readOnly) {
+    const key = 'profile.history.' + person._id;
+    const saved = OA.read(key,null);
+    const data = saved || { wages:[], scores:[], contributions:[] };
+    let changed = false;
+    if (!saved && person._id === '27') {
+      const moved = OA.worktime.storeChange;
+      const recent = new Date(Date.parse(moved) + 30 * 86400000).toISOString().slice(0,10);
+      for (const [start,co,day,amount,score,contribution] of [
+        ['2022-04-01','A','2023-06-12',4800,91,320],
+        ['2024-03-01','B','2024-06-10',6150,94,388],
+        [moved,'A',recent,7380,96,412],
+      ]) {
+        const ref = { _period:periodId(person,start + 'T00:00'), _periodCorp:co };
+        data.wages.push({ ...ref, 发薪时间:day, 实发工资:amount });
+        data.scores.push({ ...ref, 考核日期:day, 考核项目:'月度服务考核', 绩效得分:score });
+        data.contributions.push({ ...ref, 缴纳日期:day, 方案:'广州社保', 个人缴纳:contribution });
+      }
+      changed = true;
+    }
+    // 只收录发放回执。试算表里的“实发工资”可能只是计算结果。
+    for (const [id,row] of Object.entries(OA.read('rows.工资记录',{}))) {
+      if (row?._staff !== person._id) continue;
+      const paid = row.发放状态 === '已发放' || row.是否已发 === '是';
+      const receipts = row._receipts ? Object.values(row._receipts) : paid ? [row] : [];
+      for (const r of receipts) {
+        const amount = r.已发金额 ?? r.实发工资;
+        if (!r.发薪时间 || amount == null || amount === '' || !Number.isFinite(Number(amount))) continue;
+        const receipt = id + '/' + r.发薪时间;
+        const previous = data.wages.find(w => w.receipt === receipt);
+        if (previous && previous.实发工资 === Number(amount)) continue;
+        if (previous) previous.实发工资 = Number(amount);
+        else data.wages.push({ ...attribution(list,r,r.薪期 || r.发薪时间), receipt, 发薪时间:r.发薪时间, 实发工资:Number(amount) });
+        changed = true;
+      }
+    }
+    if (changed && !readOnly && !OA.write(key,data)) return { ...data, unsaved:true };
+    return data;
+  }
   // 主体的有效期与一段雇佣关系取交集。出差、岗位变化、组织改名不会另开主体任职。
   function periods(person) {
     const result = [],
@@ -20,7 +103,7 @@
       for (const t of points) {
         const db = O.snapshot(t, events),
           p = O.present({ ...spell, _id: person._id, ID: person.ID, _past: [] }, db),
-          co = O.corp(db, db.nodes[p._node]);
+          co = p._workCo;
         const job = { node:p._node, 生效时间: stamp(t), 组织路径: p.组织路径 || p.部门, 岗位: p.岗位, 部门: p.部门, 所属门店:p.所属门店 };
         // 解绑至重新设置期间暂停通讯录同步，避免把空主体记作员工转入。
         if (last && (!co || !last.co || last.co === co)) {
@@ -68,12 +151,48 @@
         s.from > O.now() ? '待入职' : s.to && s.to <= O.now() ? (s.结束原因 === '离职' ? '已离职' : '已转出') : '在职',
     }));
   }
-  // 企业用户 ID 只在所属企业内比较。回填生效日时也要检查至今的重叠任职。
+  // 成员关系按企业、成员 ID 和有效期识别。临时授权不生成任职，原企业以实际移出回执结束。
+  function memberships(p, list=periods(p)) {
+    const orders=O.orders(p).filter(r=>r.from.co!==r.to.co && r.stage!=='已撤销');
+    const rows=list.filter(s=>s.co).map(s=>{
+      const out=orders.find(r=>r.stage==='已生效' && r.from.period===s.id);
+      return {co:s.co,uid:s.企业用户ID,period:s.id,from:s.from,workEnd:s.to,to:out?out.departure?.at || '':s.to,
+        purpose:'正式任职',pendingExit:!!out && !out.departure};
+    });
+    for (const item of p._members || []) {
+      const takeover=rows.findLast(r=>r.co===item.co && r.uid===item.uid && r.from>=item.from);
+      const exits=[...(p._past || []),p].filter(x=>x.离职时间).map(x=>x.离职时间+'T00:00').filter(t=>t>=item.from);
+      const end=[item.to,takeover?.from,...exits].filter(Boolean).sort()[0];
+      if (!end || end>item.from) rows.push({...item,to:end || '',converted:!!takeover && end===takeover.from});
+    }
+    for (const r of orders) {
+      if (r.stage==='已生效' || !r.steps?.[1]) continue;
+      const joined=r.steps[1].status==='已完成';
+      if (joined && rows.some(x=>x.co===r.to.co && x.uid===r.to.uid && !x.to)) continue;
+      rows.push({co:r.to.co,uid:joined?r.to.uid:'',purpose:'调入准备',from:r.created || r.at,
+        pending:true,state:joined?'已加入，待生效':r.steps[1].status});
+    }
+    return rows.sort((a,b)=>b.from.localeCompare(a.from));
+  }
+  const usable = (x,t) => !x.pending && (!x.workEnd || t<x.workEnd) && x.uid && x.uid!=='待加入' &&
+    x.from<=t && (!x.to || t<x.to);
+  function identityAt(rows,co,t,checkoutStart='') {
+    // 切换前起班的下班卡仍可归属旧任职。仅针对尚有旧成员身份的迁移员工，不延长正式任职。
+    const finishing=x=>checkoutStart && x.workEnd && x.workEnd<=t && checkoutStart<x.workEnd &&
+      usable(x,checkoutStart) && (x.pendingExit || x.to>x.workEnd && t<x.to);
+    const ids=new Set(rows.filter(x=>x.co===co && (usable(x,t) || finishing(x))).map(x=>x.uid));
+    return ids.size===1?[...ids][0]:'';
+  }
   function memberOwner(co, uid, except, from) {
     if (!co || !uid || uid === '待加入') return;
     const until = from > O.now() ? from : O.now();
-    return O.staff().find((p) => p._id !== except && periods(p).some((s) =>
-      s.co === co && s.企业用户ID === uid && s.from <= until && (!s.to || s.to > from)));
+    return O.staff().find(p => p._id!==except && memberships(p).some(s=>
+      s.co===co && s.uid===uid && s.from<=until && (!s.to || s.to>from)));
+  }
+  // 保留完整路径快照供历史查询。仅部门节点或岗位改变才属于员工调动。
+  function jobChanges(period) {
+    return period.jobs.slice(1).map((to,i) => ({ from:period.jobs[i], to }))
+      .filter(({from,to}) => from.node !== to.node || from.岗位 !== to.岗位);
   }
   function ledger(person) {
     const list = periods(person);
@@ -83,25 +202,30 @@
       const entry = (t, action) => ({
         任职编号: item.id,
         钉钉主体: item.钉钉主体,
+        企业用户ID: item.企业用户ID,
         时间: stamp(t),
         操作: action,
         同步结果:
           t > O.now() ? '待生效' : !item.co ? '待绑定主体' :
-            !O.snapshot(t).corp[item.co]?.cap?.includes('通讯录维护') ? '待补权限' : '模拟成功',
+            !O.snapshot(t).corp[item.co]?.cap?.includes('通讯录维护') ? '待补权限' :
+            !item.企业用户ID || item.企业用户ID==='待加入' ? '待核实成员' : '模拟成功',
       });
-      if (item.to) ops.push(entry(item.to, item.结束原因 === '离职' ? '离职移出' : '转出'));
-      for (const j of item.jobs.slice(1).reverse()) ops.push(entry(j.生效时间.replace(' ', 'T'), '更新部门或岗位'));
-      ops.push(entry(item.from, item.入职类型));
+      if (item.to) ops.push(entry(item.to, (item.结束原因 === '离职' ? '离职' : '调出') + ' · 移出通讯录'));
+      for (const {from,to} of jobChanges(item).reverse()) {
+        const action = from.node === to.node ? '更新岗位' : from.岗位 === to.岗位 ? '更新部门' : '更新部门和岗位';
+        ops.push(entry(to.生效时间.replace(' ', 'T'), action));
+      }
+      ops.push(entry(item.from, item.入职类型 + ' · 加入通讯录'));
     }
     // 已办理的调动使用实际保存的模拟回执，不能把尚未加入或暂缓移出展示为成功。
     for (const op of ops) {
       const order = O.orders(person).find((r) => r.stage === '已生效' && stamp(r.at) === op.时间 &&
         (r.from.period === op.任职编号 || r.to.period === op.任职编号));
       if (!order) continue;
-      const outgoing = op.操作 === '转出';
-      const step = order.steps[outgoing ? 3 : 1];
-      op.操作 = step.title;
-      op.同步结果 = step.status + ' · ' + step.detail;
+      const outgoing = order.from.period === op.任职编号 && order.to.period !== op.任职编号;
+      const step = order.steps?.[outgoing ? 3 : 1];
+      if (step?.title && order.from.co !== order.to.co) op.操作 = step.title;
+      op.同步结果 = step?.status ? [step.status,step.detail].filter(Boolean).join(' · ') : '暂无同步回执';
     }
     return ops;
   }
@@ -129,8 +253,9 @@
     }));
     dialog(
       '钉钉审批详情',
-      info(r, '集团人员号 姓名 来源主体 审批单号 类型 状态 日期 开始时间 结束时间 时长 审批完成时间') +
-        (r.补卡方向 ? info(r, '补卡方向 补卡时间 回执版本') : '') +
+      info(r, '集团人员号 姓名 来源主体 审批单号 类型 状态 日期 ' +
+        (r.子类型 ? '子类型 ' : '') +
+        (r.补卡方向 ? '补卡方向 补卡时间 回执版本 ' : '开始时间 结束时间 时长 ') + '审批完成时间') +
         (legs.length ? '<h3>出差行程</h3>' + table('日期 时段 目的地 打卡主体', legs) : '') +
         '<p class="note">员工在钉钉发起和办理审批。这里仅展示同步结果。</p>',
       null,
@@ -143,11 +268,12 @@
       ...OA.person(i),
       日期: day(i + 1, -i % 7),
       _staff: String(i + 1),
-      _corp: 'H',
+      _corp: [4,16].includes(i+1)?'D':i===6?'A':'H',
       班次: '常规班',
       考勤组: OA.cycle(OA.choices.考勤组, i),
       上班打卡时间: i % 4 ? '08:52' : '09:12',
       下班打卡时间: i % 6 ? '18:07' : '',
+      _receipt: i % 6 ? '' : 'off'+(i+1),
       关联的审批单: '',
       写入方式: '钉钉同步',
       薪酬方案: OA.cycle(OA.choices.薪酬方案, i),
@@ -173,6 +299,7 @@
         上班打卡时间: from,
         下班打卡时间: to,
         关联的审批单: no,
+        班段编号:pid==='27' && no && co==='B'?'B-01':'D1',
         _approvalCorp: no ? (pid === '27' ? 'A' : 'B') : '',
         写入方式: '钉钉同步',
       })),
@@ -186,10 +313,6 @@
       r.计划下班 < r.计划上班 && t < r.计划上班;
     return (overnight ? new Date(Date.parse(day) + 86400000).toISOString().slice(0,10) : day) + 'T' + t;
   }
-  function memberAt(list, co, when) {
-    const period = at(list,when);
-    return period?.co === co && period.企业用户ID !== '待加入' ? period.企业用户ID || '' : '';
-  }
   function raw() {
     const db = O.snapshot(),
       staff = O.staff(db);
@@ -200,20 +323,18 @@
         const p = r._staff
           ? peopleByKey.get(r._staff)
           : staff.find((x) => x.集团人员号 === r.集团人员号 && r.集团人员号);
-        const co = r._corp || Object.keys(db.corp).find((k) => db.corp[k].name === r.来源主体 ||
+        const co = r._corp || O.findCorp(db,r.来源主体)?.id || Object.keys(db.corp).find((k) =>
           (k === 'H' ? '钉钉总部' : '钉钉 ' + k) === r.来源主体);
         const when = punchTime(r);
         const snapshot = O.snapshot(when),
           source = snapshot.corp[co];
         const job = p && O.present(p, snapshot);
         let uid = r.企业用户ID;
-        if (r.写入方式 === '手动导入') {
-          // 旧导入行没有成员字段，只能回查当时在来源企业的任职。
-          if (uid == null && p) {
-            if (!history.has(p._id)) history.set(p._id,periods(p));
-            uid = memberAt(history.get(p._id),co,when);
-          }
-        } else if (!uid && p && co) uid = co === 'H' ? job.钉钉ID : 'DT-' + co + '-' + (p.ID || p._id);
+        if (p && co && uid == null) {
+          if (!history.has(p._id)) history.set(p._id,memberships(p));
+          uid=identityAt(history.get(p._id),co,when,!r.上班打卡时间 && r.下班打卡时间?
+            (r.考勤日期 || r.日期)+'T'+(r.计划上班 || '09:00'):'');
+        }
         return {
           ...r,
           _staff: p?._id,
@@ -237,5 +358,5 @@
         };
       });
   }
-  OA.records = { periods, periodId, ledger, memberOwner, punchTime, memberAt, at, approvals, approvalDetail, raw };
+  OA.records = { periods, salaryBands, periodId, jobChanges, ledger, memberships, identityAt, memberOwner, punchTime, at, owner, attribution, history, approvals, approvalDetail, raw };
 })();

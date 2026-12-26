@@ -1,49 +1,26 @@
 'use strict';
 (() => {
-  const {org:O,deptSync:D,esc,button,dialog,info,table,tabBar,status,toast,$} = OA;
+  const {org:O,deptSync:D,esc,button,dialog,info,table,status,toast,$} = OA;
   const badge = OA.directoryBadge = (db,key,mode = '') => {
     if (!key) return '<span class="org-company muted">未绑定</span>';
     const title = [O.cname(db,key),mode].filter(Boolean).join(' · ');
     return '<span class="org-company org-tag" data-brand="' + esc(key) + '" title="' +
       esc(title) + '">' + esc(O.shortName(db,key)) + '</span>';
   };
-  const action = (label,id,cls='link') =>
-    button(label,cls,'data-directory="' + label + '" data-ref="' + esc(id) + '"');
   const cell = (text) => '<span class="dir-text">' + esc(text || '—') + '</span>';
   const stamp = (at) => at ? at.replace('T',' ') : '—';
-  const list = (items) => items.map((i) => [i,i]);
   const labels = (db,scopes) => {
     if (scopes.length === 1) {
       const {co,scope} = scopes[0];
       return badge(db,co) + ' ' + esc(db.nodes[scope]?.name || '');
     }
     const companies = new Set(scopes.map((r) => r.co));
-    return companies.size + ' 个主体，' + scopes.length + ' 个绑定组织';
+    return (companies.size===1?badge(db,scopes[0].co):companies.size+' 个主体')+'　'+scopes.length+' 个绑定组织';
   };
   const indicator = (name) => {
     const tone = {成功:'#57b032',失败:'#ef6060',部分失败:'#d9952b',同步失败:'#ef6060',存在差异:'#d9952b'};
     return tone[name] ? '<span class="status" style="--tone:' + tone[name] + '">' + name + '</span>' : status(name);
   };
-  function management(db,rows) {
-    return table('钉钉主体 绑定组织 最近同步时间 状态 操作',rows,(r,k) => {
-      const n = db.nodes[r.scope];
-      if (k === '钉钉主体') return badge(db,r.co);
-      if (k === '绑定组织') return '<span class="dir-text" title="' + esc(O.label(db,n)) + '">' + esc(n.name) + '</span>';
-      if (k === '最近同步时间') return stamp(r.last);
-      if (k === '状态') return indicator(r.state);
-      return action('同步',r.scope);
-    });
-  }
-  function records(db,rows,failures) {
-    return table('同步时间 钉钉主体 同步方向 触发方式 成功 失败 待处理 状态 操作',rows,(r,k) => {
-      if (k === '钉钉主体') return badge(db,r.co);
-      if (k === '状态') return indicator(r.stage);
-      if (k === '操作') return '<div class="row-actions">' + action('详情',r.id) +
-        (r.items.some((x) => x.result === '失败' && failures[x.id]) ? action('重试',r.id) : '') + '</div>';
-      return esc(({同步时间:stamp(r.at),同步方向:r.direction,触发方式:r.trigger,成功:r.success,
-        失败:r.failed,待处理:r.skipped})[k]);
-    });
-  }
   function recordDetails(db,entry) {
     dialog('同步详情',info({
       钉钉主体:O.cname(db,entry.co),绑定组织:db.nodes[entry.items[0]?.scope]?.name || '—',同步时间:stamp(entry.at),同步方向:entry.direction,
@@ -80,7 +57,12 @@
         esc(x.kind) + '</span>' + (x.flow==='conflict' && x.reason ? '<div class="dir-text">' + esc(x.reason) + '</div>' : '') + (x.error ? '<div class="dir-text danger">' + esc(x.error) + '</div>' : '');
       return cell(({组织名称:x.name,上级组织:x.parent,OA数据:x.local,钉钉数据:x.remote})[k]);
     });
-    dialog(title,header + '<div class="dir-results">' + rows + '</div>' +
+    const branches=scopes.filter(r=>p.items.some(x=>x.co===r.co && x.scope===r.scope));
+    const comparison=branches.length?'<details class="link-compare"><summary>查看组织架构对比</summary>'+
+      (branches.length>1?'<div class="form">'+O.select('对比范围',branches.map((r,i)=>[String(i),
+        O.shortName(db,r.co)+' · '+OA.orgTree.parentTitle(db,db.nodes[r.scope])]),'0','',false)+'</div>':'')+
+      '<div data-compare></div></details>':'';
+    dialog(title,header + comparison + '<div class="dir-results">' + rows + '</div>' +
       '<p class="note" data-preview-summary></p>',(v,f) => {
         const actions = Object.fromEntries(Array.from(f.querySelectorAll('[data-choice]'),(x) => [x.dataset.choice,x.value]));
         const result = D.apply(p,actions);
@@ -88,6 +70,15 @@
         done(result.applied[0]);
         toast('成功 ' + result.success + ' 项，失败 ' + result.failed + ' 项，待处理 ' + result.skipped + ' 项',!!result.failed);
       },{width:1120,ok:'确认同步',init(f) {
+        const compare=$('.link-compare',f);
+        if (compare) {
+          const draw=()=>{
+            const r=branches[f.elements.对比范围?.value || 0];
+            compareTrees($('[data-compare]',f),D.compareBinding(db,r.co,r.scope));
+          };
+          compare.ontoggle=()=>{if (compare.open) draw();};
+          if (f.elements.对比范围) f.elements.对比范围.onchange=draw;
+        }
         function counts() {
           const choices = Array.from(f.querySelectorAll('[data-choice]'),(el) => el.value);
           const num = (k) => p.items.filter((x) => x.flow === k).length + choices.filter((x) => x === k).length;
@@ -105,58 +96,206 @@
     if (!scopes.length) return O.problem('当前范围没有可同步的主体');
     const modes = [[D.BOTH,'检查两端变更，冲突由你选择处理方式'],
       [D.OUT,'将 OA 变更推送到对应的钉钉部门'],[D.IN,'从钉钉拉取绑定范围内的部门变更']];
-    dialog('选择同步方向','<div class="hstack dir-summary">同步范围　' + labels(O.snapshot(),scopes) + '</div>' +
+    const db=O.snapshot(), branch=scopes.length>1 && scopes.every(x=>x.co===scopes[0].co);
+    const scopeField=branch?O.select('绑定组织',scopes.map(x=>[x.scope,OA.orgTree.parentTitle(db,db.nodes[x.scope])]),'','全部绑定组织',false):'';
+    dialog('同步已绑定部门','<div class="hstack dir-summary">同步范围　' + labels(db,scopes) + '</div>' +
+      (branch?'<div class="form dir-summary">'+scopeField+'</div>':'')+
+      '<p class="note">只同步所选范围的部门名称、层级和排序。检查差异后再确认，不更换绑定或调动员工。</p>'+
       '<div class="dir-modes">' + modes.map(([value,note],i) =>
         '<label><input type="radio" name="同步方向" value="' + value + '"' + (i ? '' : ' checked') +
         '><span><b>' + value + '</b><small>' + note + '</small></span></label>').join('') + '</div>',
-      (v) => { preview(scopes,v.同步方向,done); },{width:480,modal:true,ok:'检查差异'});
+      (v) => { preview(v.绑定组织?scopes.filter(r=>r.scope===v.绑定组织):scopes,v.同步方向,done); },{width:480,modal:true,ok:'检查差异'});
   }
-  OA.openDirectory = (refresh) => {
-    let tab = '同步管理', co = '', state = '', direction = '', data, rows;
-    dialog('组织同步','<div data-dir-head></div><div class="dir-results"></div>',null,{width:1120,init(f) {
-      const head = $('[data-dir-head]',f), content = $('.dir-results',f);
-      function render() {
-        data = D.overview();
-        const {db,s} = data, manage = tab === '同步管理';
-        const available = manage ? new Set(data.rows.map((r) => r.co)) : new Set(Object.keys(db.corp));
-        if (!available.has(co)) co = '';
-        const choices = Array.from(available,(id) => [id,O.shortName(db,id)]);
-        const states = manage ? ['正常','存在差异','待核对','同步失败'] : ['成功','部分失败','失败','待核对'];
-        const source = manage ? data.rows : s.logs;
-        rows = source.filter((x) => (!co || x.co === co) && (!state || (manage ? x.state : x.stage) === state) &&
-          (!direction || direction === x.direction));
-        head.innerHTML = tabBar('同步管理 同步记录',tab,'dirtab') + '<div class="tools dir-tools">' +
-          O.select('钉钉主体',choices,co,'全部主体',false) +
-          (manage ? '' : O.select('同步方向',list([D.BOTH,D.OUT,D.IN]),direction,'全部方向',false)) +
-          O.select('状态',list(states),state,'全部状态',false) + action('重置','','') +
-          (manage ? '<span class="push"></span>' + action(co || state ? '同步筛选结果' : '全部同步','','primary') : '') +
-          '</div>';
-        const y = $('.grid',content)?.scrollTop || 0;
-        content.innerHTML = manage ? management(db,rows) : records(db,rows,s.failures);
-        $('.grid',content).scrollTop = y;
-      }
-      function done(node) { refresh(node); render(); }
-      f.onchange = () => {
-        co = f.elements.钉钉主体.value;
-        state = f.elements.状态.value;
-        direction = f.elements.同步方向?.value || '';
-        render();
+  const {snapshot,problem,label}=O;
+  const {arrow,flatten,flip,lineage,glyph}=OA.orgTree;
+  function treePanel(el,items,flags=new Map(),onToggle=()=>{}) {
+    const tree={nodes:Object.fromEntries(items.map(n=>[n.id,n]))};
+    const visible=lineage(tree,items.filter(n=>flags.has(n.id) || !n.parent));
+    let open,only;
+    function draw() {
+      const rows=flatten(items,open,only?visible:null);
+      el.innerHTML=rows.map(r=>{
+        const n=r.n, flag=flags.get(n.id);
+        return '<div class="org-line link-line'+(only && !flag?' muted':'')+'" style="--depth:'+r.depth+'">'+arrow(r,'expand')+
+          glyph(n)+'<span title="'+esc(label(tree,n))+'">'+esc(n.name)+'</span>'+
+          (n.enabled===false?'<span class="muted">（禁用）</span>':'')+
+          (flag?'<small>'+esc(flag)+(flag==='排序不同'?' · '+n.sort:'')+'</small>':'')+'</div>';
+      }).join('') || '<div class="link-empty">暂无对应部门</div>';
+    }
+    function toggle(expand,filtered=false) {
+      only=filtered;
+      open=new Set(expand?items.map(n=>n.id):[]);
+      draw();
+    }
+    el.onclick=e=>{
+      const key=e.target.closest('[data-expand]')?.dataset.expand;
+      if (!key) return;
+      flip(open,key);
+      draw();
+      onToggle();
+      Array.from(el.querySelectorAll('[data-expand]')).find(x=>x.dataset.expand===key)?.focus({preventScroll:true});
+    };
+    toggle(true);
+    return {toggle,collapsed:()=>items.some(n=>n.parent && (!only || visible.has(n.id)) && !open.has(n.parent))};
+  }
+  // 绑定查看两端的完整现状。日常同步才按已映射的部门 ID 标记差异。
+  function compareTrees(root,view) {
+    const {local,remote,diff,remoteDiff,count}=view;
+    const sides=[{title:'OA 组织',items:local,flags:diff},{title:'钉钉部门',items:remote,flags:remoteDiff}];
+    const collapsible=sides.some(x=>x.items.length>1);
+    root.innerHTML='<div class="tools link-head"><strong>组织架构对比</strong>'+
+      (count==null?'':count?'<span class="dir-count">'+count+' 项差异</span>':'<span class="positive">结构一致</span>')+
+      '<span class="push"></span>'+(count?'<label class="check"><input type="checkbox" data-only-diff>仅看差异</label>':'')+
+      (collapsible?button('收起全部','link','data-fold'):'')+'</div>'+
+      '<div class="link-columns">'+sides.map((side,i)=>'<section>'+
+        '<div class="link-caption">'+side.title+'<span>'+side.items.length+' 个</span></div>'+
+        '<div class="link-tree" data-side="'+i+'" aria-label="'+side.title+'"></div></section>').join('')+'</div>';
+    const only=$('[data-only-diff]',root), all=$('[data-fold]',root);
+    const panels=sides.map((s,i)=>treePanel($('[data-side="'+i+'"]',root),s.items,s.flags,update));
+    function update() {
+      if (all) all.textContent=panels.some(x=>x.collapsed())?'展开全部':'收起全部';
+    }
+    function toggle(expand) {
+      panels.forEach(x=>x.toggle(expand,only?.checked));
+      update();
+    }
+    if (all) all.onclick=()=>toggle(all.textContent==='展开全部');
+    if (only) only.onchange=()=>toggle(true);
+  }
+  function branchLink(db,n) {
+    const duplicate=O.nodes(db).some(x=>x.id!==n.id && x.通讯录===n.通讯录 && x.name===n.name);
+    return button(duplicate?OA.orgTree.parentTitle(db,n):n.name,'link','data-act="查看组织树" data-ref="'+esc(n.id)+'" title="'+esc(label(db,n))+' · 查看绑定详情"');
+  }
+  const companyLine=(db,co)=>'<div class="hstack link-company"><span class="muted">钉钉主体</span>'+
+    badge(db,co)+'<strong>'+esc(db.corp[co].name)+'</strong></div>';
+  function pathLine(db,n,editable=false) {
+    const path=esc(label(db,n));
+    return '<div class="hstack link-path"><span class="muted">绑定组织</span>'+
+      '<span title="'+path+'"><bdi dir="ltr">'+path+'</bdi></span>'+(editable?button('重新选择','link','data-reselect'):'')+'</div>';
+  }
+  function branchTree(co,id,done) {
+    const db=snapshot(), root=db.nodes[id];
+    if (!root || root.通讯录!==co) return problem('绑定关系已变更，请刷新后查看');
+    const expected=D.bindingVersion();
+    const body=companyLine(db,co)+pathLine(db,root)+'<div data-compare></div>';
+    dialog('绑定详情',body,null,{width:860,footer:button('解绑','unbind','data-directory="解绑"'),init(f,drawer){
+      $('.dfoot [data-back]',f).remove();
+      compareTrees($('[data-compare]',f),D.bindingTrees(db,co,id));
+      const saved=()=>{drawer.close();done();};
+      $('[data-directory="解绑"]',f).onclick=()=>{
+        if (expected!==D.bindingVersion()) return problem('绑定范围已变化，请重新打开核对');
+        const count=D.branchStaff(snapshot(),id).length;
+        const msg='解除「'+root.name+'」与「'+O.shortName(db,co)+'」的绑定？\n本组织及下级将停止同步，保留两端组织和历史数据。'+
+          (count?'\n'+count+' 名在职员工仍归属原企业，任职和钉钉账号不变。':'');
+        OA.confirm('确认解除绑定',msg,()=>D.configure(co,id,expected,null,saved),'确认解绑');
       };
-      f.onclick = (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        const {directory:a,ref,dirtab} = b.dataset;
-        if (dirtab) { tab = dirtab; state = direction = ''; render(); return; }
-        if (!a) return;
-        if (a === '重置') { co = state = direction = ''; render(); return; }
-        if (a === '同步') return choose(rows.filter((r) => r.scope === ref),done);
-        if (a === '全部同步' || a === '同步筛选结果') return choose(rows,done);
-        const entry = data.s.logs.find((r) => r.id === ref);
-        if (a === '详情') recordDetails(data.db,entry);
-        if (a === '重试') preview([{co:entry.co,scope:entry.items[0]?.scope}],entry.direction,done,entry);
-      };
-      OA.transfers.watch(content,render);
-      render();
     }});
-  };
+  }
+  function bindingForm(co,done) {
+    const db=snapshot(), company=db.corp[co];
+    if (!company?.enabled) return problem('企业已停用或不存在，请刷新后查看');
+    const expected=D.bindingVersion();
+    const body=companyLine(db,co)+
+      '<section class="org-parent link-select" data-picker data-local>'+
+      '<div class="tools link-head"><strong>选择 OA 组织</strong><span class="push"></span><span class="muted">下级组织自动继承</span></div>'+
+      '<input type="hidden" name="OA组织"><label class="link-search">'+OA.icon('search')+
+      '<input type="search" aria-label="搜索 OA 组织" placeholder="搜索组织名称或编码"></label>'+
+      '<div class="org-options" aria-label="选择 OA 组织"></div></section>'+
+      '<div data-selection hidden><div data-path></div><div data-compare></div></div>';
+    const footer='<div class="muted" data-picker-tip>选中组织后，对比 OA 和钉钉架构</div>'+
+      '<div class="binding-actions" role="group" aria-label="选择绑定方式" hidden>'+
+      button('以 OA 为准绑定','primary','data-bind-oa')+
+      button('以钉钉为准绑定','primary','data-bind-ding')+'</div>';
+    dialog('添加绑定',body,null,{width:560,cancel:'取消',footer,init(f,drawer){
+      drawer.classList.add('binding-drawer');
+      const actions=$('.binding-actions',f);
+      $('.dfoot',f).append(actions);
+      const picker=$('[data-picker]',f), selection=$('[data-selection]',f), compare=$('[data-compare]',f);
+      const search=$('input[type=search]',picker), list=$('.org-options',picker);
+      let scroll=0,remote;
+      function stage(comparing) {
+        drawer.style.setProperty('--width',comparing?'860px':'560px');
+        picker.hidden=$('[data-picker-tip]',f).hidden=comparing;
+        selection.hidden=actions.hidden=!comparing;
+        $('.dbody',f).scrollTop=0;
+      }
+      function selectAgain() {
+        stage(false);
+        compare.replaceChildren();
+        list.scrollTop=scroll;
+        search.focus({preventScroll:true});
+      }
+      // 根据本次实际写入的节点 ID 提示变化，避免把其他分支或同名部门计入。
+      function bindingChanges(view,change) {
+        const inbound=change.link.direction===D.IN;
+        const target=inbound?'OA 组织':'钉钉部门';
+        const current=new Map((inbound?view.local:view.remote).map(x=>[x.id,x]));
+        const updates=inbound?change.patches.slice(1).map(([,id,data])=>[id,data]):
+          change.link.rows.map(r=>[r.deptId,{name:r.name,parent:r.parentId,sort:r.sort}]);
+        const names=Object.fromEntries([...current].map(([id,x])=>[id,x.name]));
+        for (const [id,node] of updates) if (node) names[id]=node.name;
+        const changes=[];
+        for (const [id,next] of updates) {
+          const old=current.get(id);
+          if (!next) changes.push('移除「'+OA.orgTree.parentTitle(db,old)+'」');
+          else if (!old) changes.push('新增「'+next.name+'」');
+          else if (old.name!==next.name || old.parent!==next.parent) {
+            const before=old.name===next.name?'「'+old.name+'」':'「'+old.name+'」改为「'+next.name+'」';
+            changes.push(before+(old.parent!==next.parent?' 移至「'+names[next.parent]+'」下':''));
+          } else if ((old.sort || 0)!==(next.sort || 0)) changes.push('调整「'+old.name+'」排序');
+        }
+        const held=change.link.held.length;
+        return (changes.length?'<div class="binding-impact"><strong>'+target+'变更 '+changes.length+' 项</strong><ul>'+
+          changes.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul></div>':'<p>沿用已有部门，无需修改组织结构。</p>')+
+          (held?'<p>保留 '+held+' 个仍在使用的 OA 组织，暂不同步。</p>':'');
+      }
+      function confirmBinding(view,direction) {
+        const org=OA.orgTree.parentTitle(db,db.nodes[view.node]), corp=O.shortName(db,co);
+        const change=D.prepareBinding(view,direction);
+        const released=D.replacedBindings(db,view.node)
+          .filter(n=>n.id!==view.node || n.通讯录!==co);
+        const action=direction===D.OUT?'以 OA 为准，同步至钉钉':'以钉钉为准，同步至 OA';
+        const impact=released.length ? '<div class="binding-impact"><strong>将替换 '+released.length+' 处原绑定</strong>'+
+          '<ul>'+released.map(n=>'<li>'+badge(db,n.通讯录)+esc(OA.orgTree.parentTitle(db,n))+
+            (O.within(db,db.nodes[view.node],n.id) && n.id!==view.node?'（其余分支将停止继承）':'')+'</li>').join('')+'</ul></div>':'';
+        OA.dialog('确认绑定并同步？','<div class="binding-confirm"><strong>'+esc(org)+' → '+esc(corp)+'</strong>'+
+          '<p>'+action+'。</p>'+bindingChanges(view,change)+impact+
+          '<p class="note">员工任职和钉钉账号保持不变。</p></div>',()=>
+          D.configure(co,view.node,expected,change,()=>{drawer.close();done();}),
+          {modal:true,width:508,ok:'确认绑定'});
+      }
+      selectAgain();
+      OA.orgTree.parentPicker(f,db,'',()=>{
+        const id=f.elements.OA组织.value, n=db.nodes[id];
+        scroll=list.scrollTop;
+        const view=D.bindingTrees(db,co,id,remote ||= D.companyTree(db,co));
+        $('[data-path]',f).innerHTML=pathLine(db,n,true);
+        $('[data-reselect]',f).onclick=selectAgain;
+        $('[data-bind-oa]',actions).onclick=()=>confirmBinding(view,D.OUT);
+        $('[data-bind-ding]',actions).onclick=()=>confirmBinding(view,D.IN);
+        compareTrees(compare,view);
+        stage(true);
+        $('[data-reselect]',f).focus({preventScroll:true});
+      });
+    }});
+  }
+  function history() {
+    return {
+      columnKey:'钉钉主体同步记录',
+      filters:'钉钉主体:text:企业名称或简称 同步方向:双向同步|OA→钉钉|钉钉→OA 状态:成功|部分失败|失败|待核对',
+      alias:{钉钉主体:r=>r.company,同步方向:r=>r.direction.replaceAll(' ','')},
+      cols:'序号 同步时间 钉钉主体 同步方向 触发方式 成功 失败 待处理 状态',
+      all:()=>{
+        const db=snapshot(),s=D.load();
+        return s.logs.map(r=>({...r,_id:r.id,company:O.cname(db,r.co)+' '+O.shortName(db,r.co),
+          同步时间:stamp(r.at),钉钉主体:O.shortName(db,r.co),同步方向:r.direction,触发方式:r.trigger,
+          成功:r.success,失败:r.failed,待处理:r.skipped,状态:r.stage,
+          retry:r.items.some(x=>x.result==='失败' && s.failures[x.id])}));
+      },
+      cell:(r,k)=>k==='钉钉主体'?badge(snapshot(),r.co):k==='状态'?indicator(r.stage):undefined,
+      ops:r=>r.retry?'详情 重试':'详情',
+      actions:{详情:r=>recordDetails(snapshot(),r),重试:(r,c)=>preview([{co:r.co,scope:r.items[0]?.scope}],r.direction,c.render,r)},
+    };
+  }
+  OA.directoryUI={bindingForm,history,choose,indicator,stamp,branchLink,branchTree};
 })();

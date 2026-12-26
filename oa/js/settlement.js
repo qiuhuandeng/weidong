@@ -9,7 +9,6 @@
   const sum = (list, prop) => list.reduce((s, x) => s + x[prop], 0);
   const unique = (values) => [...new Set(values.filter(Boolean))].join('、');
   const nextMonth = (m) => new Date(Date.UTC(+m.slice(0,4), +m.slice(5), 1)).toISOString().slice(0,7);
-  const nextDay = (d) => new Date(Date.parse(d) + 86400000).toISOString().slice(0,10);
   const clock = (at) => Date.parse(at + 'Z') / 60000;
   const fmt = (t) => t.replace('T', ' ');
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -33,28 +32,21 @@
       const start = period.from > from ? period.from : from;
       const end = period.to && period.to < to ? period.to : to;
       if (end <= start) continue;
-      const rates = period.spell._salary || [];
-      const points = new Set([start,end]);
-      const add = (at) => { if (at > start && at < end) points.add(at); };
-      for (const j of period.jobs) add(j.生效时间.replace(' ','T'));
-      for (const s of rates) {
-        add(s.生效日期 + 'T00:00');
-        if (s.失效日期) add(nextDay(s.失效日期) + 'T00:00');
-      }
+      const bands=R.salaryBands(p,periods,period);
+      const points=new Set([start,end]);
+      for (const t of [...period.jobs.map(j=>j.生效时间.replace(' ','T')),...bands.map(x=>x.from)])
+        if (t>start && t<end) points.add(t);
       const sorted = [...points].sort();
-      for (let i = 0; i < sorted.length - 1; i++) {
-        const a = sorted[i], b = sorted[i+1], day = a.slice(0,10);
-        const rate = rates.filter((s) => s.生效日期 <= day && (!s.失效日期 || s.失效日期 >= day))
-          .sort((x,y) => y.生效日期.localeCompare(x.生效日期))[0];
-        const example = +p._id <= 24 ? 6100 + (+p._id - 1) * 100 : 6000;
+      for (let i=0;i<sorted.length-1;i++) {
+        const a=sorted[i], b=sorted[i+1], band=R.at(bands,a);
         parts.push({ ...atJob(period,a), start:a, end:b, minutes:clock(b)-clock(a),
-          rate:Math.round(Number(rate?.薪资合计 ?? example)*100), source:rate ? '档案薪资标准' : '演示月薪' });
+          rate:band.rate===null?null:Math.round(band.rate*100), source:band.source });
       }
     }
     parts.sort((x,y) => x.start.localeCompare(y.start));
     let numerator = 0, prior = 0;
     for (const s of parts) {
-      numerator += s.minutes * s.rate;
+      numerator += s.minutes * (s.rate ?? 0);
       s.amount = Math.round(numerator / duration) - prior;
       prior += s.amount;
     }
@@ -125,7 +117,7 @@
     const bonus = orders(p,periods,month);
     const changes = db.adjustments.filter((x) => x.target === id && active(x));
     const adjustments = changes.filter((x) => x.stage === '已入账').map((x) => ({
-      id:x.id, kind:x.kind, ref:x.ref, origin:x.origin, amount:x.amount, period:x.period, corp:x.corp, store:x.store, path:x.path,
+      id:x.id, kind:x.kind, ref:x.ref, origin:x.origin, amount:x.amount, period:x.period, corp:O.displayCorpName(x.corp), store:x.store, path:x.path,
     })).sort((a,b) => a.id.localeCompare(b.id));
     if (!parts.length && !shifts.length && !bonus.length && !changes.length && !db.bills[id]?.snapshot) return null;
     const batches = O.orders(p).filter((r) => r.batch && r.stage === '已生效' && r.at.startsWith(month)).map((r) => r.batch);
@@ -146,15 +138,36 @@
     if (b.costs.some((x) => !x.period || !x.path)) b.issues.push('任职或成本组织待核对');
     if (changes.some((x) => x.stage === '待审核')) b.issues.push('存在待审核的跨期调整');
     if (parts.some((x,i) => i && x.start < parts[i-1].end)) b.issues.push('任职时段重叠');
-    if (parts.some((x) => x.rate < 0 || !Number.isSafeInteger(x.rate)) || !Number.isSafeInteger(b.total)) b.issues.push('薪资标准异常');
+    if (parts.some(x=>x.rate===null)) b.issues.push('存在待定薪时段，请补充薪资标准');
+    if (parts.some((x) => x.rate!==null && (x.rate < 0 || !Number.isSafeInteger(x.rate))) || !Number.isSafeInteger(b.total)) b.issues.push('薪资标准异常');
     if (b.diff) b.issues.push('成本与应发金额不一致');
     if (b.total < 0) b.issues.push('本期合计为负，请财务另行核对');
     return b;
   }
+  // 企业展示名变更不影响结算核对状态，也不回写已封账的快照。
+  function displayBill(snapshot) {
+    const bill = structuredClone(snapshot);
+    for (const rows of [bill.parts, bill.work, bill.orders, bill.adjustments, bill.costs])
+      for (const row of rows || []) row.corp = O.displayCorpName(row.corp);
+    for (const shift of bill.work || []) {
+      for (const part of shift.parts || []) part.corp = O.displayCorpName(part.corp);
+      for (const key of ['first','last'])
+        shift[key] = shift[key]?.replace(/ · (.+)$/, (_,name) => ' · ' + O.displayCorpName(name));
+      shift.version = W.reviewVersion(shift.version);
+    }
+    return bill;
+  }
   function combine(live, saved) {
     const frozen = !!saved?.closed;
-    const changed = !!saved?.snapshot && !same(live,saved.snapshot);
-    const b = frozen ? saved.snapshot : live;
+    const snapshot = saved?.snapshot && displayBill(saved.snapshot);
+    if (live === saved?.snapshot) live = snapshot;
+    // 旧结算快照只有精简的卡点凭证。比较时兼容原格式，不改已封账数据。
+    const comparable=snapshot?.work ? {...snapshot,work:snapshot.work.map((line,i)=>{
+      const now=live.work?.[i];
+      return now && line.id===now.id && W.sameEvidence(line.version,now.version) ? {...line,version:now.version} : line;
+    })} : snapshot;
+    const changed = !!snapshot && !same(live,comparable);
+    const b = frozen ? snapshot : live;
     const stage = frozen ? '已封账' : live.issues.length ? '待处理' : changed ? '待重核' : saved?.snapshot ? '已核对' : '待核对';
     return { b, live, saved, stage, changed, frozen };
   }

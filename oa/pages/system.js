@@ -166,8 +166,8 @@
     c.render();
   };
   const visible = (r, c) => !r._parent || c.open?.has(r._parent) || Object.values(c.q).some(Boolean);
-  function permission(r, c, account = false) {
-    const tabs = split('页面功能权限 数据权限 表单权限' + (account ? '' : ' 基础设置'));
+  function permission(r, c) {
+    const tabs = split('页面功能权限 数据权限 表单权限 基础设置');
     const draft = { ...r?._permissions };
     const tree = OA.groups
       .slice(1)
@@ -183,11 +183,10 @@
           '</details>'
       )
       .join('');
-    const config = account ? '!所属角色:@+角色' : '!角色名称';
     dialog(
-      account ? '编辑' + r.姓名 + '的权限' : r ? '编辑角色' : '新增角色',
+      r ? '编辑角色' : '新增角色',
       '<div class="form">' +
-        fields(config, r || {}) +
+        fields('!角色名称', r || {}) +
         '</div><br><div class="split"><div class="tree"><div class="hstack"><input placeholder="查找" style="width:112px;margin:0">' +
         button('定位', '', 'data-find') +
         '</div>' +
@@ -199,14 +198,9 @@
         collect(f);
         return c.save(r, {
           ID: r?.ID || 1001 + c.data.length,
-          状态: r?.状态 || '启用',
-          ...(account
-            ? { 所属角色: v.所属角色 }
-            : {
-                角色名称: v.角色名称,
-                备注: draft.基础设置?.备注 || r?.备注 || '',
-                状态: draft.基础设置?.状态 || r?.状态 || '启用',
-              }),
+          角色名称: v.角色名称,
+          备注: draft.基础设置?.备注 || r?.备注 || '',
+          状态: draft.基础设置?.状态 || r?.状态 || '启用',
           _permissions: draft,
         });
       },
@@ -252,85 +246,6 @@
       draft[f._key] = v;
     }
   }
-  // 演示账号来自同一批集团人员，独立新增的账号需要显式关联。
-  function accounts() {
-    const db = OA.org.snapshot(), team = OA.org.staff(db);
-    const rows = OA.org.accountRows(team);
-    return rows.map((a) => {
-      const matches = team.filter((p) => p.集团人员号 === a._staff);
-      const p = matches.length === 1 && rows.filter((x) => x._staff === a._staff).length === 1 && matches[0];
-      if (!p) return {...a,员工状态:'待关联',所属部门:'—',岗位:'—',钉钉主体:'—'};
-      const current = OA.records.periods(p).find((r) => r.状态 === '在职');
-      return { ...a,_person:p._id,_active:p._active,集团人员号:p.集团人员号,姓名:p.姓名,
-        手机号:a.手机号 || p.手机号,所属部门:p.部门,岗位:p.岗位,入职日期:p.入职时间,
-        钉钉主体:current?.co ? OA.org.shortName(db,current.co) : '—',钉钉ID:current?.企业用户ID || '—',
-        员工状态:p._active ? p.状态 : '离职',_path:p.组织路径,_node:p._node };
-    });
-  }
-  function accountForm(r, c) {
-    const team = OA.org.staff().filter((p) => p._active && !c.data.some((x) => x._staff === p.集团人员号 && x._id !== r?._id));
-    const linked = r?._person;
-    const choice = linked ? fields('姓名:view 集团人员号:view',r) :
-      OA.org.select('关联员工',team.map((p) => [p.集团人员号,p.姓名 + ' · ' + p.集团人员号 + ' · ' + p.部门]),'','暂不关联',false) +
-      fields('!姓名' + (r ? '' : ' 密码:password:仅演示，不保存密码'),r || {});
-    dialog(r ? '编辑账号' : '新增账号',OA.org.form(choice + fields('!手机:tel 工作机:tel 头像:file',{...r,手机:r?.手机号}) +
-      '<div class="form" data-employment></div>'),
-      (v) => {
-        const staff = linked ? r._staff : v.关联员工;
-        const person = OA.org.staff().find((p) => p.集团人员号 === staff);
-        if (staff && (!person || accounts().some((x) => x._staff === staff && x._id !== r?._id))) return OA.org.problem('关联关系已更新，请重新核对员工');
-        return c.save(r,{
-          ...(!r ? { ID:Math.max(1000,...c.data.map((a) => +a.ID || 0)) + 1, 状态:'启用',所属角色:'员工' } : {}),
-          姓名:person?.姓名 || v.姓名,手机:v.手机,手机号:v.手机,工作机:v.工作机,_staff:staff,...(v.头像 ? {头像:v.头像} : {}),
-        });
-      },{ok:'保存',init(f) {
-        function render(p) {
-          $('[data-employment]',f).innerHTML = p ? fields('所属部门:view 岗位:view 钉钉主体:view 入职日期:view',{
-            所属部门:p._path || p.组织路径,岗位:p.岗位,钉钉主体:p.钉钉主体 || p.在岗主体,入职日期:p.入职时间 || p.入职日期,
-          }) : '<p class="note">未关联员工的独立账号不能办理调动。</p>';
-        }
-        render(linked ? r : null);
-        if (!linked) f.elements.关联员工.onchange = () => {
-          const p = team.find((x) => x.集团人员号 === f.elements.关联员工.value);
-          f.elements.姓名.value = p?.姓名 || r?.姓名 || '';
-          f.elements.姓名.readOnly = !!p;
-          if (!r) f.elements.手机.value = p?.手机号 || '';
-          render(p);
-        };
-      }});
-  }
-  const superUser = (r, c) =>
-    confirm(
-      r._admin ? '取消超管' : '设置超管',
-      '确定' + (r._admin ? '取消' : '设置') + r.姓名 + '的本地超级管理员权限吗？',
-      () => c.save(r, { _admin: !r._admin })
-    );
-  register('账号管理', () => ({
-    all:accounts, tree:true,
-    filter:(r,c) => !c.dept || c.dept === '全部部门' || OA.org.within(c.orgDb,c.orgDb.nodes[r._node],c.dept),
-    filters:'关键字:text:姓名、手机号、人员号、部门或岗位 钉钉ID 角色 员工状态:试用|在职|转正|离职|待关联 状态',
-    alias:{ 角色:'所属角色',关键字:(r) => [r.姓名,r.手机号,r.集团人员号,r._path,r.岗位,r.钉钉主体].join(' ') },
-    cols:'序号 ID 姓名 手机号 所属部门 岗位 钉钉主体 所属角色 入职日期 钉钉ID 员工状态 状态',
-    tools:'添加账号',
-    ops:(r) => ['编辑',r._active && '调动',r._admin ? '取消超管' : '权限','删除',!r._admin && '设置超管'].filter(Boolean).join(' '),
-    switches:'状态',
-    ready(c) {
-      OA.transfers.watch($('.listing',page),c.render);
-      const tree = $('.tree',page);
-      const db = c.orgDb = OA.org.snapshot();
-      tree.querySelectorAll('button:not([data-dept="全部部门"])').forEach((x) => x.remove());
-      const draw = (parent) => OA.org.nodes(db).filter((n) => n.parent === parent).map((n) =>
-        button('　'.repeat(Math.max(0,OA.org.path(db,n).length-1)) + n.name,'link ' + (c.dept===n.id?'active':''),
-          'title="' + esc(OA.org.label(db,n)) + '" data-dept="' + esc(n.id) + '"') + draw(n.id)).join('');
-      tree.insertAdjacentHTML('beforeend',draw(''));
-    },
-    actions:{
-      添加账号:accountForm, 编辑:accountForm,
-      调动:(r,c) => OA.transferUI.start(r._person,c.render),
-      权限:(r,c) => permission(r,c,true),
-      取消超管:superUser,设置超管:superUser,
-    },
-  }));
   const structure = '基本工资 岗位薪资 社保补贴 加班费 保密费 其他薪资';
   function job(r, c) {
     let levels = r?._levels || [r || {}];

@@ -72,7 +72,6 @@
     return {
       ...person(i),
       性别: i % 3 ? '女' : '男',
-      有效合同状态: i % 4 === 1 ? '未上传' : cycle(choices.合同状态, i),
       状态: cycle('在职 试用 转正 在职 离职', i),
       离职时间: i % 5 === 4 ? date(-i) : '',
       转正时间: i % 5 === 1 ? '' : date(-270 - i * 20),
@@ -350,7 +349,7 @@
                       n,
                       i === 0 && !cfg.plain ? 'primary' : '',
                       'data-act="' + n + '"',
-                      /^(新增|新建|添加|录入)/.test(n)
+                      /^(新增|新建|添加|录入|发起调动$|发起迁移$)/.test(n)
                         ? 'plus'
                         : /^(导出|下载|批量导出)/.test(n)
                           ? 'download'
@@ -381,7 +380,7 @@
         ' data-col="' +
         esc(c) +
         '" style="min-width:' +
-        (widths[c] || Math.max(c.length * 13 + 24, c === '序号' ? 54 : 76)) +
+        (widths[c] || cfg.minWidths?.[c] || Math.max(c.length * 13 + 24, c === '序号' ? 54 : 76)) +
         'px">' +
         esc(cfg.label?.(c, ctx) ?? c) +
         '<span class="drag"></span></th>';
@@ -454,7 +453,8 @@
         '</div>';
       const pager =
         '<div class="pager">' +
-        button('重置列宽', 'link', 'data-act="重置列宽" ' + (Object.keys(widths).length ? '' : 'disabled')) +
+        button(cfg.resetWidthLabel || '重置列宽', 'link', 'data-act="重置列宽" ' +
+          (cfg.resetWidthLabel ? 'title="重置列宽" ' : '') + (Object.keys(widths).length ? '' : 'disabled')) +
         '共 ' +
         count +
         ' 条 ' +

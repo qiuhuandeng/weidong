@@ -449,7 +449,8 @@
     }));
   const planStore = () => dataset('薪酬方案配置', planRows());
   function profileFields(i, stored, required) {
-    const source = { ...OA.staffBase(i), ...stored };
+    const source = { ...OA.org.baseStaff(i), ...stored };
+    source.有效合同状态 = OA.org.contractSummary(source).有效合同状态;
     const map = { 手机: '手机号', 所属部门: '部门', 银行卡: '银行卡号', 银行支行: '开户支行', 入职日期: '入职时间' };
     const missing = Object.entries(required)
       .filter(([key, value]) => value === '是' && (!source[map[key] || key] || source[map[key] || key] === '未上传'))
@@ -490,7 +491,8 @@
       const contains = (v, p) => p.适用范围?.split('、').includes(v);
       const plan = plans.find((p) => contains(r.姓名, p)) || plans.find((p) => contains(r.部门, p));
       r.薪酬方案 = plan?.方案名称 || '';
-      const salary = profile._salary?.find((x) => x.生效日期 <= date() && (!x.失效日期 || x.失效日期 >= date()));
+      const now=OA.org.now();
+      const salary=OA.org.salaryVersions({...r,...profile}).find(x=>x.from<=now && (!x.to || x.to>now))?.record;
       if (salary) {
         for (const k of split(salaryParts + ' 城市补贴')) r[k] = Number(salary[k] || 0);
         r.薪资标准 = r.薪资总计 = Number(salary.薪资合计);
@@ -611,7 +613,7 @@
   handlers.薪酬核算 = () => {
     let period = month(-1),
       tab = '月度结算';
-    const tabs = '月度结算 跨期调整 薪资计算 浮动数据', state = {};
+    const tabs = '月度结算 跨期调整 薪资试算 试算浮动数据', state = {};
     const switchTab = (n) => { tab = n; render(); };
     const render = () => {
       page.onclick = page.onchange = page.onsubmit = null;
@@ -620,7 +622,7 @@
       const rows = dataset('工资记录', payrollRows())
         .all()
         .filter((r) => r.发薪时间 === period);
-      if (tab === '浮动数据') {
+      if (tab === '试算浮动数据') {
         return OA.list('浮动数据', {
           store: '工资记录',
           rows: payrollRows(),
@@ -687,7 +689,7 @@
         (generated
           ? '<div class="tools">' +
             button('重新计算', 'primary', 'data-generate') +
-            button('查看工资单', '', 'data-sheet') +
+            button('查看试算单', '', 'data-sheet') +
             button('导出数据', '', 'data-export') +
             '</div>' +
             table('姓名 部门 薪资标准 薪资总计 应税工资 实发工资 计算完成', rows)
@@ -716,6 +718,9 @@
               _id: 'n' + period + '-' + r._id,
               计算完成: '是',
               最近计算时间: date(),
+              // 新薪期的试算不能沿用样例上月的发放结果。
+              发放状态: '未发放', 是否已发: '否', 已发金额: 0, 发放金额: 0,
+              相差: r.实发工资, 是否相差: Number(r.实发工资) ? '是' : '否',
               发薪时间: period,
               发薪月: period,
             }));
@@ -739,7 +744,7 @@
       if (generated) {
         $('[data-sheet]', page).onclick = () => {
           dialog(
-            period + ' 工资单',
+            period + ' 试算工资单',
             table('姓名 部门 薪资标准 薪资总计 社保扣款 公积金扣款 个税扣款 实发工资', rows),
             null,
             { width: 1120 }
