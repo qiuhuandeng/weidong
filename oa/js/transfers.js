@@ -46,14 +46,14 @@
     const uid=R.identityAt(R.memberships(p),to.co,at);
     if (local) {
       const member=uid ? {mode:'复用已有成员',uid} : {mode:'新增成员'};
-      if (R.memberOwner(to.co,targetUid(member,to.co,p.集团人员号),p._id,at))
+      if (R.memberOwner(to.co,targetUid(member,to.co,p.OA编号),p._id,at))
         return {mode:'新增成员',localUid:'LOCAL-'+to.co+'-'+p._id};
       return member;
     }
     const past = orders(p).find((r) => applied(r) && (r.to.co === to.co || r.from.co === to.co));
     if (!past && to.co==='B' && demo[p._id]) {
       const sample=demo[p._id];
-      if (sample.mode==='身份冲突' && read('org.memberChecks',{})[to.corpId+'/'+p.集团人员号])
+      if (sample.mode==='身份冲突' && read('org.memberChecks',{})[to.corpId+'/'+p.OA编号])
         return {mode:'新增成员'};
       return {...sample,...(uid?{uid}:{})};
     }
@@ -73,7 +73,7 @@
     const day=at.slice(0,10), db=O.snapshot(at), p=byId(person);
     const manages = Object.values(db.manager).filter((m) => m.person === person && O.active(m,day))
       .map((m) => db.nodes[m.node]?.name).filter(Boolean);
-    const linked = snapshot.accounts.filter((a) => a._staff === p?.集团人员号);
+    const linked = snapshot.accounts.filter((a) => a._staff === p?.OA编号);
     const available = linked.length === 1 && linked[0].状态 === '启用';
     const current=O.snapshot(), source=current.corp[from.co], target=current.corp[to.co];
     const grants = local ? [] : [
@@ -82,7 +82,7 @@
       ...['通讯录读取','通讯录维护','考勤排班','打卡读取','审批查询'].filter((cap)=> !target?.cap.includes(cap)).map((cap)=>'目标企业缺少'+cap+'权限'),
       ...(from?.co!==to?.co ? ['通讯录读取','通讯录维护','考勤排班','打卡读取','审批查询'].filter((cap)=> !source?.cap.includes(cap)).map((cap)=>'原企业缺少'+cap+'权限') : []),
     ];
-    const closed = !local && read('pay.monthly',{}).bills?.['JS-' + day.slice(0,7).replace('-','') + '-' + p?.集团人员号]?.closed;
+    const closed = !local && read('pay.monthly',{}).bills?.['JS-' + day.slice(0,7).replace('-','') + '-' + p?.OA编号]?.closed;
     const results=review.inspect(p,at,from,to,db,grants,snapshot);
     return {...results,grants,available:local || available,closed:!!closed,manages,handoff:results.handoff || manages.length>0};
   }
@@ -130,10 +130,10 @@
     if (!local && (!from.uid || from.uid==='待加入')) return {error:'原任职缺少钉钉成员身份，请先核对员工档案'};
     to.period = from.co === to.co ? from.period : R.periodId(p, at);
     const member = account(p, from, to, at,local);
-    if (!local && (member.mode === '身份冲突' || R.memberOwner(to.co,targetUid(member,to.co,p.集团人员号),person,at)))
-      return { conflict: true, sample:member.mode==='身份冲突', error: '目标企业成员与另一份档案关联，已停止调动。请由员工关系核验集团人员号及企业用户 ID' };
+    if (!local && (member.mode === '身份冲突' || R.memberOwner(to.co,targetUid(member,to.co,p.OA编号),person,at)))
+      return { conflict: true, sample:member.mode==='身份冲突', error: '目标企业成员与另一份档案关联，已停止调动。请由员工关系核验OA编号及企业用户 ID' };
     const order = {
-      person, at, name: p.姓名, number: p.集团人员号, reason: input.reason, origin: input.origin || '',
+      person, at, name: p.姓名, number: p.OA编号, reason: input.reason, origin: input.origin || '',
       local, from, to, member, checks: checks(person, at, from, to,undefined,local), hire: p.入职时间,
     };
     const groupError=!local && to.co===from.co && to.node!==from.node && groupFor(to).error;

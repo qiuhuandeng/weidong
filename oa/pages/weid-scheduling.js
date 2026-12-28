@@ -19,9 +19,9 @@
       ...(g.考勤组时间?{考勤组时间:g.考勤组时间}:{}),
       关联门店:g.关联门店 || '未关联',...S.storeInfo(org,g.storeId),地点标识:g.position,
     })+(g.用途==='支援考勤'?note('支援组由微动排班自动关联。支援门店有变更时，请在微动调整排班。'):'')+
-    '<h3>关联支援记录</h3>'+table('人员号 员工 支援日期 支援门店 处理状态 当前考勤组',rows,(r,k)=>{
+    '<h3>关联支援记录</h3>'+table('OA编号 员工 支援日期 支援门店 处理状态 当前考勤组',rows,(r,k)=>{
       if (k==='处理状态') return state(r);
-      return esc(({人员号:r.集团人员号,员工:r.姓名,支援日期:range(r),支援门店:r.支援门店,
+      return esc(({OA编号:r.OA编号,员工:r.姓名,支援日期:range(r),支援门店:r.支援门店,
         当前考勤组:S.groupName(db,S.currentGroup(db,r))})[k]);
     }),null,{width:860});
   }
@@ -136,7 +136,7 @@
         const change=(waiting||active)?'<details '+(open?'open':'')+'><summary>模拟微动排班变更</summary><div class="tools">'+
           cmd('支援延期一天','延期','')+(!count(r)&&alt?cmd('改派至'+O.linkedStore(alt).name,'换店',''):'')+
           cmd('取消支援','取消','danger')+'</div></details>':'';
-        main.innerHTML='<div class="tools"><h3>'+esc(r.姓名+' · '+r.集团人员号+'　'+range(r))+'</h3>'+state(r)+'</div>'+
+        main.innerHTML='<div class="tools"><h3>'+esc(r.姓名+' · '+r.OA编号+'　'+range(r))+'</h3>'+state(r)+'</div>'+
           (r.error?'<p class="time-issue">'+esc(r.error)+'</p>':'')+
           info({归属门店:r.归属门店,支援门店:r.支援门店,打卡主体:O.shortName(org,r.co),门店主体:O.shortName(org,r.target),
             原考勤组:S.groupName(db,r.original),支援考勤组:g?.考勤组名称,当前考勤组:S.groupName(db,S.currentGroup(db,r)),
@@ -182,8 +182,8 @@
   }
   const options='全部 待生效 支援中 已恢复 已转组 切换失败 恢复失败 已取消 已过期';
   OA.register('支援考勤记录',()=>({
-    filters:'支援日期:range 支援类型:跨主体支援|同主体支援 处理状态:'+options.replaceAll(' ','|')+' 关键词:text:姓名、人员号、门店或排班号',
-    alias:{关键词:r=>[r.姓名,r.集团人员号,r.归属门店,r.支援门店,r.主体,r.门店主体,...r.days.map(d=>d._id)].join(' '),
+    filters:'支援日期:range 支援类型:跨主体支援|同主体支援 处理状态:'+options.replaceAll(' ','|')+' 关键词:text:姓名、OA编号、门店或排班号',
+    alias:{关键词:r=>[r.姓名,r.OA编号,r.归属门店,r.支援门店,r.主体,r.门店主体,...r.days.map(d=>d._id)].join(' '),
       处理状态:'状态',支援日期:'筛选日期'},
     cols:'序号 员工 归属门店 支援门店 支援日期 原考勤组 支援考勤组 处理状态',
     all() {
@@ -198,7 +198,7 @@
       ' 条　需处理 '+c.filtered.filter(S.bad).length+' 条</span>',
     tools:'刷新',plain:true,
     cell(r,k) {
-      if (k==='员工') return action(r.姓名,'link','详情')+'<br><span class="muted">'+esc(r.集团人员号)+'</span>';
+      if (k==='员工') return action(r.姓名,'link','详情')+'<br><span class="muted">'+esc(r.OA编号)+'</span>';
       if (k==='归属门店') return pair(r.归属门店,r.主体);
       if (k==='支援门店') return pair(r.支援门店,r.门店主体);
       if (k==='支援日期') return r.days.length===1?esc(r.开始日期):pair(r.开始日期,'至 '+r.结束日期);

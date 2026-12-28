@@ -49,12 +49,13 @@
     return form;
   }
   const groups = split(
-    '迟到扣款 早退扣款 请假扣款 旷工扣款 漏打卡扣款 不计薪规则 全勤奖 工龄工资 病假工资 婚假工资 丧假工资'
+    '迟到扣款 早退扣款 请假扣款 旷工扣款 漏打卡扣款 不计薪规则 全勤奖 工龄工资 病假工资 婚假工资 丧假工资 加班工资'
   );
   const policy = '!规则:~扣款|事假|旷工 !比例（%）:number';
   function ruleSpec(n) {
     return (
       {
+        加班工资:'!每小时金额:number',
         请假扣款: '指定请假日期:~周末请假|节假日请假 ' + policy,
         旷工扣款: '!扣款比例（%）:number',
         漏打卡扣款: policy,
@@ -114,7 +115,7 @@
       r = db.all().find((x) => x._id === id);
     const rules = r?._rules || {};
     if (r && !r._rules) {
-      if (r.满勤奖) rules.全勤奖 = { 全勤奖: r.满勤奖 };
+      if (r.满勤奖) rules.全勤奖 = { 全勤奖: r.满勤奖,迟到:true,早退:true,请假:true,漏打卡:true };
       for (const name of ['病假工资', '婚假工资', '丧假工资']) {
         const value = r[name.replace('工资', '薪资')];
         if (value) rules[name] = { 规则: '固定金额', '比例（%）': value };
@@ -122,9 +123,9 @@
     }
     const markup =
       '<div class="form setup-name">' +
-      fields('!名称', r || {}) +
+      fields('!名称 !每分钟津贴:number', {每分钟津贴:r?'0.10':'0.00',...r}) +
       '</div>' +
-      legacyInfo(r) +
+      legacyInfo(r) + '<p class="note">每分钟津贴按核准分钟数和起班时的标准计算，不发放填 0。日薪按当月自然日折算。迟到、早退按符合的最高分钟和次数档计扣，旷工按配置比例折算。请假与加班按已核定数据计算。</p>' +
       groups
         .map(
           (n, i) =>
@@ -173,6 +174,8 @@
         return patch && db.change([r],patch);
       }
     );
+    form.elements.每分钟津贴.step='0.01';
+    form.elements.每分钟津贴.min=0;
     OA.policy.mount(form,r);
     for (const section of $$('[data-section]', form)) {
       const i = +section.dataset.section,
@@ -200,11 +203,18 @@
           input.name = i + '.' + input.name;
           if (input.type === 'number') input.min = 0;
         }
-        if (i >= 8) {
+        if(i===6)body.insertAdjacentHTML('beforeend','<p class="note">勾选的情况发生时不发全勤奖。奖项按该标准在本月的有效时长折算。</p>');
+        if(i>=8 && i<=10){
           const amount = $('input[type=number]', body);
-          const sync = () =>
-            ($('.label', amount.closest('.field')).textContent =
-              $('input:checked', body).value === '固定金额' ? '金额（元）：' : '比例（%）：');
+          body.insertAdjacentHTML('beforeend',fields('最低月薪:number',existing||{}));
+          const minimum=$$('input[type=number]',body).at(-1);
+          minimum.name=i+'.最低月薪';minimum.min=0;
+          const sync = () =>{
+            const mode=$('input:checked',body)?.value;
+            $('.label',amount.closest('.field')).textContent=mode==='固定金额'?'每天金额（元）：':'比例（%）：';
+            minimum.required=mode==='按最低工资算';
+            minimum.closest('.field').hidden=!minimum.required;
+          };
           body.onchange = sync;
           sync();
         }
@@ -253,7 +263,7 @@
       }) +
       '</section>';
     const form = editPage(
-      r ? '修改薪酬核算' : '新增薪酬核算',
+      r ? '修改薪酬方案' : '新增薪酬方案',
       markup,
       r || { 状态: '启用' },
       () => navigate('薪酬方案', { tab: '薪酬方案' }),

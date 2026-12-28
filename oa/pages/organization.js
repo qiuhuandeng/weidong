@@ -497,7 +497,7 @@
         '在职人员明细',
         '<h3>' + esc(title) + '</h3><p class="note">' + scope + '　·　' + esc(live ? db.day : stamp(db.at)) +
           '</p><div class="tools"><input type="search" name="关键词" aria-label="搜索在职人员" size="36" ' +
-          'placeholder="集团人员号、姓名、所属组织、岗位">' +
+          'placeholder="OA编号、姓名、所属组织、岗位">' +
           button('搜索', 'primary', 'data-search', 'search') + button('重置', '', 'data-reset', 'reset') +
           '</div><div data-roster></div>',
         null,
@@ -509,16 +509,16 @@
             let keyword = '', index = 1;
             function render() {
               const people = staffOf(db.nodes[id], direct).filter((p) =>
-                [p.集团人员号, p.姓名, p.组织路径, p.岗位].join(' ').toLowerCase().includes(keyword)
+                [p.OA编号, p.姓名, p.组织路径, p.岗位].join(' ').toLowerCase().includes(keyword)
               );
               const total = Math.max(1, Math.ceil(people.length / size));
               index = Math.min(index, total);
               const subset = people.slice((index - 1) * size, index * size);
               result.innerHTML =
                 showTable(
-                  '集团人员号 姓名 所属组织 岗位 入职日期 操作',
+                  'OA编号 姓名 所属组织 岗位 入职日期 操作',
                   subset.map((p) => ({
-                    id: p._id, 集团人员号: p.集团人员号, 姓名: p.姓名, 所属组织: p.部门,
+                    id: p._id, OA编号: p.OA编号, 姓名: p.姓名, 所属组织: p.部门,
                     岗位: p.岗位, 入职日期: p.入职时间,
                   })),
                   (r, k) => k === '操作' ? '<div class="row-actions">'+btn('查看档案','staff',r.id)+
@@ -711,7 +711,7 @@
     }
     function controls(filters) {
       return '<section class="panel"><form class="filters org-query"><div class="conditions">' +
-        fields('组织名称:text:组织名称或编码 负责人:text:姓名或人员号',filters,true) +
+        fields('组织名称:text:组织名称或编码 负责人:text:姓名或OA编号',filters,true) +
         select('钉钉主体',[...corpOptions(db),['unbound','未绑定']],filters.钉钉主体,'全部',false) +
         select('状态',[['启用','启用'],['禁用','禁用']],filters.状态,'全部',false) +
         '</div><div class="tools"><button class="btn primary">' + icon('search') + '搜索</button>' +
@@ -721,7 +721,7 @@
       const matches = all.filter((x) => {
         const p = managerOf(x);
         return (!q.组织名称 || [x.name,x.code].join(' ').toLowerCase().includes(q.组织名称.toLowerCase())) &&
-          (!q.负责人 || p && [p.姓名,p.集团人员号].join(' ').toLowerCase().includes(q.负责人.toLowerCase())) &&
+          (!q.负责人 || p && [p.姓名,p.OA编号].join(' ').toLowerCase().includes(q.负责人.toLowerCase())) &&
           (!q.状态 || (x.enabled ? '启用' : '禁用') === q.状态) &&
           (!q.钉钉主体 || (corp(db,x) || 'unbound') === q.钉钉主体);
       });

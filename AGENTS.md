@@ -17,6 +17,7 @@ PC、中台、AI 中台、V3 分别是独立子项目。仓库根目录保留导
 
 | 系统 | 正式入口 | 必须读取的规范 | 维护范围 |
 | --- | --- | --- | --- |
+| OA | `oa/oa.html` | [OA 全局按钮与列表筛选规范](./oa/README.md#全局按钮与列表筛选规范)及「新增与调整页面」 | `oa/` |
 | PC | `pc/pc.html` | [PC后台UI规范.md](./pc/docs/PC后台UI规范.md)，业务补充 [业务约束.md](./pc/docs/业务约束.md) | `pc/share/`、`pc/docs/` |
 | 中台 | `zhongtai/zhongtai.html` | [UI设计规范.md](./zhongtai/docs/UI设计规范.md) | 本项目单文件、`zhongtai/tools/`、规范及 `zhongtai/bi/` 历史 BI 页面 |
 | AI 中台 | `ai/ai.htm` | [UI设计规范.md](./zhongtai/docs/UI设计规范.md) | 对话监控、客户画像、知识与话术、AI 策略、人机协同、客户运营、数据分析、AI 执行与调度、数据飞轮在本项目单文件内独立维护 |
@@ -25,6 +26,10 @@ PC、中台、AI 中台、V3 分别是独立子项目。仓库根目录保留导
 根目录 AGENTS.md 是统一发现入口；同名 HTML 是各项目规范阅读版。规范和资源随项目维护，不在其他目录建立第二份主规范。仓库根目录命令使用完整项目路径；进入子项目后使用其内部相对路径。目录调整必须核对导航、CSS/JS、内嵌资源、构建输出、规范链接及跨系统业务入口，并验证每个项目独立运行。
 
 规范正文更新后，分别运行 `python3 pc/share/tools/render_spec.py`、`python3 zhongtai/tools/render_spec.py` 或 `python3 v3/tools/render_spec.py`，只生成所属项目的 HTML 阅读版。中台阅读版保留组件示例与稳定目录锚点，禁止以其他项目阅读版覆盖。
+
+## OA 页面约定
+
+新增和调整 OA 页面时，所有按钮（含表格操作列）默认用两个字，只有缩短会引起歧义或遗漏关键后果时才保留更长文案。列表筛选统一放在搜索区，已有等效条件就删除重复页签。仅在搜索区无法清晰承载业务切换时使用 Tab。交付前按 OA 规范检查本次涉及的页面和弹窗。
 
 ## pc/pc.html 与 pc/inventory.html：原生公共组件规范（强制）
 

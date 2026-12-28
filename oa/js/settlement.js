@@ -14,7 +14,7 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const billNo = (person, month) => 'JS-' + month.replace('-', '') + '-' + person;
   const actionLog = (action, note) => ({ 时间: fmt(O.now()), 操作人: OA.people[0], 操作: action, 说明: note });
-  const duplicate = '集团人员号重复，请核对档案';
+  const duplicate = 'OA编号重复，请核对档案';
   const active = (x) => ['待审核','已入账'].includes(x.stage);
   function save(db) {
     if (!write(key, db)) return false;
@@ -52,7 +52,8 @@
             !bands.some(x=>x.from===a) && !period.jobs.some(x=>x.生效时间===fmt(a))){
           prior.end=b; prior.minutes+=clock(b)-clock(a); continue;
         }
-        parts.push({ ...job,...key,plan:plan?.方案名称,policyStart:plan?._range?.start,rule:rule?.名称 || '未匹配',ruleStart,
+        parts.push({ ...job,...key,rules:rule?._rules || (rule?.满勤奖?{全勤奖:{全勤奖:rule.满勤奖,迟到:true,早退:true,请假:true,漏打卡:true}}:{}),
+          minuteRate:Math.round(Number(rule?.每分钟津贴??0.10)*100),items:plan?._items,plan:plan?.方案名称,policyStart:plan?._range?.start,rule:rule?.名称 || '未匹配',ruleStart,
           start:a, end:b, minutes:clock(b)-clock(a),
           rate:band.rate===null?null:Math.round(band.rate*100), source:band.source });
       }
@@ -77,11 +78,11 @@
       ...x, ...atJob(R.at(periods,x.at),x.at), amount:Math.round(x.basis * x.rate / 100), rule:'门店演示方案 V1',
     }));
   }
-  function work(days) {
+  function work(days,bands) {
     const seen = new Set(), lines = [];
     for (const d of days) for (const s of d._slots) {
       if (s.excluded) continue;
-      const id = [d.集团人员号,d.日期,s.id].join('/');
+      const id = [d.OA编号,d.日期,s.id].join('/');
       if (seen.has(id)) continue;
       seen.add(id);
       const start = W.label(s.start).replace(' ','T');
@@ -97,12 +98,14 @@
         return x;
       };
       const place1 = place(s.job,start);
-      const parts = [{ ...place1, amount:s.approved ? s.before * 10 : 0 }];
-      if (s.next && s.after) parts.push({ ...place(s.next,s.next.from), amount:s.approved ? s.after * 10 : 0 });
+      const band=bands.find(x=>x.start<=start && x.end>start);
+      const rate=band?.minuteRate??0;
+      const parts = [{ ...place1, amount:s.approved ? s.before * rate : 0 }];
+      if (s.next && s.after) parts.push({ ...place(s.next,s.next.from), amount:s.approved ? s.after * rate : 0 });
       const punch = (x) => x ? W.clock(x.at,d.日期) + ' · ' + x.source : '—';
       lines.push({ ...place1, id, day:d.日期, slot:s.id, first:punch(s.first), last:punch(s.last),
         start:W.label(s.start), end:W.label(s.end), version:d._review.version,
-        minutes:s.approved, amount:s.approved * 10, state:s.state, reason:s.reason, parts, batch:d.调整单号 });
+        minutes:s.approved,minuteRate:rate,amount:s.approved * rate, state:s.state, reason:s.reason, parts, batch:d.调整单号 });
     }
     return lines.sort((x,y) => x.id.localeCompare(y.id));
   }
@@ -111,13 +114,14 @@
     function add(x, field) {
       const id = [x.period,x.path].join('/');
       if (!items.has(id)) items.set(id, { period:x.period, corp:x.corp, store:x.store, path:x.path,
-        fixed:0, allowance:0, commission:0, correction:0, total:0 });
+        fixed:0, variable:0, allowance:0, commission:0, correction:0, total:0 });
       const r = items.get(id);
       r[field] += x.amount;
       r.total += x.amount;
     }
     for (const s of b.parts) add(s,'fixed');
     for (const s of b.work) for (const x of s.parts) add(x,'allowance');
+    for (const s of b.extras) add(s,'variable');
     for (const s of b.orders) add(s,'commission');
     for (const s of b.adjustments) add(s,'correction');
     return [...items.values()];
@@ -131,14 +135,16 @@
       const r=P.best(rules.filter(x=>x.类型===kind),context,t.slice(0,10),snapshot(t));
       return {payer:r?.发放公司 || '待配置',account:r?.付款账户 || ''};
     }
-    return {plans,payer,snapshot,wageRules,boundaries:P.boundaries([...plans,...rules,...wageRules],month+'-01T00:00',nextMonth(month)+'-01T00:00'),
+    return {input:OA.wageInputs.inputs(month),plans,payer,snapshot,wageRules,boundaries:P.boundaries([...plans,...rules,...wageRules],month+'-01T00:00',nextMonth(month)+'-01T00:00'),
       reports:OA.dataset('报表数据',[]).all().filter(r=>r.月份===month && r._source && r.任职编号)};
   }
   function compute(p, month, days, db,config) {
-    const id = billNo(p.集团人员号,month);
+    const id = billNo(p.OA编号,month);
     const periods = R.periods(p), from = month + '-01T00:00', to = nextMonth(month) + '-01T00:00';
+    const activePeriods=periods.filter(x=>x.from<to && (!x.to||x.to>from));
+    if(!db.bills[id]?.closed && OA.wageInputs.eligibility(p,month,activePeriods,config.input.roster)!=='算薪员工') return null;
     const parts = salary(p, periods, from, to,config);
-    const shifts = work(days);
+    const shifts = work(days,parts);
     const bonus = orders(p,periods,month);
     const sources=new Set();
     for (const x of config.reports.filter(x=>x._staff===p._id)){
@@ -168,13 +174,18 @@
     }
     const payer=unique([...parts,...bonus,...shifts.flatMap(s=>s.parts),...adjustments].map(x=>x.payer));
     const b = {
-      id, name:p.姓名, person:p._id, number:p.集团人员号, payer, month, parts, work:shifts, orders:bonus,
+      id, name:p.姓名, person:p._id, number:p.OA编号, payer, month,
+      rosterVersion:config.input.roster[OA.wageInputs.payrollKey(month,p._id)]?._revision,parts, work:shifts, orders:bonus,
       batches:unique(batches), adjustments, minutes:sum(shifts,'minutes'), fixed:sum(parts,'amount'),
       allowance:sum(shifts,'amount'), commission:sum(bonus,'amount'), correction:sum(adjustments,'amount'), issues:[],
     };
-    b.pay = b.fixed + b.allowance + sum(adjustments.filter((x) => x.kind !== '退款冲回'),'amount');
+    OA.wageInputs.evaluate(b,p,days,periods,config,clock(to)-clock(from));
+    if(parts.some(x=>!x.plan||x.rule==='未匹配')) b.issues.push('请检查薪酬方案及计薪规则的适用范围');
+    b.pay = b.fixed + b.allowance + b.variable + sum(adjustments.filter((x) => x.kind !== '退款冲回'),'amount');
     b.perf = b.commission + sum(adjustments.filter((x) => x.kind === '退款冲回'),'amount');
     b.total = b.pay + b.perf;
+    b.net=b.total-b.deduct;
+    if(b.net<0)b.issues.push('实发合计为负，请核对扣减项目');
     b.costs = costs(b);
     b.diff = b.total - sum(b.costs,'total');
     const pending = shifts.filter((s) => s.reason);
@@ -213,7 +224,8 @@
     })} : snapshot;
     const changed = !!snapshot && !same(live,comparable);
     const b = frozen ? snapshot : live;
-    const stage = frozen ? '已封账' : live.issues.length ? '待处理' : changed ? '待重核' : saved?.snapshot ? '已核对' : '待核对';
+    const stage = frozen ? '已封账' : live.issues.length ? '待处理' : changed ? '待重核' :
+      !saved?.checks?.底薪 ? '待确认' : saved.checks.底薪.state==='已核对' ? '待封账' : '待员工核对';
     return { b, live, saved, stage, changed, frozen };
   }
   function calculate(month, person = '', db = load()) {
@@ -225,7 +237,7 @@
     for (const p of people) {
       const live = compute(p,month,days.filter((x) => x._staff === p._id),db,config);
       if (!live) continue;
-      if (rows.has(live.id) || (person && staff.some((x) => x._id !== person && x.集团人员号 === live.number))) live.issues.push(duplicate);
+      if (rows.has(live.id) || (person && staff.some((x) => x._id !== person && x.OA编号 === live.number))) live.issues.push(duplicate);
       rows.set(live.id,combine(live,db.bills[live.id]));
     }
     for (const entry of Object.values(db.bills)) {
@@ -249,11 +261,7 @@
       if (!r || !same(r.live,view.live) || !same(r.saved,view.saved)) return O.problem('数据已变化，请刷新并核对最新结算结果');
       if (r.live.issues.includes(duplicate)) return O.problem(duplicate);
       const entry = db.bills[id] ||= { log:[] };
-      if (action === '确认核对' && ['待核对','待重核'].includes(r.stage)) entry.snapshot = r.live;
-      else if (action === '撤回核对' && !r.frozen && entry.snapshot) delete entry.snapshot;
-      else if (action === '确认封账' && r.stage === '已核对') entry.closed = O.now();
-      else if (action === '模拟发放' && r.frozen && !entry.transfers?.length && !entry.receipt && r.b.total > 0)
-        entry.receipt = { id:'HZ-' + id, at:O.now(), amount:r.b.total };
+      if (action === '确认封账' && r.stage === '待封账') entry.closed = O.now();
       else return O.problem(r.b.name + ' · ' + (r.live.issues.join('，') || r.stage + '，不能重复或越级办理'));
       entry.log.unshift(actionLog(action, id + ' · 应发 ¥' + money(r.b.total)));
     }
@@ -284,6 +292,10 @@
         deltas.get(line).amount += sign * part.amount;
       }
     }
+    function awards(b,sign){
+      for(const x of b.extras||[]) if(x.attendance) add({id:x.item+'/'+x.at,day:x.at.slice(0,10),parts:[x]},sign);
+    }
+    awards(b,-1);awards(live,1);
     b.work.forEach((s) => add(s,-1));
     live.work.forEach((s) => add(s,1));
     for (const a of used) {

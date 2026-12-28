@@ -615,6 +615,14 @@
 [data-worktime] td { font-variant-numeric: tabular-nums; }
 
 .hire-match { color:var(--text); background:#f5f8fc; padding:9px 12px; line-height:1.65; border-radius:4px }
+.hire-pay { margin-top:18px; padding-top:14px; border-top:1px solid var(--line) }
+.hire-pay h3 small { font-size:12px; font-weight:400 }
+.hire-pay table { table-layout:fixed; min-width:650px }
+.hire-pay td input { width:100%; min-width:0; text-align:center }
+.hire-pay input[readonly] { background:#f5f7fa; color:var(--text) }
+.hire-pay .hire-city { flex-wrap:nowrap }
+.hire-pay .hire-city select { flex:1.2 }
+.hire-pay input[name="薪资合计"] { color:var(--blue); font-weight:600 }
 [data-hire-tip], [data-exit-scope] { margin-top:16px; line-height:1.7 }
 [data-exit-scope] .ding-warning { margin:16px 0 10px }
 

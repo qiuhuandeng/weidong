@@ -51,7 +51,7 @@
       // 重复演示时按当前组织及目标组织预览，不用其他迁移单的临时任职覆盖两侧主体。
       const from = T.position(db,p._node,p.岗位,local?O.present(p,db,false)._workCo:p._workCo);
       const to = T.position(next,p._node,p.岗位,O.present(p,next,!local)._workCo);
-      const m = {person:p._id,name:p.姓名,number:p.集团人员号,node:p._node,dept:p.部门,job:p.岗位,
+      const m = {person:p._id,name:p.姓名,number:p.OA编号,node:p._node,dept:p.部门,job:p.岗位,
         hire:p.入职时间,from,to,mode:'保留原任职',issue:''};
       members.push(m);
       if (from.co && !to.co) {
@@ -288,7 +288,7 @@
     moveNode(b,fresh,at,auto);
     for (const m of b.members) if (m.order) {
       if (b.plannedAt) m.order.plannedAt=b.plannedAt;
-      m.order.to.period = R.periodId(T.byId(m.person) || {_id:m.person,集团人员号:m.number},at);
+      m.order.to.period = R.periodId(T.byId(m.person) || {_id:m.person,OA编号:m.number},at);
       T.activate(m.order);
     }
     finish(b);

@@ -11,11 +11,7 @@
     page,
     handlers,
     split,
-    people,
-    depts,
-    jobs,
     choices,
-    date,
     button,
     tabBar,
     fields,
@@ -26,125 +22,10 @@
     edit,
     confirm,
     register,
-    seed,
-    cycle,
-    person,
-    dataset,
     toggle,
   } = OA;
   const routes = Object.values(OA.routes).slice(1);
   const state = '!状态:~启用|禁用';
-  const sync = { search: '查看', tools: '一键同步' };
-  register('业务系统角色', () => ({
-    ...sync,
-    filters: '业务系统 角色:text 状态',
-    defaults: { 业务系统: '微动' },
-    cols: '序号 ID 角色名称 备注 状态',
-    rows: seed(18, (i) => ({
-      ID: 310 + i,
-      业务系统: cycle(choices.业务系统, Math.floor(i / 6)),
-      角色名称: cycle(choices.角色, i),
-      备注: i % 3 ? '' : '系统角色',
-      状态: i % 4 ? '启用' : '禁用',
-    })),
-  }));
-  register('业务系统岗位', () => ({
-    ...sync,
-    filters: '业务系统 老师岗位名称',
-    defaults: { 业务系统: '微动老师岗位' },
-    cols: '序号 ID 老师岗位名称',
-    rows: seed(24, (i) => ({
-      ID: 100 + i,
-      业务系统: cycle(choices.业务系统, Math.floor(i / 8)),
-      老师岗位名称: cycle('现场咨询助理 美牙师 项目主管 项目总监 美容师 门店顾问 市场主管 店长', i),
-    })),
-  }));
-  register('业务系统部门', () => ({
-    ...sync,
-    filters: '业务系统 部门名称 状态 关联OA部门:@部门',
-    defaults: { 业务系统: '微动' },
-    cols: '部门名称 状态 关联OA主体 关联OA部门',
-    ops: '编辑',
-    rows: seed(36, (i) => ({
-      业务系统: cycle(choices.业务系统, Math.floor(i / 12)),
-      部门名称: cycle(depts, i),
-      状态: '启用',
-      关联OA主体: '贝颜',
-      关联OA部门: cycle(depts, i),
-    })),
-    form: '部门名称:view !关联OA主体:贝颜|微动 !关联OA部门:@部门',
-  }));
-  function assistant(r, c) {
-    const steps = ['数字资产中点击开通账户', '创建账号', '配置权限'];
-    const draft = { ...r };
-    dialog(
-      r ? '编辑' : '新建',
-      '<div class="split"><div class="tree panel">' +
-        steps
-          .map(
-            (n, i) =>
-              (i === 0
-                ? '<h3>如果发生以下情况</h3>'
-                : i === 1
-                  ? '<h3>就执行以下动作</h3><p class="note">按人员与所属钉钉企业匹配账号，绑定冲突时保留原账号并交由管理员核实。</p>'
-                  : '') + button('步骤' + (i + 1) + ' · ' + n, 'link', 'data-step="' + i + '"')
-          )
-          .join('') +
-        '</div><div><h3 data-step-title></h3><div class="form" data-config></div><br>' +
-        button('下一步', 'primary', 'data-next') +
-        '</div></div>',
-      (v, f) => {
-        Object.assign(draft, v);
-        if (!draft.设置岗位 || !draft.运用业务系统 || !draft.业务系统角色) {
-          toast('请完成三个步骤的配置', true);
-          return false;
-        }
-        return c.save(r, { 开关: '启用', 创建时间: date(), 创建人: people[0], ...draft, 更新时间: date() });
-      },
-      {
-        width: 1120,
-        init(f) {
-          let i = 0;
-          function show(k) {
-            Object.assign(draft, values(f));
-            i = k;
-            const spec = [
-              '!设置岗位:@+岗位',
-              '!运用业务系统:业务系统 账号来源:~钉钉ID|手机号',
-              '!业务系统角色:@+角色 开关:~启用|禁用',
-            ][i];
-            $('[data-step-title]', f).textContent = (i ? '微动系统' : 'OA系统') + ' · ' + steps[i];
-            $('[data-config]', f).innerHTML = fields(spec, draft);
-            $$('[data-step]', f).forEach((b, j) => b.classList.toggle('active', i === j));
-            $('[data-next]', f).hidden = i === 2;
-          }
-          $$('[data-step]', f).forEach((b, j) => (b.onclick = () => show(j)));
-          $('[data-next]', f).onclick = () => show(i + 1);
-          show(0);
-        },
-      }
-    );
-  }
-  register('业务账号助手', () => ({
-    filters: '设置岗位:text 状态',
-    alias: { 状态: '开关' },
-    search: '查看',
-    tools: '新建',
-    hint: '<p class="note">设置岗位后自动配置业务系统角色，已删除的角色将跳过。</p>',
-    cols: '序号 开关 设置岗位 运用业务系统 业务系统角色 创建时间 创建人 更新时间',
-    switches: '开关',
-    ops: '编辑 删除',
-    rows: seed(7, (i) => ({
-      开关: i ? '启用' : '禁用',
-      设置岗位: jobs[i],
-      运用业务系统: '微动',
-      业务系统角色: cycle(choices.角色, i),
-      创建时间: date(-20 - i),
-      创建人: people[0],
-      更新时间: date(-i),
-    })),
-    actions: { 新建: assistant, 编辑: assistant },
-  }));
   function treeCell(k) {
     return (r, col, c) => {
       if (k !== col) return;

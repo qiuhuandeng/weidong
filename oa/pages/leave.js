@@ -115,7 +115,7 @@
   }
   function batch(_, c) {
     importRows('导入', c, {
-      cols: ['集团人员号','姓名', '发放数量'],
+      cols: ['OA编号','姓名', '发放数量'],
       before:
         '<div class="form">' +
         fields([
@@ -134,9 +134,9 @@
         const key = v.假期类型,
           valid = c.data.filter(
             (r) =>
-              rows.some((x) => x.集团人员号 === r.集团人员号) && (v.人员范围 === '全部' || v.选择人员.split('、').includes(r.姓名))
+              rows.some((x) => x.OA编号 === r.OA编号) && (v.人员范围 === '全部' || v.选择人员.split('、').includes(r.姓名))
           );
-        if (!valid.length || new Set(rows.map(x=>x.集团人员号)).size!==rows.length || rows.some((x) => !x.发放数量 || !Number.isFinite(Number(x.发放数量)))) {
+        if (!valid.length || new Set(rows.map(x=>x.OA编号)).size!==rows.length || rows.some((x) => !x.发放数量 || !Number.isFinite(Number(x.发放数量)))) {
           toast('请检查所选人员和发放数量', true);
           return false;
         }
@@ -144,7 +144,7 @@
           valid,
           (r) => {
             const balance =
-              Number(rows.find((x) => x.集团人员号 === r.集团人员号).发放数量) + (v.导入方式 === '增量导入' ? Number(r[key]) : 0);
+              Number(rows.find((x) => x.OA编号 === r.OA编号).发放数量) + (v.导入方式 === '增量导入' ? Number(r[key]) : 0);
             return {
               [key]: balance,
               _log: [
@@ -170,7 +170,7 @@
     return OA.org.staff(db).map(p=>{
       const i=Number(p._id)-1, id=Number.isInteger(i)?p._id:'staff-'+p._id;
       const names=rules.map(r=>P.effective(r,day)).filter(x=>x && P.score(P.range(x,db),p,db)>=0).map(x=>x.假期类型);
-      return {_id:id,姓名:p.姓名,集团人员号:p.集团人员号,手机号:p.手机号,部门:p.部门,入职日期:p.入职时间,状态:p.状态,
+      return {_id:id,姓名:p.姓名,OA编号:p.OA编号,手机号:p.手机号,部门:p.部门,入职日期:p.入职时间,状态:p.状态,
         适用假期:[...new Set(names)].join('、') || '—',...Object.fromEntries(types.map((k,j)=>[k,Number.isInteger(i)?(i+j)%8:0]))};
     });
   }
@@ -180,14 +180,14 @@
     filter: (r, c) => r.状态 !== '离职' || c.q.离职人员 === '是',
     search: '查看',
     tools: '批量修改 批量导出',
-    cols: ['序号', '集团人员号','姓名', '部门', '入职日期', ...types],
+    cols: ['序号', 'OA编号','姓名', '部门', '入职日期', ...types],
     rows:balanceRows(),
     ops: '详情 修改 变更记录',
     actions: {
       详情: (r, c) =>
         dialog(
           '假期余额详情',
-          OA.info(r, '集团人员号 姓名 部门 入职日期 适用假期') +
+          OA.info(r, 'OA编号 姓名 部门 入职日期 适用假期') +
             table(
               '假期类型 余额',
               types.map((k) => ({ 假期类型: k, 余额: r[k] }))

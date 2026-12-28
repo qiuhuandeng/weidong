@@ -12,17 +12,17 @@
     return unique([...OA.dataset('角色管理',base).all().filter(r=>r.状态==='启用').map(r=>r.角色名称),
       ...split('招聘总监 报税专员 人力专员 资金主管 HRBP-查看工资权限 薪酬专员 招聘专员 招聘主管 招聘经理 普通管理员')]);
   }
-  // 账号只按集团人员号关联档案。独立账号保存自己的主体和部门，不生成入职记录。
+  // 账号只按OA编号关联档案。独立账号保存自己的主体和部门，不生成入职记录。
   function accounts(db=O.snapshot()) {
     const team=O.staff(db), rows=O.accountRows(team);
     return rows.map(a=>{
-      const people=team.filter(x=>x.集团人员号===a._staff);
+      const people=team.filter(x=>x.OA编号===a._staff);
       const p=people.length===1 && rows.filter(x=>x._staff===a._staff).length===1 && people[0];
       const current=p && OA.records.periods(p).find(x=>x.状态==='在职');
       const co=p ? current?.co || p._workCo : a._co;
       const node=db.nodes[p?p._node:a._node];
       return {...a,_person:p?._id,_active:Boolean(p?._active),_co:co || '',_node:node?.id,
-        _path:node?O.label(db,node):'',集团人员号:p?.集团人员号 || '',姓名:p?.姓名 || a.姓名,
+        _path:node?O.label(db,node):'',OA编号:p?.OA编号 || '',姓名:p?.姓名 || a.姓名,
         手机号:a.手机号 || a.手机 || p?.手机号 || '',主体:O.shortName(db,co),所属部门:node?.name || a.所属部门 || '',
         岗位:p?.岗位,入职日期:p?.入职时间 || a.入职日期,钉钉ID:current?.企业用户ID || a.钉钉ID || '',
         员工状态:p ? p._active?'在职':'离职' : '待关联'};
@@ -192,11 +192,11 @@
   }
   function accountForm(r,c) {
     const db=O.snapshot(), staff=O.staff(db);
-    const team=staff.filter(p=>p._active && !c.data.some(x=>x._staff===p.集团人员号 && x._id!==r?._id));
+    const team=staff.filter(p=>p._active && !c.data.some(x=>x._staff===p.OA编号 && x._id!==r?._id));
     const linked=staff.find(p=>p._id===r?._person);
     const canLink=!linked && team.length;
     const form='<div class="form double acc-form">'+
-      (canLink?'<div class="full">'+O.select('关联员工',team.map(p=>[p.集团人员号,p.姓名+' · '+p.集团人员号+' · '+p.部门]),'','暂不关联',false)+'</div>':'')+
+      (canLink?'<div class="full">'+O.select('关联员工',team.map(p=>[p.OA编号,p.姓名+' · '+p.OA编号+' · '+p.部门]),'','暂不关联',false)+'</div>':'')+
       fields('!姓名:text:请输入员工姓名 密码:password:请输入密码 !手机:tel:请输入手机号 工作机:tel:请输入手机号',{...r,手机:r?.手机号})+
       '<div class="acc-job" data-job></div><div class="field acc-avatar" data-avatar><span class="label">头像：</span>'+
       '<div><input type="file" accept="image/jpeg,image/png,image/webp" hidden>'+
@@ -204,8 +204,8 @@
       button('更换','link','data-replace')+button('移除','link danger','data-erase')+'</div></div></div></div>';
     let photo;
     dialog(r?'修改账号':'新增账号',form,(v,f)=>{
-      const staffId=linked?.集团人员号 || v.关联员工 || '';
-      const person=staffId && O.staff().find(x=>x.集团人员号===staffId);
+      const staffId=linked?.OA编号 || v.关联员工 || '';
+      const person=staffId && O.staff().find(x=>x.OA编号===staffId);
       if(staffId && (!person || accounts().some(x=>x._staff===staffId && x._id!==r?._id)))
         return O.problem('员工关联已变化，请重新核对');
       if(!person && !v.部门) {
@@ -256,7 +256,7 @@
       }
       render(linked);
       if(canLink) el.关联员工.onchange=()=>{
-        const p=team.find(x=>x.集团人员号===el.关联员工.value);
+        const p=team.find(x=>x.OA编号===el.关联员工.value);
         el.姓名.value=p?.姓名 || r?.姓名 || '';
         el.手机.value=p?.手机号 || r?.手机号 || '';
         render(p);
@@ -519,7 +519,7 @@
       filter:(r,c)=>!c.dept || O.within(db,db.nodes[r._node],c.dept),
       filters:'关键字:text:关键字搜索 钉钉ID:text:搜索 角色:@+角色 员工状态:在职|离职|待关联 状态:全部|正常|禁用 主体:@+主体',
       alias:{角色:'所属角色',主体:r=>r._co,状态:r=>r.状态==='启用'?'正常':r.状态,
-        关键字:r=>[r.姓名,r.ID,r.手机号,r.工作机,r.集团人员号,r._path,r.岗位,r.主体].join(' ')},
+        关键字:r=>[r.姓名,r.ID,r.手机号,r.工作机,r.OA编号,r._path,r.岗位,r.主体].join(' ')},
       search:'查看',cols:'序号 ID 姓名 手机号 主体 所属部门 所属角色 入职日期 钉钉ID 员工状态 状态',
       minWidths:{序号:42,ID:46,姓名:56,手机号:90,主体:76,所属部门:78,所属角色:68,入职日期:84,钉钉ID:80,员工状态:66,状态:52},
       tools:'添加账号',switches:'状态',
@@ -543,7 +543,9 @@
         删除:(r,c)=>OA.confirm('删除账号','确定删除「'+r.姓名+'」的账号吗？员工档案和任职记录将保留。',()=>c.save(r,null,'账号已删除'),'删除'),
         切换:(r,c)=>{
           const action=r.状态==='启用'?'禁用':'启用';
-          OA.confirm(action+'账号','确定'+action+'「'+r.姓名+'」的账号吗？',()=>c.save(r,{状态:action},'账号已'+action));
+          if(r._person&&!r._active&&action==='启用') return O.problem('请先办理入职，再启用 OA 账号');
+          const effect=!r._person?'':action==='禁用'?'该员工将同时失去微动访问权限，微动账号保留。':'已启用的微动账号将恢复访问。';
+          OA.confirm(action+'账号','确定'+action+'「'+r.姓名+'」的 OA 账号吗？'+effect,()=>c.save(r,{状态:action,_left:false},'账号已'+action),action);
         },
         重置:(_,c)=>{
           c.treeQuery=c.dept='';c.treeScroll=0;c.q={};c.branches=null;

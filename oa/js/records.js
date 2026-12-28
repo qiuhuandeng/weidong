@@ -138,6 +138,7 @@
           结束原因: stop ? '离职' : '',
           企业用户ID: transfer ? transfer.to.uid || '待加入' :
             !co ? '' : last ? 'DT-' + co + '-' + (person.ID || person._id) : spell.钉钉ID,
+          dingHire: !last && !transfer && spell._dingHire?.co===co ? spell._dingHire : undefined,
           jobs: [job],
           spell,
         };
@@ -199,7 +200,7 @@
   function ledger(person) {
     const list = periods(person);
     const ops = [];
-    // 每次转出与加入均保留原人员号，记录可在档案里回查。
+    // 每次转出与加入均保留原OA编号，记录可在档案里回查。
     for (const item of list) {
       const entry = (t, action) => ({
         任职编号: item.id,
@@ -217,7 +218,12 @@
         const action = from.node === to.node ? '更新岗位' : from.岗位 === to.岗位 ? '更新部门' : '更新部门和岗位';
         ops.push(entry(to.生效时间.replace(' ', 'T'), action));
       }
-      ops.push(entry(item.from, item.入职类型 + ' · 加入通讯录'));
+      const request=item.dingHire;
+      if (request) {
+        if (request.joined) ops.push({...entry(request.joined,'员工加入 · 回填钉钉 ID'),同步结果:'模拟成功'});
+        ops.push({...entry(request.sent||item.from,item.入职类型+' · 推送待入职'),企业用户ID:'—',
+          同步结果:request.error||'已推送（模拟）'});
+      } else ops.push(entry(item.from, item.入职类型 + ' · 加入通讯录'));
     }
     // 已办理的调动使用实际保存的模拟回执，不能把尚未加入或暂缓移出展示为成功。
     for (const op of ops) {
@@ -239,7 +245,7 @@
       return {
         ...r,
         姓名: p?.姓名 || r.姓名,
-        集团人员号: p?.集团人员号 || '待匹配',
+        OA编号: p?.OA编号 || '待匹配',
         来源主体: O.cname(db, r.来源企业),
         目的地: (r._legs || []).map((l) => db.nodes[l.node]?.name).join('、'),
       };
@@ -255,7 +261,7 @@
     }));
     dialog(
       '钉钉审批详情',
-      info(r, '集团人员号 姓名 来源主体 审批单号 类型 状态 日期 ' +
+      info(r, 'OA编号 姓名 来源主体 审批单号 类型 状态 日期 ' +
         (r.子类型 ? '子类型 ' : '') +
         (r.补卡方向 ? '补卡方向 补卡时间 回执版本 ' : '开始时间 结束时间 时长 ') + '审批完成时间') +
         (legs.length ? '<h3>出差行程</h3>' + table('日期 时段 目的地 打卡主体', legs) : '') +
@@ -324,7 +330,7 @@
       .map((r) => {
         const p = r._staff
           ? peopleByKey.get(r._staff)
-          : staff.find((x) => x.集团人员号 === r.集团人员号 && r.集团人员号);
+          : staff.find((x) => x.OA编号 === r.OA编号 && r.OA编号);
         const co = r._corp || O.findCorp(db,r.来源主体)?.id || Object.keys(db.corp).find((k) =>
           (k === 'H' ? '钉钉总部' : '钉钉 ' + k) === r.来源主体);
         const when = punchTime(r);
@@ -342,7 +348,7 @@
           _staff: p?._id,
           _corp: co,
           来源主体: source?.name || O.cname(db, co),
-          集团人员号: p?.集团人员号 || '待匹配',
+          OA编号: p?.OA编号 || '待匹配',
           姓名: p?.姓名 || r.姓名,
           手机号: p?.手机号 || r.手机号,
           部门: job?.部门 || r.部门,

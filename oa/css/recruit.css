@@ -1,0 +1,28 @@
+.rc-progress,.rc-bar,.rc-head { display:flex; align-items:center; gap:12px; }
+.rc-progress { justify-content:center; gap:8px; font-variant-numeric:tabular-nums; }
+.rc-progress progress { width:68px; height:6px; border:0; border-radius:6px; overflow:hidden; background:#e9eef5; }
+.rc-progress progress::-webkit-progress-bar { background:#e9eef5; }
+.rc-progress progress::-webkit-progress-value { background:var(--blue); border-radius:6px; }
+.rc-progress progress[value="100"]::-webkit-progress-value { background:#40b383; }
+.rc-stage { white-space:nowrap; font-size:12px; display:inline-flex; align-items:center; gap:6px; color:#2879ca; }
+.rc-stage:before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+.rc-stage[data-tone=green] { color:#249365; }
+.rc-stage[data-tone=gray] { color:#78879a; }
+.rc-stage[data-tone=orange] { color:#c87810; }
+.rc-note { display:block; max-width:160px; overflow:hidden; text-overflow:ellipsis; }
+.rc-head,.rc-bar { justify-content:space-between; margin-bottom:16px; }
+.rc-head { color:#6d798c; }
+.rc-head h3,.rc-bar h3 { color:var(--title); margin:0; }
+.rc-head h3 { font-size:17px; margin-bottom:6px; }
+.rc-section { padding-top:18px; }
+.rc-detail .tabs { border-bottom:1px solid var(--line); }
+.rc-stats { display:flex; padding:14px 18px; margin:12px 0; color:#67768d; background:#f5f8fc; border-radius:7px; }
+.rc-stats>div { flex:1; }
+.rc-stats b { display:block; margin-top:4px; font-size:18px; color:#273e60; }
+.rc-group { margin:22px 0; overflow:auto; }
+.rc-job { display:grid; grid-template-columns:minmax(130px,2fr) repeat(4,minmax(60px,1fr)) minmax(110px,1.35fr) 52px; min-width:620px; align-items:center; gap:8px; padding:10px; text-align:center; border-bottom:1px solid var(--line); }
+.rc-job input,.rc-job select { width:100%; min-width:0; }
+.rc-label { background:#f6f8fb; color:#576479; font-weight:500; }
+.rc-tip { font-size:12px; color:#737f93; margin-top:10px; }
+.rc-match { padding:10px 16px; background:#f3f8ff; border-radius:6px; color:#445b76; line-height:1.9; }
+[data-existing]:empty { display:none; }

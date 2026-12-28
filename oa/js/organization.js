@@ -374,6 +374,7 @@
   const sampleExpiry={2:-21,3:5,6:18,7:38,8:-7,10:51,12:29,15:2,18:45,20:-1,22:12,26:0,27:24,50:9,51:56};
   function baseStaff(i) {
     const p = OA.staffBase(i);
+    if (i < 12) p.社保方案 = '广州社保';
     p.劳动合同 = i % 4 === 1 ? '' : '劳动合同 ' + (1000 + i);
     p.合同开始日期 = sampleOffset(-320 - i);
     p.合同结束日期 = sampleOffset(sampleExpiry[i] ?? 410 - i);
@@ -474,7 +475,7 @@
       部门: n?.name || r.部门,
       _node: node,
       _active: employed,
-      集团人员号: 'P' + (r.ID || r._id),
+      OA编号: 'P' + (r.ID || r._id),
       组织路径: label(db, n),
       所属门店: storeOf(db,n)?.name || '',
       在岗主体: cname(db, workCo),
@@ -491,17 +492,20 @@
         return { ...p, 有效合同状态:contractSummary(p,db.day).有效合同状态 };
       });
   }
-  // 登录账号以集团人员号关联。旧版编辑过身份、没有关联凭证的独立账号保留原值，等待人工核实。
+  // 登录账号以OA编号关联。旧版编辑过身份、没有关联凭证的独立账号保留原值，等待人工核实。
   function accountRows(team = staff()) {
     const patches = read('rows.账号管理',{});
     const base = team.filter((p) => !p._id.startsWith('n')).map((p) => {
       const i = Number(p._id)-1, old = patches[p._id];
       const independent = old && !('_staff' in old) && (old.姓名 || old.手机号 || old.手机 || old.所属部门);
-      return { _id:p._id,_staff:independent ? '' : p.集团人员号,ID:p.ID,
+      return { _id:p._id,_staff:independent ? '' : p.OA编号,ID:p.ID,
         所属角色:i < 22 ? OA.cycle(OA.choices.角色,i) : '员工',
         状态:i < 22 && i % 9 === 1 ? '禁用' : '启用',_admin:false };
     });
-    return dataset('账号管理',base).all();
+    // 旧档案可能只有集团离职日期。只补齐该类停用，不把钉钉成员移出当成离职。
+    const departed=new Set(team.filter(p=>p.状态==='离职'&&!p._active).map(p=>p.OA编号));
+    return dataset('账号管理',base).all().map(a=>departed.has(a._staff)&&a.状态==='启用'
+      ? {...a,状态:'禁用',_left:true} : a);
   }
   // 只从组织的直属负责人反查负责组织。旧版协管、代理授权不作为负责人，也不扩展数据权限。
   const leader = (db, node) =>
@@ -701,7 +705,7 @@
   const personOptions = (db) =>
     staff(db)
       .filter((p) => p._active)
-      .map((p) => [p._id, p.姓名 + ' · ' + p.集团人员号 + ' · ' + p.部门]);
+      .map((p) => [p._id, p.姓名 + ' · ' + p.OA编号 + ' · ' + p.部门]);
   const options = (entries, name, selected = []) =>
     '<div class="picklist">' +
     entries

@@ -82,14 +82,14 @@
         ...common,
         cols: '序号 方案名称 ' + salaryParts + ' 更新时间 状态',
         groups: { 薪资标准结构: salaryParts },
-        rows: seed(3, (i) => ({ 方案名称: cycle(choices.薪酬方案, i), ...parts(i), 更新时间: date(-i), 状态: '启用' })),
+        rows:OA.policy.packs(),
         actions: { 新增: base, 修改: base },
       }),
       城市补贴基础包: () => ({
         ...common,
         store: '城市补贴基础包',
         cols: '序号 方案名称 补贴金额 状态',
-        rows: seed(3, (i) => ({ 方案名称: cycle('广州 深圳 杭州', i), 补贴金额: 200 + 100 * i, 状态: '启用' })),
+        rows:OA.policy.packs(true),
         actions: { 新增: cityAllowance, 修改: cityAllowance },
       }),
     });
@@ -100,7 +100,11 @@
       r ? '修改方案' : '新增方案',
       ['!方案名称','!缴纳公司:参保单位','!参保地区', '#个人社保部分', ...numFields(ins + ' 其他 个人住房公积金 企业社保部分')],
       r || {},
-      (v) => c.save(r, insurance({ ...v, 人数: r?.人数 || 0 })),
+      v=>{
+        if(c.data.some(x=>x._id!==r?._id&&x.方案名称===v.方案名称))return OA.org.problem('参保方案名称已存在');
+        if(r?.人数&&r.方案名称!==v.方案名称)return OA.org.problem('在用方案请保留名称，或新增另一套方案');
+        return c.save(r,insurance(v));
+      },
       { width: 860 }
     );
   }
@@ -109,23 +113,28 @@
     cols: '序号 方案名称 缴纳公司 参保地区 ' + ins + ' 其他 个人住房公积金 企业社保部分 合计 人数',
     groups: { 个人社保部分: ins + ' 其他' },
     ops: '修改 删除',
-    rows: seed(4, (i) =>
-      insurance({
-        ...OA.policy.insuranceDefaults()[i],
-        基本养老保险费: 360 + i * 10,
-        基本医疗保险费: 120,
-        失业保险费: 15,
-        其他: 0,
-        个人住房公积金: 300,
-        企业社保部分: 1280,
-        人数: 4 + i,
-      })
-    ),
+    rows: OA.policy.insuranceDefaults(),
+    all(){
+      const groups=new Map(),m=month();
+      for(const p of OA.org.staff()){
+        const s=OA.records.periods(p).find(x=>x.状态==='在职');
+        if(!s)continue;
+        const row=s.spell._insurance?.[s.id]||s.spell;
+        if(!row.社保方案 || row.社保起始缴纳月?.slice(0,7)>m || row.社保停止缴纳月 && row.社保停止缴纳月.slice(0,7)<m)continue;
+        if(!groups.has(row.社保方案))groups.set(row.社保方案,[]);
+        groups.get(row.社保方案).push(p);
+      }
+      return this.store.all().map(x=>{
+        const staff=groups.get(x.方案名称)||[];
+        return {...insurance(x),人数:staff.length,_staff:staff};
+      });
+    },
     cell: (r, k) => (k === '人数' ? action(r[k], 'link', '人员明细') : undefined),
     actions: {
       新增: social,
       修改: social,
-      人员明细: (r) => dialog('人员明细', table('姓名 部门 岗位', seed(r.人数, person)), null, { width: 860 }),
+      删除:(r,c)=>r.人数?OA.org.problem('仍有员工使用此方案，请先调整参保信息'):confirm('删除方案','确认删除该参保方案吗？',()=>c.save(r,null)),
+      人员明细: (r) => dialog('本月参保人员', table('OA编号 姓名 部门 岗位', r._staff), null, { width: 860 }),
     },
   }));
   const taxTypes = '工资薪金 劳务报酬 全年一次性奖金';
@@ -135,7 +144,7 @@
       .join(' ');
   const taxCalc = '全年应纳所得税额 税率 速算扣除数 全年应纳税额 全年已扣个税';
   const taxCols =
-    '序号 姓名 个税税期 算税类型 身份证 钉钉ID 部门 报税主体 本期收入 免税额 本期算税收入 减除费用 ' +
+    '序号 姓名 OA编号 个税税期 算税类型 身份证 钉钉ID 部门 报税主体 本期收入 免税额 本期算税收入 减除费用 ' +
     deductions +
     ' ' +
     extras +
@@ -156,9 +165,13 @@
     ['超过 960000 元', 45, 181920],
   ];
   function tax(r, c) {
+    const directory=OA.org.staff();
+    const label=p=>p.姓名+' · '+p.OA编号;
+    choices.报税员工=directory.map(label);
+    const current=directory.find(p=>p.OA编号===r?.OA编号);
     const specs = [
       '#基础',
-      '!成员姓名:@人员',
+      '!成员姓名:报税员工',
       '!报税主体:报税主体列表',
       '#收入',
       '!个税税期:month',
@@ -180,8 +193,13 @@
     edit(
       r ? '修改个税' : '个税补录',
       specs,
-      { 个税税期: month(), ...r, 成员姓名: r?.姓名 },
-      (v) => c.save(r, { ...person(Math.max(people.indexOf(v.成员姓名), 0)), ...v, 姓名: v.成员姓名 }),
+      { 个税税期: month(), ...r, 成员姓名: current?label(current):'' },
+      (v)=>{
+        const p=directory.find(x=>label(x)===v.成员姓名);
+        if(!p)return OA.org.problem('请选择员工');
+        if(c.data.some(x=>x._id!==r?._id && x.OA编号===p.OA编号 && x.个税税期===v.个税税期 && x.算税类型===v.算税类型 && x.报税主体===v.报税主体))return OA.org.problem('该员工本期已有同一申报公司的同类记录，请编辑原记录');
+        return c.save(r,{...v,OA编号:p.OA编号,姓名:p.姓名,部门:p.部门,钉钉ID:p.钉钉ID,身份证:p.身份证});
+      },
       { width: 860, ok: '保存' }
     );
   }
@@ -271,20 +289,7 @@
       },
     });
   }
-  const taxRows = () =>
-    seed(12, (i) => ({
-      ...Object.fromEntries(split(taxCols).map((k) => [k, 0])),
-      ...person(i),
-      报税主体: '贝颜',
-      个税税期: month(),
-      算税类型: '工资薪金',
-      本期收入: 6500 + 100 * i,
-      本期算税收入: 6500 + 100 * i,
-      减除费用: 5000,
-      基本养老保险费: 360,
-      住房公积金: 300,
-      本期应扣个税: 25.2 + i * 3,
-    }));
+  const taxRows=()=>OA.policy.taxSeeds().map(x=>({...Object.fromEntries(split(taxCols).map(k=>[k,0])),...x}));
   handlers.个税 = () =>
     views('个税', {
       个税计算: () => {
@@ -292,7 +297,7 @@
           .all()
           .map((x) => x.公司名称);
         return {
-          filters: '所属税期:month 报税主体:报税主体列表 姓名 身份证 部门:@部门 算税类型:' + taxTypes.replaceAll(' ', '|'),
+          filters: '个税税期:month 报税主体:报税主体列表 姓名 身份证 部门:@部门 算税类型:' + taxTypes.replaceAll(' ', '|'),
           search: '查看',
           tools: '税率表 个税补录 批量导入',
           cols: taxCols,
@@ -308,6 +313,22 @@
           ops: '编辑',
           rows: taxRows(),
           actions: {
+            批量导入:(_,c)=>OA.importRows('导入个人所得税',c,{
+              cols:split('OA编号 个税税期 算税类型 报税主体 本期应扣个税'),
+              optionalCols:split(taxCols).filter(k=>!['序号','OA编号','个税税期','算税类型','报税主体','本期应扣个税'].includes(k)),
+              commit:rows=>{
+                const key=x=>JSON.stringify([x.OA编号,x.个税税期,x.算税类型,x.报税主体]);
+                const known=new Set(c.data.map(key)),staff=OA.org.staff();
+                for(const r of rows){
+                  const p=staff.find(x=>x.OA编号===r.OA编号);
+                  if(!p||!/^\d{4}-(0[1-9]|1[0-2])$/.test(r.个税税期)||!split(taxTypes).includes(r.算税类型)||
+                    !r.报税主体||!/^\d+(\.\d{1,2})?$/.test(r.本期应扣个税))return OA.org.problem('请检查OA编号、税期、类型、报税主体及应扣金额');
+                  if(known.has(key(r)))return OA.org.problem(r.OA编号+' 本期已有同一申报公司的同类记录');
+                  known.add(key(r));Object.assign(r,{姓名:p.姓名,部门:p.部门,钉钉ID:p.钉钉ID,身份证:p.身份证});
+                }
+                return c.update(rows,r=>r,'已导入 '+rows.length+' 条个税记录');
+              }
+            }),
             个税补录: tax,
             编辑: tax,
             税率表: () =>
@@ -473,7 +494,7 @@
       const i=Number.isInteger(+person._id)?+person._id-1:index;
       const r=payroll(i),profile=staff[person._id] || {};
       Object.assign(r,profileFields(i,profile,required),{_id:person._id.startsWith('n')?'staff-'+person._id:person._id,
-        _staff:person._id,集团人员号:person.集团人员号,姓名:person.姓名,岗位:person.岗位,职位:person.岗位,部门:person.部门,
+        _staff:person._id,OA编号:person.OA编号,姓名:person.姓名,岗位:person.岗位,职位:person.岗位,部门:person.部门,
         钉钉ID:person.钉钉ID,钉钉id:person.钉钉ID,状态:person.状态,职级:person.岗位级别 || '不分级'});
       const plan=OA.policy.best(plans,person,date(),db);
       r.薪酬方案 = plan?.方案名称 || '';
@@ -540,51 +561,34 @@
     views(
       '薪酬方案',
       {
-        算薪员工: () => ({
+        方案适用员工: () => ({
           tools: '刷新',
           cols: '序号 姓名 手机 状态 部门 职位 入职时间 转正时间 离职时间 薪资标准 薪酬方案',
-          ops: '重新计算',
-          rows: payrollRows(),
-          actions: { 重新计算: recalc },
-          cell: (r, k) => (k === '薪资标准' ? action(r[k], 'link', '详情') : undefined),
+          ops:'查看月结',
+          all:()=>{
+            const people=new Map(OA.org.staff().map(p=>[p._id,p]));
+            return payrollRows().map(r=>{
+              const p=people.get(r._staff);
+              const periods=OA.records.periods(p),now=OA.org.now(),s=OA.records.at(periods,now);
+              const band=s&&OA.records.at(OA.records.salaryBands(p,periods,s),now);
+              return {...r,薪资标准:band?.rate??'待定薪'};
+            });
+          },
+          actions:{查看月结:r=>navigate('薪酬核算',{month:month(),keyword:r.OA编号})},
+
         }),
         薪酬方案: () => ({
           store: '薪酬方案配置',
           rows: planRows(),
           tools: '新增 刷新',
-          cols: '序号 方案名称 考勤计薪规则 适用范围 有效期 状态 核算进度 核算时间',cell:OA.policy.cell,all:OA.policy.plans,
+          cols: '序号 方案名称 考勤计薪规则 适用范围 有效期 状态',cell:OA.policy.cell,all:OA.policy.plans,
           ops: '工资核算 修改 版本记录 导出',
           switches: '状态',
           actions: {
             版本记录:OA.policy.history,新增: openPlan,
             修改: openPlan,
-            工资核算: (r, c) =>
-              confirm('工资核算', '为“' + r.方案名称 + '”生成本地核算记录吗？', () => {
-                if (r.状态 !== '启用') {
-                  toast('请先启用方案', true);
-                  return false;
-                }
-                const rows = payrollRows().filter((x) => x.薪酬方案 === r.方案名称);
-                if (!rows.length) {
-                  toast('该范围内没有算薪员工', true);
-                  return false;
-                }
-                if (
-                  !dataset('工资记录', []).change(rows, (x) => ({
-                    最近计算时间: date(),
-                    计算完成: '是',
-                    薪酬方案: x.薪酬方案,
-                  }))
-                )
-                  return false;
-                return c.save(r, { 核算进度: '已完成', 核算时间: date() });
-              }),
-            导出: (r) =>
-              download(
-                r.方案名称,
-                split('姓名 部门 薪酬方案 薪资标准 实发工资'),
-                payrollRows().filter((x) => x.薪酬方案 === r.方案名称)
-              ),
+            工资核算:r=>navigate('薪酬核算',{plan:r.方案名称,month:month()}),
+            导出:r=>download(r.方案名称,split('OA编号 姓名 部门 薪酬方案 薪资标准'),payrollRows().filter(x=>x.薪酬方案===r.方案名称)),
           },
         }),
         薪酬项目: () => ({
@@ -594,15 +598,16 @@
           rows: itemRows(),
         }),
       },
-      OA.params?.get('tab')
+      OA.params?.get('tab') || '薪酬方案'
     );
   handlers.薪酬核算 = () => {
     let period = month(-1),
       tab = '月度结算';
-    const tabs = '月度结算 跨期调整 薪资试算 试算浮动数据', state = {};
+    const tabs = '月度结算 浮动数据 跨期调整 薪资试算 试算浮动数据', state = {};
     const switchTab = (n) => { tab = n; render(); };
     const render = () => {
       page.onclick = page.onchange = page.onsubmit = null;
+      if(tab==='浮动数据')return OA.payFlow.floating(tabs,switchTab,state);
       if (tab === '月度结算' || tab === '跨期调整') return OA.settlementUI.list(tab,tabs,switchTab,undefined,state);
       const generated = read('calculated.' + period, false);
       const rows = dataset('工资记录', payrollRows())
@@ -746,9 +751,12 @@
     const selected = r ? [r] : c.selected;
     if (!selected.length) return toast('请先勾选员工', true);
     const type = b.dataset.act.replace('批量', '');
+    const bills=OA.settlement.load().bills;
+    if(selected.some(x=>bills['JS-'+month(x._month==='上月'?-1:0).replace('-','')+'-'+x.OA编号]?.closed))return OA.org.problem('已封账人员请通过跨期调整处理');
     confirm(type + '算薪员工', '确定' + type + '所选的 ' + selected.length + ' 名员工吗？', () =>
       c.update(selected, {
-        _type: type === '移除' ? '移除员工' : type === '恢复' ? '新增员工' : '算薪员工',
+        _revision:OA.org.id(),
+        _type: type === '移除' ? '移除员工' : '算薪员工',
         [type + '时间']: date(),
         操作人: people[0],
       })
@@ -788,11 +796,11 @@
       (c.tab === '待确认' ? '' : c.tab === '已确认' ? '确认时间:range ' : '移除时间:range ') +
       '入职时间:range 离职时间:range 考勤统计时间:range 部门:@部门 在职状态 关键字 考勤天数:number 旷工天数:number',
     search: '查看',
-    tools: (c) => (c.tab === '待确认' ? '批量确认 批量移除' : ''),
+    tools: c => (c.tab==='待确认'?'批量确认 批量移除':c.tab==='已移除'?'批量恢复':'批量移除')+' 进入核算',
     multi: true,
     filter: (r, c) => r._month + r._type === c.metric,
     cols: (c) =>
-      '序号 集团人员号 姓名 手机 状态 部门 职位 任职段数 ' +
+      '序号 OA编号 姓名 手机 状态 部门 职位 任职段数 ' +
       (c.tab === '待确认' ? '薪资标准 ' : '') +
       '入职时间 离职时间 考勤天数 旷工天数' +
       (c.tab === '待确认' ? '' : c.tab === '已确认' ? ' 确认时间 操作人' : ' 移除时间 操作人'),
@@ -804,19 +812,21 @@
       return OA.org.staff().flatMap(p=>{
         const records=OA.records.periods(p).filter(x=>x.from<until && (!x.to || x.to>from));
         if(!records.length) return [];
+        records.sort((a,b)=>a.from.localeCompare(b.from));
         const last=records.at(-1), amount=OA.records.salaryBands(p,OA.records.periods(p),last).at(-1)?.rate;
-        const id='pay-'+m+'-'+p._id;
+        const id=OA.wageInputs.payrollKey(m,p._id);
         const work=daily.filter(r=>r._staff===p._id && r.月份===m);
         const jobs=records.flatMap(x=>x.jobs.filter((j,i,list)=>j.生效时间.replace(' ','T')<until &&
           (!list[i+1] || list[i+1].生效时间.replace(' ','T')>from)));
-        return [{_id:id,_month:label,_type:records[0].from>=from?'新增员工':'算薪员工',
-          姓名:p.姓名,集团人员号:p.集团人员号,状态:p.状态,手机:p.手机号,部门:[...new Set(jobs.map(j=>j.部门))].join('、'),
+        return [{_id:id,_month:label,_type:OA.wageInputs.eligibility(p,m,records,{}),
+          姓名:p.姓名,OA编号:p.OA编号,状态:p.状态,手机:p.手机号,部门:[...new Set(jobs.map(j=>j.部门))].join('、'),
           考勤天数:work.filter(r=>r['工作时长(分钟)']>0).length,旷工天数:work.reduce((s,r)=>s+r['旷工(天)'],0),
           任职段数:records.length,职位:jobs.at(-1)?.岗位 || last.岗位,薪资标准:amount ?? '待定薪',入职时间:p.入职时间,离职时间:p.离职时间}];
       });
       });
     })(),
     actions: {
+      进入核算:(_,c)=>navigate('薪酬核算',{month:month(c.metric.startsWith('上月')?-1:0)}),
       恢复: batchConfirm,
       批量恢复: batchConfirm,
       确认: batchConfirm,
@@ -848,17 +858,17 @@
       actions:{新增规则:ruleEdit,编辑:ruleEdit,版本记录:OA.policy.history}}),
     异动记录:()=>({
     store:'薪资异动审批',
-    filters:'关键词:text:姓名、人员号 异动月份:month 部门:@部门 岗位 异动类型:主动调薪|岗位变更|薪资级别变更|部门调动|薪酬方案调整|历史薪资更正',alias:{关键词:r=>[r.名字,r.集团人员号].join(' '),岗位:'职位'},
+    filters:'关键词:text:姓名、OA编号 异动月份:month 部门:@部门 岗位 异动类型:主动调薪|岗位变更|薪资级别变更|部门调动|薪酬方案调整|历史薪资更正',alias:{关键词:r=>[r.名字,r.OA编号].join(' '),岗位:'职位'},
     search: '查询',
     states: '待确认 已通过 全部',
     stateKey: '确认状态',
     tools: '批量确认',
     multi: true,
-    cols:'名字 集团人员号 部门 职位 任职编号 异动类型 生效日期 异动前月薪 异动后月薪 异动金额 异动理由 审批人 确认状态 确认人 确认理由',
+    cols:'名字 OA编号 部门 职位 任职编号 异动类型 生效日期 异动前月薪 异动后月薪 异动金额 异动理由 审批人 确认状态 确认人 确认理由',
     label:k=>k==='名字'?'姓名':k,
     rows: seed(13, (i) => ({
       ...person(i),
-      集团人员号:'P'+(1001+i),异动类型:'岗位变更',生效日期:month()+'-01',审批人:people[0],
+      OA编号:'P'+(1001+i),异动类型:'岗位变更',生效日期:month()+'-01',审批人:people[0],
       异动前月薪:6100+i*100,异动后月薪:6600+i*100,
       上月月份: month(-1),
       '上月底薪(上月薪资合计)': 6100 + i * 100,

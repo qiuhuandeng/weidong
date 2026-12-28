@@ -11,7 +11,7 @@
   function historical() {
     const e=O.events().find((x)=>x.id==='ORG-001');
     const db=O.snapshot(e.at),members=O.staff(db).filter((p)=>p._active && O.within(db,db.nodes[p._node],e.node))
-      .map((p)=>({person:p._id,number:p.集团人员号,name:p.姓名,job:p.岗位,dept:p.部门,from:{co:'B'},to:{co:'A'}}));
+      .map((p)=>({person:p._id,number:p.OA编号,name:p.姓名,job:p.岗位,dept:p.部门,from:{co:'B'},to:{co:'A'}}));
     return {id:e.id,name:e.label,store:e.node,at:e.at,event:e,why:e.reason,stage:'已完成',members,visitors:[],
       from:{name:'广州二区',corp:'半角'},to:{name:'广州一区',corp:'贝颜'},log:[]};
   }
@@ -41,13 +41,13 @@
     const db=O.snapshot(b.at);
     root.insertAdjacentHTML('beforeend','<div class="tools employee-query"><h3>迁移员工 · 已选 '+
       people.filter(m=>!m.excluded).length+' / '+people.length+' 人</h3>'+
-      '<input type="search" aria-label="搜索员工" placeholder="姓名、人员号或部门" value="'+esc(view.keyword || '')+'"></div>'+
+      '<input type="search" aria-label="搜索员工" placeholder="姓名、OA编号或部门" value="'+esc(view.keyword || '')+'"></div>'+
       '<div class="move-grid" data-move-preview></div>');
     const grid=$('[data-move-preview]',root), search=$('input[type=search]',root);
     const redraw=()=>{view.scroll=$('.grid',grid)?.scrollTop; refresh();};
     function draw() {
       const list=people.filter(m=>[m.name,m.number,m.dept].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()));
-      const cols='随迁 员工姓名 人员号 所属部门 岗位 新主体状态'+(people.some(m=>m.excluded)?' 留任部门':'');
+      const cols='随迁 员工姓名 OA编号 所属部门 岗位 新主体状态'+(people.some(m=>m.excluded)?' 留任部门':'');
       grid.innerHTML=table(cols,list,(m,k,i)=>{
         if (k==='随迁') return '<input type="checkbox" aria-label="随迁 '+esc(m.name)+'" data-move="'+i+'" '+(m.excluded?'':'checked')+'>';
         if (k==='留任部门') {
@@ -57,7 +57,7 @@
             options.map(([id,name])=>'<option value="'+esc(id)+'" '+(stays[m.person]===id?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select>';
         }
         if (k==='新主体状态') return m.excluded?'不随迁':m.input?.member.uid?'已加入':'待推送';
-        return esc(({员工姓名:m.name,人员号:m.number,所属部门:m.dept,岗位:m.job})[k]);
+        return esc(({员工姓名:m.name,OA编号:m.number,所属部门:m.dept,岗位:m.job})[k]);
       });
       grid.onchange=e=>{
         const d=e.target.dataset;
@@ -79,7 +79,7 @@
     if (orders.length) OA.transferChecks.roster(root,orders,view,refresh);
     else {
       const rows=b.members.filter(changesCompany);
-      if (rows.length) root.insertAdjacentHTML('beforeend',table('姓名 人员号 部门',rows,(m,k)=>esc(({姓名:m.name,人员号:m.number,部门:m.dept})[k])));
+      if (rows.length) root.insertAdjacentHTML('beforeend',table('姓名 OA编号 部门',rows,(m,k)=>esc(({姓名:m.name,OA编号:m.number,部门:m.dept})[k])));
     }
   }
   function preview(f,change,error='',refresh) {

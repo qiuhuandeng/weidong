@@ -97,7 +97,7 @@
     const name = undo ? '撤销核对' : '确认核对';
     const predicted = (choice) => r._slots.filter((s) => !s.invalid && (!s.overlaps.length || s.id === choice))
       .reduce((v,s) => v+s.minutes,0);
-    dialog(name,info({ 员工:r.姓名 + ' · ' + r.集团人员号, 考勤日:r.日期 }) +
+    dialog(name,info({ 员工:r.姓名 + ' · ' + r.OA编号, 考勤日:r.日期 }) +
       (undo ? note('撤销后需重新核对。未核班段暂停计薪，原始卡和核对历史保留。') :
         note(hint(r)) + (options.length ? O.form(O.select('有效班段',options)) : '') +
         '<p class="note" data-minutes aria-live="polite"></p>') +
@@ -136,7 +136,7 @@
         if (!r) { main.innerHTML = note('数据已变化，请关闭后重新查看。'); return; }
         const rev = r._review, message = scoped && !readOnly && r.未核班段 ?
           '待核原因　'+r.核对原因+'。请点击「查看全天」核对所有班段。' : hint(r,readOnly || scoped);
-        main.innerHTML = '<div class="tools"><h3 class="push">'+esc(r.姓名+' · '+r.集团人员号+'　'+r.日期)+
+        main.innerHTML = '<div class="tools"><h3 class="push">'+esc(r.姓名+' · '+r.OA编号+'　'+r.日期)+
           '</h3>'+status(r.核对状态)+'<strong>可计薪 '+r['可计薪(分钟)']+' 分钟</strong></div>'+
           '<div class="time-facts"><span>上班首卡</span>'+punchDisplay(r.上班打卡时间,r.上班来源)+
           '<span>下班末卡</span>'+punchDisplay(r.下班打卡时间,r.下班来源)+

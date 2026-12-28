@@ -122,3 +122,10 @@
   .acc-scope { --label:65px }
   .acc-find input { flex:1; min-width:90px }
 }
+
+/* 账号模板沿用 OA 的单列表单，预览与实际开通入口分开。 */
+.acc-template .form { --label:88px }
+.acc-template .check + .check { margin-left:18px }
+.acc-template section + section { border-top:1px solid var(--line); margin-top:20px; padding-top:20px }
+.acc-template .acc-preview { background:#f6f8fb; padding:16px; border-radius:5px }
+.acc-template .acc-preview p { margin:0; line-height:1.85; overflow-wrap:anywhere }

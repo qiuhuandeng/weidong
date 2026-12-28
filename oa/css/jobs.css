@@ -1,9 +1,12 @@
+.job-levels.field { align-items: flex-start; }
+.job-levels > .label { line-height: 32px; }
+.job-levels [data-levels] { flex: 0 0 100%; display: grid; gap: 8px; }
+.job-levels [data-levels]:empty { display: none; }
+.job-levels > .control { min-height: 32px; }
 .dbody .job-heading h3 { margin: 0 auto 0 0; }
 .dbody .job-heading.toolbar { padding-inline: 0; margin-top: 8px; }
 .job-rates .grid td input[type=number] { width: 84px; }
-.job-rates .grid td input[data-grade] { width: 96px; }
-.job-rates table:has(tbody tr:only-child) tr > :last-child { display: none; }
-.job-rates + [data-add-grade] { margin-top: 12px; }
+.job-rates .grid td:first-child { min-width: 84px; max-width: 160px; white-space: normal; overflow-wrap: anywhere; }
 .job-rates strong { color: var(--blue); }
 
 [data-plans] table { table-layout: fixed; min-width: 700px; font-variant-numeric: tabular-nums; }

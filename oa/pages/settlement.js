@@ -18,23 +18,21 @@
     (!cost || (x.period === cost.period && x.path === cost.path)));
   const wage = (b, value, format = money, cost) => needsRate(b,cost) ? '待定薪' : format(value);
   const costs = (b) => b.costs.map((s) => ({
-    薪期:b.month, 集团人员号:b.number, 姓名:b.name, 结算单号:b.id, 任职编号:s.period, 钉钉主体:s.corp, 成本组织:s.path,
-    固定工资:wage(b,s.fixed,money,s), 考勤津贴:money(s.allowance), 绩效提成:money(s.commission), 跨期调整:money(s.correction), 分摊合计:wage(b,s.total,money,s),
+    薪期:b.month, OA编号:b.number, 姓名:b.name, 结算单号:b.id, 任职编号:s.period, 钉钉主体:s.corp, 成本组织:s.path,
+    固定工资:wage(b,s.fixed,money,s), 考勤津贴:money(s.allowance),奖扣及浮动:money(s.variable||0), 绩效提成:money(s.commission), 跨期调整:money(s.correction), 分摊合计:wage(b,s.total,money,s),
   }));
-  const adjustRow = (a) => ({ _id:a.id, 调整单号:a.id, 姓名:a.name, 集团人员号:a.number, 凭证编号:a.ref, 调整类型:a.kind,
+  const adjustRow = (a) => ({ _id:a.id, 调整单号:a.id, 姓名:a.name, OA编号:a.number, 凭证编号:a.ref, 调整类型:a.kind,
     原薪期:a.sourceMonth, 处理月份:a.month, 归属部门:a.store, 调整金额:money(a.amount), 审核状态:a.stage, 原结算单:a.origin });
   const actions = (v) => {
     if (v.frozen) return ['发起调整'];
-    if (v.stage === '已核对') return ['撤回核对','确认封账'];
-    return v.stage === '待处理' ? [] : ['确认核对'];
+    return v.stage==='待封账'?['确认封账']:[];
   };
   function confirmBills(views, action, ctx) {
     if (!views.length) return O.problem('请先勾选结算单');
     const invalid = views.find((v) => !actions(v).includes(action));
     if (invalid) return O.problem(invalid.b.name + ' · ' + invalid.stage + '，请检查所选结算单');
     const subject = views.length === 1 ? views[0].b.name : views.length + ' 人';
-    const tip = { 确认核对:'核对后如有数据变化，须重新核对。', 撤回核对:'撤回后可重新核对。',
-      确认封账:'封账后原单锁定，后续差额通过跨期调整处理。', 模拟发放:'仅在本机记录一次应发回执，不发生真实付款。' };
+    const tip = { 确认封账:'封账后原单锁定，后续差额通过跨期调整处理。' };
     OA.confirm(action,views[0].b.month + '　' + subject + '　应发合计 ' +
       yuan(views.reduce((n,v) => n + v.b.total,0)) + '。' + tip[action],() => {
       if (!S.update(views,action)) return false;
@@ -135,22 +133,24 @@
     if (tab === '结算明细') {
       return info({ 固定工资:wage(b,b.fixed,yuan), 考勤津贴:yuan(b.allowance), 绩效提成:yuan(b.commission),
         跨期调整:yuan(b.correction), 工资小计:wage(b,b.pay,yuan), 绩效小计:yuan(b.perf), 发放方:b.payer + '（演示）',
-        模拟回执:saved?.receipt ? saved.receipt.id + ' · ' + fmt(saved.receipt.at) : saved?.transfers?.length?'部分发放':'未模拟发放' }) +
+        奖扣及浮动:money(b.variable||0),个人扣款:money(b.deduct||0),实发合计:wage(b,b.net??b.total,yuan),发放回执:saved?.receipt ? saved.receipt.id + ' · ' + fmt(saved.receipt.at) : paymentState(saved) }) +
         '<h3>固定工资分段</h3>' +
         table('生效时间 截止时间 任职部门 薪酬方案 计薪规则 发放公司 钉钉主体 月薪标准 标准来源 分段金额',b.parts.map((x) => ({
           生效时间:fmt(x.start), 截止时间:fmt(x.end), 任职部门:x.store,薪酬方案:x.plan,计薪规则:x.rule,发放公司:x.payer, 钉钉主体:x.corp, 月薪标准:x.rate===null?'—':money(x.rate),
           标准来源:x.source, 分段金额:x.rate===null?'待核对':money(x.amount),
         }))) + note('按当月任职有效时长折算，截止时刻不重复计入。多次任职共用一张月结单，离职空档不计薪。') +
-        note('工资小计含固定工资、考勤津贴、补发及考勤补差。绩效小计含销售、服务提成及退款冲回。这里仅演示应发，不计算税费或社保。') +
+        '<h3>奖扣、浮动与个人扣款</h3>'+table('任职编号 业务日期 项目 金额 依据',[...(b.extras||[]),...(b.deductions||[]).map(x=>({...x,amount:-x.amount}))].map(x=>({
+            任职编号:x.period,业务日期:x.at.slice(0,10),项目:x.item,金额:money(x.amount),依据:x.source
+          })))+note('实发合计为底薪和绩效应发之和，减去个人社保、公积金和已登记的工资薪金个税。无记录的项目按零演示。') +
         (b.batches ? '<div class="tools">关联组织迁移单　' + b.batches.split('、').map((id) => link(id,'组织调整',id)).join('') + '</div>' : '');
     }
     if (tab === '考勤依据') {
       const work = frozen && changed ? [...b.work, ...live.work.filter((x) => !b.work.some((s) => s.id === x.id))] : b.work;
-      return note('核准 ' + b.minutes + ' 分钟，演示津贴每分钟 0.10 元。跨主体打卡按同一班段计一次，跨任职班段仅拆分成本。') +
-        table('考勤日 班段 上班卡 下班卡 服务组织 核对状态 计薪分钟 津贴金额 最新分钟 操作',work.map((s) => ({
+      return note('核准 ' + b.minutes + ' 分钟，按起班时的计薪规则计算津贴。跨主体打卡按同一班段计一次，跨任职班段仅拆分成本。') +
+        table('考勤日 班段 上班卡 下班卡 服务组织 核对状态 计薪分钟 每分钟津贴 津贴金额 最新分钟 操作',work.map((s) => ({
           考勤日:s.day, 班段:s.slot, 上班卡:s.first, 下班卡:s.last, 服务组织:s.store,
           核对状态:b.work.includes(s) ? s.state : '封账后新增',
-          计薪分钟:b.work.includes(s) ? s.minutes : 0, 津贴金额:money(b.work.includes(s) ? s.amount : 0),
+          每分钟津贴:money(s.minuteRate??10),计薪分钟:b.work.includes(s) ? s.minutes : 0, 津贴金额:money(b.work.includes(s) ? s.amount : 0),
           最新分钟:live.work.find((a) => a.id === s.id)?.minutes ?? '已排除',
         })),(r,k) => k === '操作' ? link('归集明细','考勤',r.考勤日) : esc(r[k] ?? '—')) +
         (frozen ? note('计薪分钟取封账快照。最新分钟及归集明细展示当前考勤依据。') : '');
@@ -163,7 +163,7 @@
       '<h3>本期退款冲回</h3>' + adjustmentTable(S.load().adjustments.filter((x) => x.target === b.id &&
         x.kind === '退款冲回' && x.stage === '已入账'));
     if (tab === '成本分摊') return note(needsRate(b) ? '补齐薪资标准后核对分摊合计。' : '应发 ' + yuan(b.total) + '　成本合计 ' + yuan(sum(b.costs,'total')) + '　差额 ' + yuan(b.diff)) +
-      table('任职编号 钉钉主体 成本组织 固定工资 考勤津贴 绩效提成 跨期调整 分摊合计',costs(b)) +
+      table('任职编号 钉钉主体 成本组织 固定工资 考勤津贴 奖扣及浮动 绩效提成 跨期调整 分摊合计',costs(b)) +
       note('固定工资按任职时长，津贴按实际服务时段，提成按成交或履约时的组织分摊。调整沿用原业务归属。');
     if (tab === '跨期调整') return note('只有处理月份与本单薪期相同、审核状态为已入账的记录才计入本单。三类调整均需审核。') +
       adjustmentTable(S.load().adjustments.filter((a) => a.origin === b.id || a.target === b.id));
@@ -235,19 +235,22 @@
     } });
   }
 
+  function paymentState(saved){
+    return saved?.receipt?'已发放':saved?.pending?.length?'发放中':saved?.transfers?.some(x=>x.amount>0)?'部分发放':'未发放';
+  }
   function row(v) {
     const b = v.b;
-    return { _id:b.id, _view:v, 薪期:b.month, 结算单号:b.id, 姓名:b.name, 集团人员号:b.number,
+    return { _id:b.id, _view:v, 薪期:b.month, 结算单号:b.id, 姓名:b.name, OA编号:b.number,
       任职段数:new Set(b.parts.map((s) => s.period)).size, 计薪分钟:b.minutes, 固定工资:wage(b,b.fixed), 考勤津贴:money(b.allowance),
       绩效提成:money(b.commission), 跨期调整:money(b.correction), 工资小计:wage(b,b.pay), 绩效小计:money(b.perf),
-      应发合计:wage(b,b.total), 结算状态:v.stage, 组织迁移单号:b.batches,
-      模拟发放:v.saved?.receipt ? '已记录' : v.saved?.transfers?.length?'部分发放':'未记录', 核对提示:v.changed && v.frozen ? '封账后有变化' : b.issues.join('，') };
+      奖扣及浮动:money(b.variable||0),个人扣款:money(b.deduct||0),实发合计:wage(b,b.net??b.total),应发合计:wage(b,b.total), 结算状态:v.stage, 组织迁移单号:b.batches,
+      发放状态:paymentState(v.saved), 核对提示:v.changed && v.frozen ? '封账后有变化' : b.issues.join('，') };
   }
-  const columns = '序号 姓名 集团人员号 成本组织 结算状态 任职段数 计薪分钟 固定工资 考勤津贴 绩效提成 跨期调整 应发合计 模拟发放 核对提示';
+  const columns = '序号 姓名 OA编号 成本组织 结算状态 任职段数 固定工资 考勤津贴 奖扣及浮动 绩效提成 跨期调整 应发合计 个人扣款 实发合计 发放状态 核对提示';
   function exportRows(c, split) {
     const data = c.selected.length ? c.selected : c.filtered;
     if (!data.length) return O.problem('没有可导出的结算数据');
-    const cols = split ? '序号 薪期 集团人员号 姓名 结算单号 任职编号 钉钉主体 成本组织 固定工资 考勤津贴 绩效提成 跨期调整 分摊合计' :
+    const cols = split ? '序号 薪期 OA编号 姓名 结算单号 任职编号 钉钉主体 成本组织 固定工资 考勤津贴 奖扣及浮动 绩效提成 跨期调整 分摊合计' :
       columns + ' 薪期 结算单号 组织迁移单号 工资小计 绩效小计';
     const records = split ? data.flatMap((r) => costs(r._view.b)) : data;
     if (!records.length) return O.problem('没有可导出的成本明细');
@@ -259,27 +262,26 @@
       cell:(r,k) => k === '姓名' ? OA.action(r.姓名,'link','详情') : undefined };
     if (tab === '跨期调整') return OA.list(tab,{
       ...shared, all:() => S.load().adjustments.map(adjustRow),
-      filters:'处理月份:month 审核状态:待审核|已入账|已驳回|已撤销 关键词:text:姓名、人员号、凭证或调整单号',
-      alias:{ 关键词:(r) => [r.姓名,r.集团人员号,r.凭证编号,r.调整单号,r.原结算单].join(' ') },
-      cols:'序号 姓名 集团人员号 调整类型 凭证编号 原薪期 处理月份 调整金额 审核状态 调整单号',
+      filters:'处理月份:month 审核状态:待审核|已入账|已驳回|已撤销 关键词:text:姓名、OA编号、凭证或调整单号',
+      alias:{ 关键词:(r) => [r.姓名,r.OA编号,r.凭证编号,r.调整单号,r.原结算单].join(' ') },
+      cols:'序号 姓名 OA编号 调整类型 凭证编号 原薪期 处理月份 调整金额 审核状态 调整单号',
       tools:'发起调整', hint:'<span class="note push">原结算单封账后，可在后续月份冲回或补发</span>',
       ops:(r) => r.审核状态 === '待审核' ? '详情 审核通过 驳回' : '详情',
       actions:{ 发起调整:chooseBill, 详情:(r) => adjustment(r._id), 审核通过:(r) => decide(r,'审核通过'), 驳回:(r) => decide(r,'驳回') },
     });
     const setMonth = (c,m) => { c.q = { 薪期:m }; c.reset(); toast('已显示 ' + m + ' 月度结算'); };
-    const verify = (r,c) => confirmBills((r ? [r] : c.selected).map((x) => x._view),'确认核对',c);
     const freeze = (r,c) => confirmBills((r ? [r] : c.selected).map((x) => x._view),'确认封账',c);
     const perf = focus === '绩效来源';
     const batch=!focus && O.batches().find(b=>b.id===OA.params.get('migration') && b.event);
     let initial = batch?{薪期:OA.params.get('month') || batch.at.slice(0,7),关键词:batch.id}:state.query;
     return OA.list('月度结算',{
       ...shared, multi:!focus,
-      cell:(r,k) => k === '集团人员号' ? OA.action(r[k],'link','查看档案') :
+      cell:(r,k) => k === 'OA编号' ? OA.action(r[k],'link','查看档案') :
         k==='成本组织'?'<span title="'+esc(r.成本组织)+'">'+esc([...new Set(r._view.b.costs.map(x=>x.path?.split(' / ').at(-1)))].join('、'))+'</span>':
         k === '关联订单' && r._orders.length === 1 ? OA.action(r.关联订单,'link','订单追溯') : shared.cell(r,k),
-      filters:'薪期:month 部门:@部门 结算状态:待处理|待核对|已核对|待重核|已封账 关键词:text:姓名、人员号、订单号或单号',
-      alias:{ 部门:r=>r.成本组织,关键词:(r) => [r.姓名,r.集团人员号,r.结算单号,r.组织迁移单号,r.关联订单].join(' ') },
-      defaults:{ 薪期:S.demoMonth },
+      filters:'薪期:month 部门:@部门 薪酬方案:text 结算状态:待处理|待确认|待重核|待员工核对|待封账|已封账 关键词:text:姓名、OA编号、订单号或单号',
+      alias:{ 部门:r=>r.成本组织,关键词:(r) => [r.姓名,r.OA编号,r.结算单号,r.组织迁移单号,r.关联订单].join(' ') },
+      defaults:{薪期:state.floating||OA.params.get('month')||S.demoMonth,关键词:OA.params.get('keyword')||'',薪酬方案:OA.params.get('plan')||''},
       all() {
         if (initial) { this.q = initial; initial = null; }
         this.q.薪期 ||= S.demoMonth;
@@ -292,12 +294,12 @@
             const source = db.bills[a.origin]?.snapshot?.orders.find(x => x.id === a.line);
             if (source) orders.add(source.order);
           }
-          return { ...row(v),成本组织:[...new Set(v.b.costs.map(x=>x.path))].join('、'),_orders:[...orders], 关联订单:[...orders].join('、') || '—' };
+          return { ...row(v),薪酬方案:[...new Set(v.b.parts.map(x=>x.plan))].join('、'),成本组织:[...new Set(v.b.costs.map(x=>x.path))].join('、'),_orders:[...orders], 关联订单:[...orders].join('、') || '—' };
         });
       },
-      cols:focus ? '序号 姓名 集团人员号 薪期 成本组织 结算状态 任职段数 ' +
-        (perf ? '关联订单 绩效提成 绩效小计 工资小计' : '固定工资 考勤津贴 工资小计 绩效小计') + ' 应发合计 模拟发放' : columns,
-      tools:(focus ? '' : '批量核对 批量封账 ') + '调整示例月 本月 导出结算 导出成本分摊',
+      cols:focus ? '序号 姓名 OA编号 薪期 成本组织 结算状态 任职段数 ' +
+        (perf ? '关联订单 绩效提成 绩效小计 工资小计' : '固定工资 考勤津贴 工资小计 绩效小计') + ' 应发合计 发放状态' : columns,
+      tools:(focus ? '' : '重新计算 查看工资单 批量封账 ') + '调整示例月 本月 导出结算 导出成本分摊',
       plain:!!focus,
       hint:(c) => '<span class="note push">' + (focus ? '只读 · 核对和封账请到薪酬核算　' : '') + esc(c.q.薪期) + '　' + c.filtered.length + ' 人　' +
         (!perf && c.filtered.some(r => needsRate(r._view.b)) ? '补齐薪资标准后汇总应发金额' :
@@ -305,7 +307,7 @@
       ops:(r) => {
         const v = r._view;
         if (focus) return '详情';
-        return '详情 ' + (v.frozen ? '发起调整' : v.stage === '待处理' ? '查看原因' : v.stage === '已核对' ? '确认封账' : '确认核对');
+        return '详情 ' + (v.frozen ? '发起调整' : v.stage === '待处理' ? '查看原因' : v.stage==='待封账'?'确认封账':v.stage==='待员工核对'?'工资核对':'查看工资单');
       },
       actions:{
         订单追溯:(r) => orderTrace(r._view.b,r.关联订单),
@@ -332,15 +334,18 @@
           detail(b.month,b.person,b.work.some((w) => w.reason) ? '考勤依据' :
             b.issues.includes('存在待审核的跨期调整') ? '跨期调整' : '结算明细');
         },
-        确认核对:verify, 确认封账:freeze, 发起调整:(r) => create(r._view),
-        批量核对:verify, 批量封账:freeze, 调整示例月:(_,c) => setMonth(c,S.demoMonth), 本月:(_,c) => setMonth(c,OA.month()),
+        重新计算:(_,c)=>{c.reset();toast('已按名单和最新计薪依据重新计算未封账工资');},
+        查看工资单:(r,c)=>OA.navigate('工资单',{month:c.q.薪期,keyword:r?.OA编号||''}),
+        工资核对:r=>OA.navigate('工资核对',{month:r.薪期,keyword:r.OA编号}),
+        确认封账:freeze, 发起调整:(r) => create(r._view),
+        批量封账:freeze, 调整示例月:(_,c) => setMonth(c,S.demoMonth), 本月:(_,c) => setMonth(c,OA.month()),
         导出结算:(_,c) => exportRows(c,false), 导出成本分摊:(_,c) => exportRows(c,true),
       },
     });
   }
 
   function profileLines(b,perf) {
-    return [...(perf ? b.orders : [...b.parts,...b.work]),
+    return [...(perf ? b.orders : [...b.parts,...b.work.flatMap(x=>x.parts||[x]),...(b.extras||[])]),
       ...b.adjustments.filter(x => (x.kind === '退款冲回') === perf)];
   }
   function profile(person, tab, includes, full) {

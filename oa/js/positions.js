@@ -55,7 +55,7 @@
         } else standards=row._id.startsWith('n')?[]:seed(name);
       }
       const job=grouped.get(name) || {_id:row._id,岗位名称:name,状态:row.状态,更新时间:row.更新时间,
-        standards:[],ids:[],aliases:row.aliases || []};
+        standards:[],ids:[],aliases:row.aliases || [],grades:row.grades,syncs:row.syncs || []};
       job.ids.push(row._id,...(row.merged || []));
       job.standards.push(...standards);
       if (row.状态==='启用') job.状态='启用';
@@ -63,20 +63,43 @@
     }
     for (const [name,id] of placeholders) grouped.get(name).ids.push(id);
     const jobs=[...grouped.values()].sort((a,b)=>Number(demoNames.includes(b.岗位名称))-Number(demoNames.includes(a.岗位名称)));
+    // 旧岗位沿用薪资表中已有的职级。显式保存空数组表示该岗位不分级。
+    for (const job of jobs) job.grades ??= [...new Set(job.standards.flatMap(s=>s.salaries.map(x=>x.级别)).filter(Boolean))];
     // 已有编制仍按原编号读取，删除后新建同名岗位也不合并旧标准。
     if (includeDeleted) for (const row of saved) {
       if (row._deleted) jobs.push({...row,ids:[row._id,...(row.merged || [])]});
     }
     return jobs;
   }
-  function save(job,patch) {
-    if (!job) return store.change([null],{...patch,standards:[],更新时间:date()});
+  // 本地按主体模拟下发岗位字典，只记录岗位和职级，不下发薪资金额。
+  function syncBatch(job,action,db=O.snapshot()) {
+    return {at:O.now(),action,name:job.岗位名称,grades:job.grades,status:job.状态,
+      targets:Object.values(db.corp).filter(c=>c.enabled).map(c=>({
+        id:c.id,corpId:c.corpId,name:c.name,result:c.corpId&&c.cap.includes('通讯录维护')?'模拟成功':'待授权'
+      }))};
+  }
+  // 首次进入岗位管理时补齐存量岗位，主体或授权没有变化时不重复生成记录。
+  function syncDirectory() {
+    const db=O.snapshot(), changes=[];
+    for (const job of all()) {
+      const batch=syncBatch(job,'自动同步',db), previous=job.syncs[0];
+      if (!batch.targets.length || JSON.stringify(batch.targets)===JSON.stringify(previous?.targets)) continue;
+      changes.push({_id:job._id,syncs:[batch,...job.syncs]});
+    }
+    if (changes.length) store.change(changes,row=>row);
+  }
+  function save(job,patch,resend=false) {
+    if (!job) return store.change([null],{...patch,standards:[],syncs:[syncBatch(patch,'新增')],更新时间:date()});
     const original=OA.read('rows.岗位管理',{});
     const fresh=all().find(j=>j._id===job._id);
     if (!fresh) return O.problem('请刷新岗位列表');
     const aliases=new Set(fresh.aliases);
     if (patch.岗位名称 && patch.岗位名称!==fresh.岗位名称) aliases.add(fresh.岗位名称);
     const {ids,...data}=fresh;
+    if (resend || patch.岗位名称 || patch.状态) {
+      const action=resend?'同步':patch.岗位名称?'编辑':patch.状态;
+      patch={...patch,syncs:[syncBatch({...fresh,...patch},action),...fresh.syncs]};
+    }
     const previous=original[data._id];
     if (previous?.所属部门 && !OA.write('jobs.legacyCapacity',{...OA.read('jobs.legacyCapacity',{}),[data._id]:previous.所属部门})) return false;
     original[data._id]={...data,...patch,更新时间:date(),aliases:[...aliases],merged:ids.slice(1)};
@@ -119,5 +142,5 @@
   }
   const describe=match=>match?[match.scope,match.grade].filter(Boolean).join(' · ')+' · ¥'+match.amount.toLocaleString('zh-CN',{maximumFractionDigits:2}):'未配置岗位薪资标准';
   Object.defineProperty(OA.choices,'岗位',{get:()=>names(),configurable:true});
-  OA.positions={all,get,save,names,standard,rateFor,gradeFor,selectGrade,parts,total,resolve,describe,capacitySeeds};
+  OA.positions={all,get,save,syncDirectory,names,standard,rateFor,gradeFor,selectGrade,parts,total,resolve,describe,capacitySeeds};
 })();

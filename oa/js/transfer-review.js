@@ -9,7 +9,7 @@
     const make=(id,co,no,type)=>({
       _staff:id,来源企业:co,审批单号:no,类型:type,日期:O.sampleDay,姓名:O.baseStaff(Number(id)-1).姓名,
       来源主体:O.cname(O.snapshot(),co),状态:feed[no]?'已通过':'审批中',审批完成时间:feed[no] || '—',
-      集团人员号:'P'+(1000+Number(id)),来源:'钉钉',写入方式:'钉钉同步',
+      OA编号:'P'+(1000+Number(id)),来源:'钉钉',写入方式:'钉钉同步',
     });
     const priorDay=O.sampleOffset(-1);
     return [make('41','A','BX-1041','报销'),make('13','H','DD300133','调岗'),

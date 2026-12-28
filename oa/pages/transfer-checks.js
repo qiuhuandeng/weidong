@@ -68,7 +68,7 @@
     root.append(board);
     board.innerHTML=(multiple && open?'<div class="roster-filter">'+tabs.map((k,i)=>
       button(k+' '+(i?orders.filter(r=>phase(r)===k).length:orders.length),'link','data-phase="'+i+'"')).join('')+'</div>':'')+
-      '<div class="tools employee-query">'+(multiple?'<input type="search" aria-label="搜索员工" placeholder="姓名、人员号或部门" value="'+esc(view.query || '')+'">':'')+
+      '<div class="tools employee-query">'+(multiple?'<input type="search" aria-label="搜索员工" placeholder="姓名、OA编号或部门" value="'+esc(view.query || '')+'">':'')+
       '<span class="push"></span>'+
       (pending.length ? button('重新同步','','data-resync title="本地演示将更新钉钉回执"'):'')+
       (open?button(multiple?'批量移出':'移出','primary','data-out'):'')+'</div>'+

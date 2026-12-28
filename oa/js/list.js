@@ -89,7 +89,7 @@
       original: OA.org.names[Number(p._id) - 1] || p.姓名,
       id: String(p.ID || p._id),
       staff: p._id,
-      name: rows.some((x) => x.姓名 === p.姓名 && x._id !== p._id) ? p.姓名 + '（' + p.集团人员号 + '）' : p.姓名,
+      name: rows.some((x) => x.姓名 === p.姓名 && x._id !== p._id) ? p.姓名 + '（' + p.OA编号 + '）' : p.姓名,
       dept: labels.has(p.部门) ? p.部门 : db.nodes[p._node] ? p.部门 + '（' + db.nodes[p._node].code + '）' : p.部门,
       index: Number.isInteger(Number(p._id)) ? Number(p._id) - 1 : p._id,
       job: p.岗位,
@@ -681,9 +681,10 @@
                 }
               } else value += ch;
             }
-            const heads = rows.shift();
+            const heads = rows.shift()?.map(OA.columnName);
             if (
               !heads ||
+              heads.filter(k => k === 'OA编号').length > 1 ||
               quoted ||
               !rows.length ||
               rows.length > 2000 ||

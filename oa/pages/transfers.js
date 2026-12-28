@@ -41,7 +41,7 @@
       ...entry.slips.map((s)=>({版本:i+1,读取时间:stamp(entry.at),原始记录:s.type+' '+s.id,内容:s.role+' · '+s.state})),
     ]);
     return '<details><summary>原企业留档　'+v.cards.length+' 个班段 · '+v.slips.length+' 张审批单 · '+n+' 版</summary>'+
-      info({集团人员号:a.number,原任职:a.period,原企业ID:a.corpId,原成员ID:a.uid,核验时间:r.verified?stamp(r.verified.at):'待核验',移出回执:r.departure?.eventId || '未移出'})+
+      info({OA编号:a.number,原任职:a.period,原企业ID:a.corpId,原成员ID:a.uid,核验时间:r.verified?stamp(r.verified.at):'待核验',移出回执:r.departure?.eventId || '未移出'})+
       (rows.length?table('版本 读取时间 原始记录 内容',rows):'')+note('仅保存本地已读取的班段、卡点及审批摘要。原件和附件需在原企业另行备份。')+'</details>';
   }
   function locked(label,value,name=label,title=value) {
@@ -56,7 +56,7 @@
   function chooseEmployees(done) {
     const db=O.snapshot(), team=O.staff(db).filter(p=>p._active), selected=new Set();
     dialog('选择调动员工','<div class="tools employee-query"><h3 data-count></h3>'+
-      '<input type="search" aria-label="搜索调动员工" placeholder="姓名、人员号或部门"></div>'+
+      '<input type="search" aria-label="搜索调动员工" placeholder="姓名、OA编号或部门"></div>'+
       '<div class="move-grid" data-candidates></div>',()=>{
         const people=team.filter(p=>selected.has(p._id));
         if (!people.length) return O.problem('请选择调动员工');
@@ -75,8 +75,8 @@
         }
         function draw(){
           const word=search.value.trim().toLowerCase();
-          const rows=team.filter(p=>[p.姓名,p.集团人员号,p.部门,p.岗位,O.shortName(db,p._workCo)].join(' ').toLowerCase().includes(word));
-          grid.innerHTML=table('选择 姓名 集团人员号 部门 岗位 钉钉主体',rows,(p,k)=>{
+          const rows=team.filter(p=>[p.姓名,p.OA编号,p.部门,p.岗位,O.shortName(db,p._workCo)].join(' ').toLowerCase().includes(word));
+          grid.innerHTML=table('选择 姓名 OA编号 部门 岗位 钉钉主体',rows,(p,k)=>{
             if (k==='选择') return '<input type="checkbox" data-person="'+esc(p._id)+'" aria-label="选择'+esc(p.姓名)+'" '+(selected.has(p._id)?'checked':'')+'>';
             return esc(k==='钉钉主体'?O.shortName(db,p._workCo):p[k]);
           });
@@ -102,7 +102,7 @@
     let immediate=true, affected=[];
     const gradeChoices=new Map();
     dialog('批量员工调动','<h3>调动员工 · '+people.length+' 人</h3><div class="move-grid">'+
-      table('姓名 集团人员号 当前部门 当前岗位 钉钉主体 目标级别 目标岗位标准',people,(p,k)=>
+      table('姓名 OA编号 当前部门 当前岗位 钉钉主体 目标级别 目标岗位标准',people,(p,k)=>
         k==='目标级别'?'<select data-target-grade aria-label="'+esc(p.姓名+'目标级别')+'"></select>':
         k==='目标岗位标准'?'<span data-rate></span>':esc(
         k==='钉钉主体'?O.shortName(db,p._workCo):p[k.replace('当前','')]))+'</div>'+
@@ -174,7 +174,7 @@
     const p=T.byId(person), db=O.snapshot();
     if (!p?._active) return O.problem('请选择在职员工');
     const source=db.nodes[p._node];
-    dialog('更正部门',O.form(locked('员工',p.姓名+' · '+p.集团人员号)+
+    dialog('更正部门',O.form(locked('员工',p.姓名+' · '+p.OA编号)+
       locked('当前部门',OA.orgTree.parentTitle(db,source),'当前部门',p.组织路径)+
       OA.orgTree.parentField(db,source,'目标部门')+'<div data-correction></div>'),(v,f,drawer)=>{
       if (v.目标部门===p._node) return false;
@@ -220,7 +220,7 @@
       locked('钉钉主体','','目标钉钉主体') + O.select('目标岗位',[])+O.select('目标级别',[],'','未设置',false);
     let draft, error;
     dialog(origin ? '发起更正' : '员工调动',
-      '<h3 class="move-person">' + esc(p.姓名) + '　' + esc(p.集团人员号) + '</h3>' +
+      '<h3 class="move-person">' + esc(p.姓名) + '　' + esc(p.OA编号) + '</h3>' +
       (origin ? note('关联原单 ' + origin.id + '，按新的生效时间调整，原记录保留。') : '') +
       sides(current,after,'当前') +
       '<div class="form double transfer-form">' + fields('!生效时间:datetime-local',{生效时间:initial}) +
@@ -426,7 +426,7 @@
   }
   function asRow(r) {
     const namesake=r.from.node!==r.to.node && r.from.name===r.to.name;
-    return row({_id:r.id,_exit:T.exitOpen(r),调动单号:r.id,组织迁移单号:r.batch,集团人员号:r.number,姓名:r.name,生效时间:stamp(r.at),
+    return row({_id:r.id,_exit:T.exitOpen(r),调动单号:r.id,组织迁移单号:r.batch,OA编号:r.number,姓名:r.name,生效时间:stamp(r.at),
       原主体:T.label(r.from),转入主体:T.label(r.to),原部门:namesake?r.from.path:r.from.name,转入部门:namesake?r.to.path:r.to.name,原岗位:[r.from.job,r.from.grade].filter(Boolean).join(' '),转入岗位:[r.to.job,r.to.grade].filter(Boolean).join(' '),
       来源:r.batch?'组织迁移':r.bulk?'批量调动':'个人调动',办理进度:progress(r),待处理:T.unfinished(r) && !r.departure && r.sync!=='待执行' || r.stage==='待复核'?'是':'否'});
   }
@@ -439,11 +439,11 @@
         return [...orders.sort(T.newestFirst).map(asRow),...past];
       },
       columnKey:'员工调动新版',
-      filters:'关键词:text:姓名、人员号或单号 生效时间:range 来源:个人调动|批量调动|组织迁移 是否跨主体:是|否 待处理:是|否',
-      alias:{关键词:(r)=>[r.调动单号,r.组织迁移单号,r.集团人员号,r.姓名,r.原部门,r.转入部门].join(' ')},
+      filters:'关键词:text:姓名、OA编号或单号 生效时间:range 来源:个人调动|批量调动|组织迁移 是否跨主体:是|否 待处理:是|否',
+      alias:{关键词:(r)=>[r.调动单号,r.组织迁移单号,r.OA编号,r.姓名,r.原部门,r.转入部门].join(' ')},
       cols:'员工 部门变化 岗位变化 生效时间 办理进度',
       tools:'发起调动 钉钉调动审批 导出',
-      cell:(r,k)=>k==='办理进度'?status(r[k]):k==='员工'?esc(r.姓名)+'<small class="move-meta">'+esc(r.集团人员号)+'</small>':
+      cell:(r,k)=>k==='办理进度'?status(r[k]):k==='员工'?esc(r.姓名)+'<small class="move-meta">'+esc(r.OA编号)+'</small>':
         k==='部门变化'?esc(r._dept)+(r.是否跨主体==='是'?'<small class="move-meta">'+esc(changeText(r.原主体,r.转入主体))+'</small>':''):undefined,
       ops:r=>r._exit?'移出 详情':'详情',
       ready:(ctx)=>T.watch($('.listing',OA.page),ctx.render),

@@ -86,7 +86,7 @@
     const org=O.snapshot(planned), person=O.present(p,org), jobs=R.periods(p);
     const co=old?.co || person._workCo, uid=old?.uid || R.identityAt(R.memberships(p,jobs),co,planned);
     const home=homeOf(db,org,person);
-    const r={_id:days[0]._id,_staff:p._id,姓名:p.姓名,集团人员号:person.集团人员号,co,uid,
+    const r={_id:days[0]._id,_staff:p._id,姓名:p.姓名,OA编号:person.OA编号,co,uid,
       归属门店:old?.归属门店 || person.所属门店,storeId,days,状态:'待生效',log:[],
       periodId:old?.periodId || R.at(jobs,planned)?.id};
     setDates(r);
@@ -209,7 +209,7 @@
       应到门店:r.支援门店,实际打卡门店:r.支援门店,打卡距离:distance+' 米',定位范围:radius+' 米',
       跨主体支援:r.co!==r.target,写入方式:'钉钉定位打卡（模拟）',同步时间:show(at),
     });
-    log(r,at,kind+'打卡',r.支援门店+' · '+distance+' 米，归入 '+r.集团人员号);
+    log(r,at,kind+'打卡',r.支援门店+' · '+distance+' 米，归入 '+r.OA编号);
     if (off) log(r,at,'汇总考勤','上下班回执已归集，服务门店为'+r.支援门店);
     return '';
   }

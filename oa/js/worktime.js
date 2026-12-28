@@ -161,7 +161,7 @@
     const position = job?.jobs.findLast((j) => j.生效时间 <= label(span.start));
     const ends = job?.to ? time(job.to.slice(0,10),job.to.slice(11)) : Infinity;
     const next = ends < span.end && R.at(jobList, job.to);
-    const invalid = !person ? '人员号未匹配' : !job?.co ? '未匹配有效任职' :
+    const invalid = !person ? 'OA编号未匹配' : !job?.co ? '未匹配有效任职' :
       ends < span.end && (!next?.co || next.spell!==job.spell || next.to && next.to.replace('T',' ') < label(span.end)) ? '任职中断或多次变更' : '';
     return {
       ...span, day, job, next, position, invalid, id: c.班段编号, store: c.应到门店 || position?.所属门店 || position?.部门 || c.部门,
@@ -377,7 +377,7 @@
     const approvals = R.approvals(), feed = receipts(), saved = reviews();
     for (const c of source) {
       const person = staff.get(c._staff), day = c.考勤日期 || c.日期;
-      const key = (person?.集团人员号 || 'unknown-' + c._id) + '/' + day;
+      const key = (person?.OA编号 || 'unknown-' + c._id) + '/' + day;
       if (person && !jobs.has(c._staff)) {
         jobs.set(c._staff,R.periods(person));
         members.set(c._staff,R.memberships(person,jobs.get(c._staff)));
@@ -479,7 +479,7 @@
   }
   function payroll(rows) {
     return rows.flatMap((r) => r._slots.filter((s) => s.approved > 0).map((s) => ({
-      核算编号: [r.集团人员号,r.日期,s.id].join('/'), 集团人员号:r.集团人员号, 姓名:r.姓名,
+      核算编号: [r.OA编号,r.日期,s.id].join('/'), OA编号:r.OA编号, 姓名:r.姓名,
       考勤日期:r.日期, 班段编号:s.id, 任职编号:s.job.id, 任职主体:s.job.钉钉主体, 服务组织:s.store,
       班段开始:label(s.start), 班段结束:label(s.end), 上班来源:s.first.source, 下班来源:s.last.source,
       '可计薪(分钟)':s.approved, 核对状态:s.state, 调整单号:r.调整单号,

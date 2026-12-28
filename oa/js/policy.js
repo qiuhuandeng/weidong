@@ -180,7 +180,7 @@
     return [...points];
   }
   const insuranceDefaults=()=>OA.seed(4,i=>({方案名称:['广州社保','深圳社保','杭州社保','总部社保'][i],
-    参保地区:['广州','深圳','杭州','广州'][i],缴纳公司:['贝颜','微动','微动','贝颜'][i]}));
+    参保地区:['广州','深圳','杭州','广州'][i],缴纳公司:['贝颜','微动','微动','贝颜'][i],基本养老保险费:360+i*10,基本医疗保险费:120,失业保险费:15,其他:0,个人住房公积金:300,企业社保部分:1280}));
   const companies=()=>[...new Set([...O.unitNames('报税'),...OA.dataset('报税主体',[]).all().map(x=>x.公司名称)].filter(Boolean))];
   const payoutDefaults=()=>['底薪','绩效'].map(类型=>({类型,发放公司:'贝颜',付款账户:'基本户',状态:'启用',_range:globalScope()}));
   const payoutRules=()=>OA.dataset('发放配置',payoutDefaults()).all();
@@ -190,5 +190,11 @@
     const list=OA.dataset('异动审批规则',approvalDefaults()).all();
     return best(list,context,day)?.审批人 || '待指定';
   }
-  OA.policy={ruleRows,approvalDefaults,approver,payoutRules,payoutDefaults,insurance,planRows,plans,boundaries,insuranceDefaults,companies,attendanceDefaults,scopeName,chooseScope,range,globalScope,display,mount,version,patch,effective,score,best,history,cell};
+  function packs(city=false){
+    return OA.seed(3,i=>city?{方案名称:['广州','深圳','杭州'][i],补贴金额:200+i*100,状态:'启用'}:
+      {方案名称:planNames[i],基本工资:3200,岗位薪资:2100+100*i,社保补贴:500,加班费:200,其他薪资:100,合计:6100+100*i,更新时间:OA.date(-i),状态:'启用'});
+  }
+  const taxSeeds=()=>OA.seed(12,i=>({...OA.person(i),OA编号:'P'+(1001+i),报税主体:'贝颜',个税税期:OA.month(),算税类型:'工资薪金',
+    本期收入:6500+100*i,本期算税收入:6500+100*i,减除费用:5000,基本养老保险费:360,住房公积金:300,本期应扣个税:25.2+i*3}));
+  OA.policy={packs,taxSeeds,ruleRows,approvalDefaults,approver,payoutRules,payoutDefaults,insurance,planRows,plans,boundaries,insuranceDefaults,companies,attendanceDefaults,scopeName,chooseScope,range,globalScope,display,mount,version,patch,effective,score,best,history,cell};
 })();

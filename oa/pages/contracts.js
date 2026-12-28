@@ -16,13 +16,13 @@
       const left=c?.结束日期?days(c.结束日期,db.day):null;
       const renewed=current!==last && !due;
       const path=O.path(db,db.nodes[p._node]).map(deptName);
-      return {_id:p._id,姓名:p.姓名,集团人员号:p.集团人员号,部门:path.at(-1) || p.部门,组织路径:p.组织路径,path,
+      return {_id:p._id,姓名:p.姓名,OA编号:p.OA编号,部门:path.at(-1) || p.部门,组织路径:p.组织路径,path,
         现合同起始日:c?.开始日期 || '',现合同到期日:c?.结束日期 || (c?'长期':''),
         合同公司:c?.合同甲方主体 || '',合同类型:c?typeOf(c):'',
         合同状态:due?(left<0?'已过期':'即将到期'):renewed?'已续签':state,
         到期提示:due?(left<0?'已过期 '+(-left)+' 天':left===0?'今天到期':'剩余 '+left+' 天'):'',
         due,hasContract:!!current,order:due?left:Infinity};
-    }).sort((a,b)=>a.order-b.order || a.集团人员号.localeCompare(b.集团人员号));
+    }).sort((a,b)=>a.order-b.order || a.OA编号.localeCompare(b.OA编号));
   }
   function counts(list) {
     const expired=list.filter(x=>x.合同状态==='已过期').length;
@@ -76,7 +76,7 @@
     const initial={合同甲方主体:old?.合同甲方主体,合同类型:fixed,合同签署时间:today,开始日期:start};
     const title=renew?'更新合同信息':old?'编辑合同':'添加合同';
     const options=renew?fields('更新方式:~续签合同|修改现合同'):'';
-    const context={员工:person.姓名+' · '+person.集团人员号,部门:person.部门};
+    const context={员工:person.姓名+' · '+person.OA编号,部门:person.部门};
     if (old) context.原合同期限=old.开始日期+' 至 '+(old.结束日期 || '长期');
     dialog(title,OA.info(context)+'<div class="form">'+options+'<div class="form" data-contract-fields></div></div>',
       v=>{
@@ -131,9 +131,9 @@
     const reminders=c=>c.tab==='到期提醒';
     return {
       tabs:'到期提醒 全部在职员工',all:rows,size:20,
-      filters:c=>'关键词:text:姓名或集团人员号 部门:@部门 合同状态:'+
+      filters:c=>'关键词:text:姓名或OA编号 部门:@部门 合同状态:'+
         (reminders(c)?'已过期|即将到期':'已过期|即将到期|已续签|已签署|待生效|未签署|未上传')+' 到期日期:range',
-      alias:{关键词:r=>r.姓名+' '+r.集团人员号,部门:r=>r.path.join('、'),到期日期:'现合同到期日'},
+      alias:{关键词:r=>r.姓名+' '+r.OA编号,部门:r=>r.path.join('、'),到期日期:'现合同到期日'},
       filter:(r,c)=>(!reminders(c) || r.due) && (!c.q.部门 || r.path.includes(c.q.部门)),
       hint:c=>'<div class="hstack push"><h3>合同管理</h3><span class="muted">'+
         (reminders(c)?'已过期及未来两个月内到期':'在职员工')+'（共 '+c.filtered.length+' 人）</span>'+
@@ -149,7 +149,7 @@
       },
       ops:r=>r.hasContract?'更新合同信息':'添加合同',
       actions:{查看档案:(r,c)=>OA.openProfile(r._id,'合同',c.render),更新合同信息:update,添加合同:update,
-        导出:(_,c)=>OA.download('合同管理-'+c.tab+'-'+date(),['集团人员号',...c.cols,'到期提示'],c.filtered)},
+        导出:(_,c)=>OA.download('合同管理-'+c.tab+'-'+date(),['OA编号',...c.cols,'到期提示'],c.filtered)},
       ready:c=>{
         const list=$('.listing',OA.page);
         OA.transfers.watch(list,c.render);
