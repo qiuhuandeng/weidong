@@ -25,10 +25,10 @@
   } = OA;
   const { payrollRows, recalc } = OA;
   const verifyFilters =
-    '发薪时间:month 关键字 钉钉ID 员工状态 部门:@部门 岗位 计算完成:是否 核对状态 是否反馈:是否 是否相差:是否 是否已发:是否 银行卡号 最近核对:quick';
-  const sheetFilters = '发薪时间:month 关键词 钉钉ID 部门:@部门 岗位 ';
+    '发薪时间:month 关键字 集团人员号 员工状态 部门:@部门 岗位 计算完成:是否 核对状态 是否反馈:是否 是否相差:是否 是否已发:是否 银行卡号 最近核对:quick';
+  const sheetFilters = '发薪时间:month 关键词 集团人员号 部门:@部门 岗位 ';
   const sheetCols =
-    '序号 姓名 手机 状态 允许发放 发薪资料 离职风险 计算完成 是否已发 发放金额 钉钉ID 部门 职位 职级 薪酬方案 薪资标准依据 最近计算时间 入职时间 离职时间 发薪时间 薪资总计 基本工资 岗位薪资 社保补贴 加班费 其他薪资 城市补贴 其它补贴 应出勤 实际出勤 计薪天数 加班核算 迟到扣款 早退扣款 旷工扣款 周末请假额外扣款 漏打卡扣款 事假扣款 病假薪资 婚嫁薪资 丧假薪资 工龄薪资 满勤奖 其他 备注 应税工资 社保扣款 公积金扣款 个税扣款 实发工资';
+    '序号 姓名 手机 状态 允许发放 发薪资料 离职风险 计算完成 是否已发 发放金额 集团人员号 部门 职位 职级 薪酬方案 薪资标准依据 最近计算时间 入职时间 离职时间 发薪时间 薪资总计 基本工资 岗位薪资 社保补贴 加班费 其他薪资 城市补贴 其它补贴 应出勤 实际出勤 计薪天数 加班核算 迟到扣款 早退扣款 旷工扣款 周末请假额外扣款 漏打卡扣款 事假扣款 病假薪资 婚嫁薪资 丧假薪资 工龄薪资 满勤奖 其他 备注 应税工资 社保扣款 公积金扣款 个税扣款 实发工资';
   const perfCols =
     '序号 钉钉id 姓名 状态 允许发放 底薪核对状态 是否发放 确认绩效 绩效异常 发放金额 身份证号码 部门 职位 发薪月 实际出勤 底薪 实发底薪 薪酬总计 绩效 绩效差异 其它 备注 应税绩效 个税扣款 应发绩效 银行卡号 银行支行 银行行号';
   const prefix = '序号 钉钉id 姓名 ',
@@ -73,7 +73,7 @@
   }
   function detail(r, c) {
     const tabs = ['基础信息', c.name.includes('绩效') ? '绩效明细' : '工资明细', '核对记录', '发放记录'];
-    const base = '姓名 手机 部门 职位 入职时间 离职时间 状态 钉钉ID 薪酬方案 发薪时间';
+    const base = '姓名 手机 部门 职位 入职时间 离职时间 状态 集团人员号 薪酬方案 发薪时间';
     dialog(c.name + '详情 · ' + r.姓名, tabBar(tabs, tabs[0], 'part') + '<div data-pane></div>', null, {
       width: 860,
       init(f) {
@@ -191,22 +191,22 @@
   }
   function upload(_, c, b) {
     const perf = b.dataset.act === '上传绩效',
-      cols = split(perf ? '钉钉ID 姓名 绩效 备注' : '钉钉ID 姓名 已发金额 发放说明');
+      cols = split(perf ? '集团人员号 姓名 绩效 备注' : '集团人员号 姓名 已发金额 发放说明');
     importRows(b.dataset.act, c, {
       cols,
       commit(data) {
         const wages = c.name === '底薪发放';
         const staff = wages && new Map(OA.org.staff().map(p => [p._id,p]));
-        const matches = c.data.filter(r => (!wages || r.发薪时间 === c.q.发薪时间) &&
-          data.some(x => x.钉钉ID === r.钉钉ID && x.姓名 === r.姓名));
-        if (!matches.length || data.some((x) => !Number.isFinite(+x[cols[2]]))) {
+        const matches = c.data.filter(r => (r.发薪时间 === c.q.发薪时间) &&
+          data.some(x => x.集团人员号 === r.集团人员号 && x.姓名 === r.姓名));
+        if (!matches.length || matches.length!==data.length || new Set(data.map(x=>x.集团人员号)).size!==data.length || data.some((x) => !x.集团人员号 || !Number.isFinite(+x[cols[2]]))) {
           toast('请检查员工信息和金额', true);
           return false;
         }
         return c.update(
           matches,
           (r) => {
-            const x = data.find(v => v.钉钉ID === r.钉钉ID && v.姓名 === r.姓名);
+            const x = data.find(v => v.集团人员号 === r.集团人员号 && v.姓名 === r.姓名);
             if (perf) return { ...x, 应发绩效: +x.绩效, 绩效差异: +x.绩效 - r.绩效 };
             const diff = Math.round((Number(wages ? r.应发 : r.应发绩效) - Number(x.已发金额)) * 100) / 100;
             const patch = { ...x, 发放状态: '已发放', 是否已发: '是', 相差: diff, 是否相差: diff ? '是' : '否' };
@@ -237,19 +237,19 @@
     const config = () => {
       const period = name === '工资单' ? OA.payPeriod : null;
       if (period) delete OA.payPeriod;
-      const numbers = isSheet && new Map(OA.org.staff().map(p => [p._id,p.集团人员号]));
+      const numbers = new Map(OA.org.staff().map(p => [p._id,p.集团人员号]));
       return {
         store: perf ? '绩效记录' : '工资记录',
         rows: payrollRows().map((r) => ({
           ...r,
-          ...(isSheet ? { 集团人员号: numbers.get(r._staff) } : {}),
+          集团人员号:numbers.get(r._staff),
           成员状态: r.状态,
           是否发工资: r.是否已发,
           ...(perf
             ? { 已发金额: r.是否已发 === '是' ? r.应发绩效 : 0, 相差: r.是否已发 === '是' ? 0 : r.应发绩效 }
             : {}),
         })),
-        cols: isSheet ? cols.replace('姓名 ', '姓名 集团人员号 ') : cols,
+        cols:cols.includes('集团人员号')?cols:cols.replace('姓名 ', '姓名 集团人员号 '),
         multi: true,
         size: 20,
         filters: isSheet
@@ -334,7 +334,15 @@
         },
       };
     };
-    if (!isSheet) register(name, config);
+    if (finance) OA.handlers[name]=()=>OA.disbursement(name,perf?'绩效':'底薪',config);
+    else if (!isSheet) OA.handlers[name]=()=>{
+      const tabs='月度核对 原核对记录',state={};
+      function switchTab(tab){
+        if(tab==='原核对记录') return OA.list(name,{...config(),tabs,defaultTab:tab,switchTab});
+        return OA.settlementUI.list(tab,tabs,switchTab,perf?'绩效来源':'结算明细',state);
+      }
+      switchTab('月度核对');
+    };
     else OA.handlers[name] = () => {
       const legacy = '试算' + name, tabs = '月度结算 ' + legacy, state = {};
       const trial = (name === '工资单' && OA.payPeriod) || [name, legacy].includes(OA.params.get('tab'));

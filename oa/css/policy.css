@@ -1,0 +1,5 @@
+.job-tree { max-height: 54vh; overflow: auto; }
+.job-tree .check { flex: 1; padding: 7px 0; }
+.job-tree .org-line:hover { background: var(--light); }
+.policy-fields { display:contents; }
+.policy-fields .note { margin:0; }

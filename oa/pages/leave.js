@@ -20,13 +20,11 @@
     dataset,
     importRows,
   } = OA;
+  const P=OA.policy;
   function vacation(r, c) {
     const spec = [
       '#基本信息',
       '!假期类型',
-      '使用人员范围:~全部|自定义范围',
-      '部门:@+部门',
-      '人员:@+人员',
       '#请假时长核算规则',
       '!最小请假单位:天|半天|小时',
       '!请假时长核算:按照自然日统计请假时长|按照工作日统计请假时长',
@@ -44,15 +42,11 @@
       r ? '编辑假期' : '新建假期',
       spec,
       { 最小请假单位: '天', 请假时长核算: '按照自然日统计请假时长', 是否抢休: '不参与抢休', 有效期: '永久有效', ...r },
-      (v) => {
-        if (v.使用人员范围 === '自定义范围' && !v.部门 && !v.人员) {
-          toast('请选择部门或人员', true);
-          return false;
-        }
-        return c.save(r, {
-          ...v,
+      (v,f) => {
+        const patch=P.patch(f,r,v);
+        return patch && c.save(r, {
+          ...patch,
           状态: r?.状态 || '启用',
-          适用范围: v.使用人员范围 === '全部' ? '全部' : [v.部门, v.人员].filter(Boolean).join('、'),
           时长单位: v.最小请假单位,
           余额规则: v.是否限额 === '不限额' ? '不限额' : v.余额发放方式,
         });
@@ -60,12 +54,11 @@
       {
         width: 860,
         init(f) {
+          P.mount(f,r);
           $('input[value="自动发放"]', f).disabled = true;
           const show = () => {
             const v = values(f);
             for (const [k, hide] of Object.entries({
-              部门: v.使用人员范围 === '全部',
-              人员: v.使用人员范围 === '全部',
               余额发放方式: v.是否限额 === '不限额',
               有效期: v.是否限额 === '不限额',
               失效月数: v.是否限额 === '不限额' || v.有效期 === '永久有效',
@@ -85,8 +78,8 @@
     );
   register('假期类型', () => ({
     tools: '添加假期',
-    cols: '序号 假期类型 余额规则 状态 时长单位 适用范围',
-    ops: (r) => '编辑 ' + (r.状态 === '启用' ? '停用' : '启用') + ' 删除',
+    cols: '序号 假期类型 余额规则 状态 时长单位 适用范围 有效期',cell:P.cell,
+    ops: (r) => '编辑 版本记录 ' + (r.状态 === '启用' ? '停用' : '启用') + ' 删除',
     rows: split(choices.假期类型).map((k, i) => ({
       假期类型: k,
       余额规则: i < 4 ? '手动发放' : '不限额',
@@ -96,7 +89,7 @@
       最小请假单位: i === 2 ? '半天' : '天',
       适用范围: '全部',
     })),
-    actions: { 添加假期: vacation, 编辑: vacation, 停用: toggleLeave, 启用: toggleLeave },
+    actions: { 版本记录:P.history,添加假期: vacation, 编辑: vacation, 停用: toggleLeave, 启用: toggleLeave },
   }));
   const types = ['福利假(天)', '上月余休(天)', '年假(半天)', '正常休息(天)'];
   function adjust(r, c) {
@@ -122,7 +115,7 @@
   }
   function batch(_, c) {
     importRows('导入', c, {
-      cols: ['姓名', '发放数量'],
+      cols: ['集团人员号','姓名', '发放数量'],
       before:
         '<div class="form">' +
         fields([
@@ -141,9 +134,9 @@
         const key = v.假期类型,
           valid = c.data.filter(
             (r) =>
-              rows.some((x) => x.姓名 === r.姓名) && (v.人员范围 === '全部' || v.选择人员.split('、').includes(r.姓名))
+              rows.some((x) => x.集团人员号 === r.集团人员号) && (v.人员范围 === '全部' || v.选择人员.split('、').includes(r.姓名))
           );
-        if (!valid.length || rows.some((x) => !x.发放数量 || !Number.isFinite(Number(x.发放数量)))) {
+        if (!valid.length || new Set(rows.map(x=>x.集团人员号)).size!==rows.length || rows.some((x) => !x.发放数量 || !Number.isFinite(Number(x.发放数量)))) {
           toast('请检查所选人员和发放数量', true);
           return false;
         }
@@ -151,7 +144,7 @@
           valid,
           (r) => {
             const balance =
-              Number(rows.find((x) => x.姓名 === r.姓名).发放数量) + (v.导入方式 === '增量导入' ? Number(r[key]) : 0);
+              Number(rows.find((x) => x.集团人员号 === r.集团人员号).发放数量) + (v.导入方式 === '增量导入' ? Number(r[key]) : 0);
             return {
               [key]: balance,
               _log: [
@@ -172,24 +165,29 @@
       },
     });
   }
+  function balanceRows(){
+    const db=OA.org.snapshot(), day=date(), rules=OA.dataset('假期类型',split(choices.假期类型).map((假期类型,i)=>({假期类型,状态:i===8?'停用':'启用',适用范围:'全部'}))).all();
+    return OA.org.staff(db).map(p=>{
+      const i=Number(p._id)-1, id=Number.isInteger(i)?p._id:'staff-'+p._id;
+      const names=rules.map(r=>P.effective(r,day)).filter(x=>x && P.score(P.range(x,db),p,db)>=0).map(x=>x.假期类型);
+      return {_id:id,姓名:p.姓名,集团人员号:p.集团人员号,手机号:p.手机号,部门:p.部门,入职日期:p.入职时间,状态:p.状态,
+        适用假期:[...new Set(names)].join('、') || '—',...Object.fromEntries(types.map((k,j)=>[k,Number.isInteger(i)?(i+j)%8:0]))};
+    });
+  }
   register('假期余额', () => ({
     filters: '用户:text:请输入姓名或手机号 部门:@部门 离职人员:check:包含90天内离职员工',
     alias: { 用户: (r) => r.姓名 + ' ' + r.手机号, 离职人员: () => '是' },
     filter: (r, c) => r.状态 !== '离职' || c.q.离职人员 === '是',
     search: '查看',
     tools: '批量修改 批量导出',
-    cols: ['序号', '姓名', '部门', '入职日期', ...types],
-    rows: seed(26, (i) => ({
-      ...person(i),
-      状态: i === 4 ? '离职' : '在职',
-      ...Object.fromEntries(types.map((k, j) => [k, (i + j) % 8])),
-    })),
+    cols: ['序号', '集团人员号','姓名', '部门', '入职日期', ...types],
+    rows:balanceRows(),
     ops: '详情 修改 变更记录',
     actions: {
       详情: (r, c) =>
         dialog(
           '假期余额详情',
-          OA.info(r, '姓名 部门 入职日期') +
+          OA.info(r, '集团人员号 姓名 部门 入职日期 适用假期') +
             table(
               '假期类型 余额',
               types.map((k) => ({ 假期类型: k, 余额: r[k] }))

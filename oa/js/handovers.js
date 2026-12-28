@@ -11,7 +11,8 @@
   const examples=new Map();
   const find = (id) => examples.get(id) || O.batches().find((b) => b.id === id) || incoming().find((b) => b.id === id);
   const order = (id) => [...O.batches(),...examples.values()].flatMap((b) => b.members).find((m) => m.order?.id === id)?.order;
-  const open = (b) => !b.event && b.stage !== '已撤销';
+  const open = (b) => !b.event && b.stage !== '已撤销' &&
+    !(b.moveAfterExit && b.members.some(m=>m.order && (T.applied(m.order) || m.order.departure)));
   const log = (b,操作,结果,orgAction) => b.log.unshift({时间:T.stamp(now()),操作人:orgAction?.actor || O.auditAction().actor,操作,结果,orgAction});
   const pending = (m) => m.order && m.order.sync !== '已完成' && m.order.stage !== '已撤销';
   const side = (db,n) => {
@@ -47,7 +48,9 @@
     let snapshot;
     for (const p of staff) {
       if (!p._active || !inside(p._node)) continue;
-      const from = T.position(db,p._node,p.岗位,p._workCo), to = T.position(next,p._node,p.岗位,O.present(p,next)._workCo);
+      // 重复演示时按当前组织及目标组织预览，不用其他迁移单的临时任职覆盖两侧主体。
+      const from = T.position(db,p._node,p.岗位,local?O.present(p,db,false)._workCo:p._workCo);
+      const to = T.position(next,p._node,p.岗位,O.present(p,next,!local)._workCo);
       const m = {person:p._id,name:p.姓名,number:p.集团人员号,node:p._node,dept:p.部门,job:p.岗位,
         hire:p.入职时间,from,to,mode:'保留原任职',issue:''};
       members.push(m);
@@ -75,7 +78,7 @@
           continue;
         }
         const period = R.at(R.periods(p),at);
-        if (!skip && T.sameMinute(p,period,at)) return plan({...change,at:T.nextMinute(at)});
+        if (!local && !skip && T.sameMinute(p,period,at)) return plan({...change,at:T.nextMinute(at)});
         if (!local && (!period || period.co !== from.co || period.from > at || p._posts?.some((j) => j.at > at))) m.issue = '任职时间冲突';
         T.sourceIdentity(from,p,period,local);
         if (!local && (!from.uid || from.uid==='待加入')) m.issue = '原任职缺少钉钉成员身份';
@@ -114,6 +117,7 @@
     const groupFor=local?T.demoGroup:T.groupFor;
     b.groups=[...new Map(b.departments.map(d=>groupFor(d.to,db)).filter(g=>g.store).map(g=>[g.id,g])).values()];
     if (!local) for (const g of b.groups) if (g.error) issues.push(g.name+' · '+g.error);
+    b.moveAfterExit=local && members.some(m=>m.input);
     b.datedPeople = [...new Set([...members.map((m) => m.person),...attend])];
     b.trace = O.auditChange(node,db,next);
     b.change = {...change, bindingRule:1, summary:{涉及组织:scope.length,正式在岗:members.length,
@@ -143,7 +147,7 @@
       T.activate(order);
       return {person,number,name:employee,job,dept:name,from,to,order};
     });
-    return {id,name,store,at,created:at,local:true,sample:[],batchDemo:true,stage:'待处理',event:{id,at},
+    return {id,name,store,at,created:at,local:true,sample:[],batchDemo:true,moveAfterExit:true,stage:'待处理',
       from:{co:'A',name:'广州一区'},to:{co:'B',name:'广州二区'},why:'门店归属变更',members,log:[],version:1};
   }
   function samples() {
@@ -168,7 +172,8 @@
         delete m.input;
         T.prepare(m.order,'',pending);
       });
-      log(b,'提交迁移计划',b.name+' · '+moving.length+' 人');
+      advance(b);
+      log(b,'推送入职',b.name+' · '+moving.length+' 人');
       examples.set(b.id,b);
       if (examples.size===stages.length) break;
     }
@@ -209,6 +214,45 @@
   function finish(b) {
     b.stage = b.members.some(pending) ? '待处理' : '已完成';
   }
+  function moveNode(b,fresh,at,auto) {
+    b.at=at;
+    b.event={...fresh.change,at,relocations:fresh.relocations,id:b.id,type:'组织调整',
+      eventOrder:O.nextEventOrder(at),created:now(),audit:audit(b,auto)};
+    log(b,'调整生效',(b.from.path || b.from.name)+' → '+(b.to.path || b.to.name),b.event.audit);
+  }
+  // 接收回执按人开任职。移出只结束原主体成员关系，不重写员工的任职时间。
+  function advance(b) {
+    if (!b.moveAfterExit) {
+      if (b.event) finish(b);
+      else if (b.members.some(m=>m.order?.stage==='待准备')) b.stage='待准备';
+      else {
+        b.stage='待生效';
+        if (b.at<=now()) execute(b);
+      }
+      return;
+    }
+    const orders=b.members.map(m=>m.order).filter(Boolean);
+    for (const r of orders) {
+      if (T.applied(r) || r.steps[1].status!=='已完成' || !r.to.uid) continue;
+      r.at=r.checkedAt || now();
+      r.to.period=R.periodId({_id:r.person,ID:r.number.slice(1)},r.at);
+      T.activate(r);
+    }
+    if (!b.event && orders.length && orders.every(r=>r.departure)) {
+      const at=orders.map(r=>r.departure.at).sort().at(-1);
+      if (!b.sample) {
+        const db=O.snapshot(at);
+        if (!db.nodes[b.store] || !db.nodes[b.target] || O.within(db,db.nodes[b.target],b.store)) {
+          b.stage='待复核';
+          b.issues=['上级组织已变更，请重新选择迁移位置'];
+          return;
+        }
+      }
+      moveNode(b,b,at,true);
+    }
+    if (orders.some(r=>!T.applied(r) || !r.group?.joined)) b.stage='待准备';
+    else finish(b);
+  }
   function execute(b,auto = false) {
     const at = b.at < now() && !auto ? now() : b.at;
     // 演示单按已确认的名单生效，不重新关联目录、历史单据和其他员工的进度。
@@ -241,15 +285,13 @@
     }
     if (!ready) { b.stage='待准备'; return; }
     if (b.at!==at) b.plannedAt=b.at;
-    b.at = at;
-    b.event = {...fresh.change,at,relocations:fresh.relocations,id:b.id,type:'组织调整',eventOrder:O.nextEventOrder(at),created:now(),audit:audit(b,auto)};
+    moveNode(b,fresh,at,auto);
     for (const m of b.members) if (m.order) {
       if (b.plannedAt) m.order.plannedAt=b.plannedAt;
       m.order.to.period = R.periodId(T.byId(m.person) || {_id:m.person,集团人员号:m.number},at);
       T.activate(m.order);
     }
     finish(b);
-    log(b,'调整生效',b.from.path + ' → ' + b.to.path,b.event.audit);
   }
   function sameRoster(a,b) {
     const compare = (x) => [x.from,x.to,x.trace,x.scope,x.members.map((m) => [m.person,m.hire,m.number,m.node,m.job,m.from.co,m.to.co])];
@@ -265,8 +307,12 @@
       return problem('组织、人员或交接情况已有变化，请重新预览');
     b.id = 'ZZ-' + O.id().slice(0,8).toUpperCase();
     b.created = now(); b.submittedAt=Date.now(); b.log = []; b.scheduled = b.at > now() ? b.at : '';
+    if (b.local) {
+      b.why=b.change.reason;
+      if (b.immediate) b.at=b.change.at=b.created;
+    }
     for (const m of b.members) if (m.input) {
-      const r = m.order = T.ticket({...m.input,batch:b.id});
+      const r = m.order = T.ticket({...m.input,reason:b.why,at:b.at,batch:b.id});
       delete m.input;
       T.prepare(r);
     }
@@ -281,7 +327,8 @@
     b.stage = b.members.some((m) => m.order?.stage === '待准备') ? '待准备' : '待生效';
     b.held = b.stage === '待准备';
     log(b,b.scheduled ? '预约调整' : '提交调整',b.why,audit(b));
-    if (!b.scheduled && b.stage === '待生效') execute(b);
+    if (b.moveAfterExit) advance(b);
+    else if (!b.scheduled && b.stage === '待生效') execute(b);
     return save(b);
   }
   function retryCleanup(id) {
@@ -312,12 +359,7 @@
     T.record(r,action,'核对未完成步骤');
     T.sync(r,action,request);
     log(b,action,m.name + ' · ' + (request?.exception || r.sync));
-    if (b.event) finish(b);
-    else if (b.members.some((x) => x.order?.stage === '待准备')) b.stage='待准备';
-    else {
-      b.stage = '待生效';
-      if (b.at <= now()) execute(b);
-    }
+    advance(b);
     return await save(b) && r;
   }
   // 用同一份原主体快照核对页面确认的名单，绝不扩大到筛选外人员。
@@ -334,6 +376,11 @@
       if (!r || selected && !selected.includes(r.id)) continue;
       if (removing) {
         if (!T.submitExit(r,request)) return false;
+      } else if (b.moveAfterExit && action==='重新检查' && !r.group?.joined) {
+        // 新主体接收可以晚于原主体移出，补回执时保留移出记录和原审批。
+        const active=T.applied(r);
+        T.prepare(r,action);
+        if (active) T.activate(r,action);
       } else {
         if (!T.actions(r).includes(action)) continue;
         if (!T.checkReceipts(r,action,snapshot)) return false;
@@ -344,12 +391,7 @@
     }
     if (!count) return problem('没有可同步的人员，请核对最新状态');
     log(b,action,removing?'已移出 '+count+' 人':'核对 '+count+' 人');
-    if (b.event) finish(b);
-    else if (b.members.some((x)=>x.order?.stage==='待准备')) b.stage='待准备';
-    else {
-      b.stage='待生效';
-      if (b.at<=now()) execute(b);
-    }
+    advance(b);
     return save(b);
   }
   let timer;

@@ -22,21 +22,8 @@
     r.from.job === r.to.job ? '调部门' : '调部门并调岗';
   const cross = (r) => r.from.co !== r.to.co;
   const label = (x) => O.shortName(O.snapshot(),x.co);
-  const jobList = (db, node, current) => {
-    const defined = dataset('岗位管理',OA.jobs.map((岗位名称,i) =>
-      ({岗位名称,所属部门:OA.depts[i],状态:'启用'}))).all();
-    const chain = O.path(db,db.nodes[node]);
-    const matching = defined.filter((j) => !j.所属部门 || j.所属部门.split('、').some((d) => chain.some((x) => d === x.name || d === x.id)));
-    const enabled = (name) => !defined.some((j) => j.岗位名称 === name && j.状态 === '禁用');
-    const names = matching.filter((j) => j.状态 === '启用').map((j) => j.岗位名称);
-    // 原型的门店档案共用一组一线岗位，沿用现有在岗岗位并叠加后台配置。
-    if (O.storeOf(db,db.nodes[node])) names.push(...['美容师','美容顾问','店长','美容助理'].filter(enabled));
-    else if (!matching.length) names.push(...defined.filter((j) => j.状态 === '启用').map((j) => j.岗位名称),'区总');
-    for (const p of O.staff(db)) if (p._node===node && p._active && enabled(p.岗位)) names.push(p.岗位);
-    // 调部门可沿用本人的原岗位，改岗时才从目标部门可用岗位中选择。
-    if (current) names.unshift(current);
-    return [...new Set(names)];
-  };
+  // 岗位全集团共享，调动时允许保留本人原岗位。
+  const jobList = (db,node,current) => OA.positions.names(current);
   // 模拟通讯录的核验回执，与打卡、出差记录相互独立。
   const demo = {
     28: { mode: '邀请待确认' },
@@ -119,21 +106,26 @@
     if (!p._active || !local && (!employee._active || employee.入职时间 !== p.入职时间))
       return { error: '员工在当前或指定生效时点未在职，请核对入离职日期' };
     const period = R.periods(p).find((r) => r.状态 === '在职');
+    const currentGrade=employee.岗位级别 || '';
+    const targetPlan=OA.positions.standard(job,node,at.slice(0,10),db);
+    const grade=OA.positions.gradeFor(targetPlan,input.grade ?? (employee.岗位===job?currentGrade:''));
     const targetCo=O.corp(db,db.nodes[node]) || (local || node===employee._node ? employee._workCo : '');
-    if (!skip && (employee._node!==node || employee.岗位!==job || employee._workCo!==targetCo) && sameMinute(p,period,at))
+    if (!skip && (employee._node!==node || employee.岗位!==job || currentGrade!==grade || employee._workCo!==targetCo) && sameMinute(p,period,at))
       return inspect({...input,at:nextMinute(at)});
     if (!local && (!period || at < period.from || p._posts?.[0]?.at > at))
       return { error: '生效时间不能早于当前任职' };
     if (!db.nodes[node]?.enabled) return { error: '目标组织在生效时点不可用，请重新选择' };
     const from = position(db, employee._node, employee.岗位,employee._workCo);
     const to = position(db, node, job,targetCo);
+    from.grade=currentGrade;
+    to.grade=grade;
     if (!local && (!db.nodes[from.node]?.enabled || from.co !== period.co))
       return { error: '原任职或所属主体已有变更，请核对组织计划和当前档案' };
     if (!local && (!db.corp[from.co]?.enabled || !db.corp[to.co]?.enabled))
-      return { error: '原组织或目标组织没有可用的钉钉主体，请先在钉钉主体管理核对绑定' };
+      return { error: '原组织或目标组织没有可用的钉钉主体，请先在主体管理核对绑定' };
     if (!job || !local && !jobList(db,node,from.job).includes(job))
-      return { error:'请从目标部门可用岗位中选择' };
-    if (from.co===to.co && from.node===to.node && from.job===to.job) return {error:'组织和岗位均未变化'};
+      return { error:'请选择已启用的岗位' };
+    if (from.co===to.co && from.node===to.node && from.job===to.job && from.grade===to.grade) return {error:'组织、岗位和级别均未变化'};
     sourceIdentity(from,p,period,local);
     if (!local && (!from.uid || from.uid==='待加入')) return {error:'原任职缺少钉钉成员身份，请先核对员工档案'};
     to.period = from.co === to.co ? from.period : R.periodId(p, at);
@@ -151,7 +143,7 @@
     return { order, p };
   }
   const args = (r) => ({
-    person: r.person, at: r.at, node: r.to.node, job: r.to.job, reason: r.reason, origin: r.origin,
+    person: r.person, at: r.at, node: r.to.node, job: r.to.job, grade:r.to.grade, reason: r.reason, origin: r.origin,
   });
   const identity = (r) => [r.number,r.hire,r.from,{...r.to,uid:undefined},r.member.mode,r.member.uid];
   const same = (a,b) => JSON.stringify(identity(a)) === JSON.stringify(identity(b));
@@ -419,7 +411,7 @@
     if (r.local && cross(r) && !action) {
       if (r.group?.joined && complete(r,2) && !r.punch)
         r.punch={at:now(),uid:r.to.uid,corpId:r.to.corpId,group:r.group.id,source:'新主体打卡回执（演示）'};
-      if (!r.checks.waiting.length && !r.checks.tasks.length) {
+      if (r.group?.joined && !r.checks.waiting.length && !r.checks.tasks.length) {
         receiveClearance(r);
         prepare(r);
         r.stage='已生效';
@@ -436,7 +428,7 @@
     }
     if (cross(r) && !r.verified) {
       step(r,3,'暂缓移出','请先完成原主体收尾核对');
-      r.sync=r.steps[5].status;
+      r.sync=r.group?.joined?r.steps[5].status:'待加入考勤组';
     } else r.sync=r.steps[3].status;
   }
   function sync(r, action,request) {
@@ -516,15 +508,33 @@
     if (JSON.stringify([saved.cards,saved.slips])!==JSON.stringify([check.cards,check.slips]))
       return '原企业考勤或审批与移出时的留档有差异。请核对原任职明细和结算，原始留档保留。';
   }
+  // 更正保留原岗位、任职编号和入职日期，不生成调动单。
+  function correctDepartment(person,node,sync) {
+    const p=byId(person), at=now(), db=O.snapshot(at), dest=db.nodes[node];
+    if (!p?._active || !dest?.enabled || p._node===node) return O.problem('请选择其他在职部门');
+    const mapped=O.corp(db,dest);
+    if (mapped && mapped!==p._workCo) return O.problem('员工任职主体将变化，请发起调动');
+    const first={at:p.入职时间+'T00:00',node:p._node,job:p.岗位,grade:p.岗位级别};
+    const post={at,node,job:p.岗位,grade:p.岗位级别,correction:true,mapped,targetCo:p._workCo};
+    if (sync && mapped) {
+      const group=groupFor(position(db,node,p.岗位),db);
+      post.directory={co:mapped,node,deptId:OA.deptSync.lookup(node)?.deptId,group,at};
+    }
+    const outcome=post.directory?'同步钉钉部门，'+(post.directory.group.error || post.directory.group.name):'仅更正 OA 部门';
+    const log={操作模块:'更正部门',操作人:O.auditAction().actor,操作时间:stamp(at),
+      操作内容:p.组织路径+' → '+O.label(db,dest)+'（'+outcome+'）'};
+    return dataset('员工档案',[]).change([p],{_home:node,部门:dest.name,入职时间:p.入职时间,
+      _posts:[post,...(p._posts?.length?p._posts:[first])],_log:[log,...(p._log || [])]});
+  }
   function apply(r, p) {
     activate(r);
-    if (!cross(r) && r.from.node===r.to.node && r.from.job===r.to.job) return {};
-    const first = { at: p.入职时间 + 'T00:00', node: p._node, job: p.岗位 };
-    const post = { at: r.at, node: r.to.node, job: r.to.job, reason: r.reason, order: r.id, targetCo:r.to.co };
+    if (!cross(r) && r.from.node===r.to.node && r.from.job===r.to.job && r.from.grade===r.to.grade) return {};
+    const first = { at: p.入职时间 + 'T00:00', node: p._node, job: p.岗位, grade:p.岗位级别 };
+    const post = { at: r.at, node: r.to.node, job: r.to.job, grade:r.to.grade, reason: r.reason, order: r.id, targetCo:r.to.co };
     return {
-      _home: post.node, 部门: r.to.name, 岗位: post.job,
+      _home: post.node, 部门: r.to.name, 岗位: post.job, 岗位级别:post.grade,
       _posts: [post, ...(p._posts?.length ? p._posts : [first])],
-      _changes: [{ 部门: r.to.name, 岗位: post.job, 日期: r.at.slice(0, 10), 原因: post.reason }, ...(p._changes || [])],
+      _changes: [{ 部门: r.to.name, 岗位: post.job, 岗位级别:post.grade, 日期: r.at.slice(0, 10), 原因: post.reason }, ...(p._changes || [])],
       _log: [{ 操作模块: '任职', 操作内容: kind(r) + ' ' + r.id, 操作时间: stamp(now()), 操作人: OA.people[0] }, ...(p._log || [])],
     };
   }
@@ -685,7 +695,7 @@
     for (const el of document.querySelectorAll('[data-transfer-watch]'))
       if (el.isConnected) el.onTransferRefresh();
   }
-  OA.transfers = { orders, byId, find, applied, pending, unfinished, canCorrect, preview, inspect, submit, submitMany, newestFirst, act, actions, prompts, required, proofNames, kind, stamp, watch, demo,
+  OA.transfers = { orders, byId, find, applied, pending, unfinished, canCorrect, correctDepartment, preview, inspect, submit, submitMany, newestFirst, act, actions, prompts, required, proofNames, kind, stamp, watch, demo,
     approvalSummary,exitChecks,exitIssues,exitOpen,submitExit,groupFor,demoGroup,canExit,sameMinute,nextMinute,withdraw,ticket, position, checks, auditSource, departure, activate, sync, record, refresh, prepare, checkReceipts, reason, cross, label, jobList, account, sourceIdentity, targetUid };
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('rows.员工档案') || e.key?.endsWith('org.processResults')) {

@@ -234,14 +234,8 @@
         if(p) {
           job.innerHTML=fields('主体:view',{主体:O.shortName(O.snapshot(),p._workCo)})+
             '<div class="field"><span class="label">部门：</span><div class="control">'+
-            '<output title="'+esc(p.组织路径)+'">'+esc(p.部门)+'</output>'+
-            (p._active && linked?button('调动','link','data-transfer-account'):'')+'</div></div>'+
+            '<output title="'+esc(p.组织路径)+'">'+esc(p.部门)+'</output></div></div>'+
             fields('岗位:view 入职日期:view',{岗位:p.岗位,入职日期:p.入职时间});
-          const transfer=$('[data-transfer-account]',job);
-          if(transfer) transfer.onclick=()=>OA.transferUI.start(p._id,()=>{
-            c.render();
-            if(d.open) render(O.staff().find(x=>x._id===p._id));
-          });
           return;
         }
         job.innerHTML=O.select('主体',O.corpOptions(db,true),r?._co || '','请选择主体')+
@@ -275,11 +269,12 @@
     const group=(name,children)=>({name,children});
     const actions={
       账号管理:'状态 更新 删除 超管 权限 提交 编辑 新增 全匹配姓名搜索 调动',
-      集团组织架构:'查看 添加 编辑 迁移 启用 禁用 操作日志',
-      钉钉主体管理:'查看 添加 编辑 绑定 解绑 同步',
+      部门管理:'查看 添加 编辑 迁移 启用 禁用 操作日志',
+      主体管理:'查看 添加 编辑 绑定 解绑 同步',
+      合同管理:'查看 更新合同信息 导出',
       员工档案:'查看 编辑 导入 导出 调动',角色管理:'查看 新增 编辑 删除 状态',调动管理:'查看 发起调动 发起迁移 移出原主体 撤销 导出',
     };
-    const block=['菜单管理','角色管理','账号管理','集团组织架构','岗位管理'];
+    const block=['菜单管理','角色管理','账号管理','部门管理','岗位管理'];
     function entry(name) {
       return group(name,[group('列表',split(actions[name] || '查看 新增 编辑 删除 导入 导出').map(action=>({name:action,menu:name})))]);
     }
@@ -297,11 +292,11 @@
   function permissionTree(host,items,initial,legacy,tab) {
     const nodes=[], selected=new Set(initial?.map(key=>key.replace('/调动记录/','/调动管理/'))), opened=new Set();
     function build(x,parent) {
-      const node={...x,parent,i:nodes.length,key:(parent?parent.key+'/':'')+x.name,depth:parent?parent.depth+1:0};
+      const node={...x,parent,i:nodes.length,key:(parent?parent.key+'/':'')+OA.permissionKey(x.name),depth:parent?parent.depth+1:0};
       nodes.push(node);
       node.kids=(x.children||[]).map(child=>build(child,node));
       node.leaves=node.kids.length?node.kids.flatMap(k=>k.leaves):[node.key];
-      const previous=x.menu==='调动管理'?'调动记录':x.menu;
+      const previous=x.menu==='调动管理'?'调动记录':OA.permissionKey(x.menu);
       if(!initial && x.menu && (legacy?.[x.menu+tab] ?? legacy?.[previous+tab])?.[x.name]==='是') selected.add(node.key);
       return node;
     }

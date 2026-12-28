@@ -1,0 +1,19 @@
+.dbody .job-heading h3 { margin: 0 auto 0 0; }
+.dbody .job-heading.toolbar { padding-inline: 0; margin-top: 8px; }
+.job-rates .grid td input[type=number] { width: 84px; }
+.job-rates .grid td input[data-grade] { width: 96px; }
+.job-rates table:has(tbody tr:only-child) tr > :last-child { display: none; }
+.job-rates + [data-add-grade] { margin-top: 12px; }
+.job-rates strong { color: var(--blue); }
+
+[data-plans] table { table-layout: fixed; min-width: 700px; font-variant-numeric: tabular-nums; }
+[data-plans] th { height: 40px; }
+[data-plans] th:first-child { width: 38%; }
+[data-plans] th:nth-child(2) { width: 13%; }
+[data-plans] th:nth-child(3),
+[data-plans] th:nth-child(4) { width: 17%; }
+[data-plans] td:first-child:not(.empty) { white-space: normal; overflow-wrap: anywhere; line-height: 22px; }
+[data-plans] td:first-child span { display: inline-block; max-width: 100%; }
+[data-plans] td:has(.job-band) { padding: 0; height: 40px; }
+.job-band { padding-inline: 8px; line-height: 33px; overflow: hidden; text-overflow: ellipsis; }
+.job-band + .job-band { border-top: 1px solid var(--grid); }

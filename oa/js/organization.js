@@ -201,16 +201,17 @@
   const saved = read(key, []);
   const bindingSince = saved.some(legacyNodeChange) ? read('org.bindingSince', '') || now() : '';
   if (bindingSince && !read('org.bindingSince', '')) write('org.bindingSince', bindingSince);
-  // 只从已落盘的组织调整读取组织版本和逐人回执，防止一批人员仅部分生效。
-  let batches, storeEvents, staffOrders, anchors;
+  // 组织版本和个人接收回执分别按已保存的时间生效。
+  let batches, storeEvents, staffOrders, assignments, anchors;
   function reloadBatches() {
     batches = OA.batchStore.all();
     storeEvents = [];
     staffOrders = new Map();
+    assignments = new Map();
     anchors = new Map();
     for (const b of batches) {
       // 预约后固定正式员工及来访样例的业务日期，避免跨日复核时生成一趟新的出差。
-      if (b.event || ['待生效', '待复核', '待准备'].includes(b.stage)) {
+      if (b.event || (b.moveAfterExit && b.stage!=='已撤销') || ['待生效', '待复核', '待准备'].includes(b.stage)) {
         for (const id of b.datedPeople || b.members.map((m) => m.person))
           if (!anchors.has(id) || anchors.get(id) > b.day) anchors.set(id, b.day);
       }
@@ -221,8 +222,18 @@
         const id = item.person;
         if (!staffOrders.has(id)) staffOrders.set(id, []);
         staffOrders.get(id).push(item.order);
+        // 仅在个人任职和组织节点切换之间覆盖主体，保留节点原路径和历史任职。
+        if (b.moveAfterExit && b.stage!=='已撤销') {
+          const r=item.order, joined=r.stage==='已生效' ? r.at : '', moved=b.event?.at || '';
+          if (joined===moved) continue;
+          const beforeMove=joined && (!moved || joined<moved);
+          if (!assignments.has(id)) assignments.set(id,[]);
+          assignments.get(id).push({node:r.to.node,hire:r.hire,co:beforeMove?r.to.co:r.from.co,
+            start:beforeMove?joined:moved,end:beforeMove?moved:joined});
+        }
       }
     }
+    for (const rows of assignments.values()) rows.sort((a,b)=>b.start.localeCompare(a.start));
     return batches;
   }
   reloadBatches();
@@ -278,13 +289,15 @@
     }
     return db;
   }
-  function path(db, n) {
+  // 仅调整 OA 层级时，通讯录沿原部门路径继承，直到明确迁移或移回原主体。
+  const syncParent = n => n.syncParent || n.parent;
+  function path(db, n, directory=false) {
     const arr = [],
       visited = new Set();
     while (n && !visited.has(n.id)) {
       arr.unshift(n);
       visited.add(n.id);
-      n = db.nodes[n.parent];
+      n = db.nodes[directory ? syncParent(n) : n.parent];
     }
     return arr;
   }
@@ -297,7 +310,7 @@
   const storeOf = (db, n) => path(db,n).map((x) => linkedStore(x.id)).find(Boolean);
   const active = (r, day) => !!r && (!r.from || r.from <= day) && (!r.to || r.to >= day);
   const source = (db, n, k) =>
-    path(db, n)
+    path(db, n, k==='通讯录')
       .reverse()
       .find((x) => x[k]?.length);
   const corp = (db, n) => source(db, n, '通讯录')?.通讯录 || '';
@@ -305,8 +318,8 @@
   const shortName = (db,k) => db.corp[k]?.label || db.corp[k]?.name || '未绑定';
   const coName = (db, n, k) => cname(db, corp(db, n, k));
   function binding(db, n) {
-    const parent = source(db, db.nodes[n.parent], '通讯录');
-    const below = nodes(db).filter((x) => x.id !== n.id && x.通讯录 && within(db, x, n.id));
+    const parent = source(db, db.nodes[syncParent(n)], '通讯录');
+    const below = nodes(db).filter((x) => x.id !== n.id && x.通讯录 && path(db,x,true).some(a=>a.id===n.id));
     return { parent, below };
   }
   // 列表、档案和保存后的摘要共用当前这次入职的合同，旧档案沿用原来的文件和日期。
@@ -319,30 +332,51 @@
   }
   const contractOverlaps = (s,c) => (!c.开始日期 || !s.to || c.开始日期 + 'T00:00' < s.to) &&
     (!c.结束日期 || c.结束日期 >= s.from.slice(0,10));
+  // 对应日期在目标月不存在时取月末，例如 12 月 31 日至次年 2 月末。
+  function contractLimit(day) {
+    const [year,month,d]=day.split('-').map(Number);
+    const last=new Date(year,month+2,0);
+    last.setDate(Math.min(d,last.getDate()));
+    return OA.ymd(last);
+  }
   function contractState(c, day) {
     if (!c?.合同) return c ? '未上传' : '未签署';
     if (!c.合同签署时间 || c.合同签署时间 > day) return '未签署';
     if (c.开始日期 > day) return '待生效';
     if (!c.结束日期) return '已签署';
     if (c.结束日期 < day) return '已过期';
-    if (Date.parse(c.结束日期) - Date.parse(day) <= 30 * 86400000) return '即将到期';
+    if (c.结束日期 && c.结束日期<=contractLimit(day)) return '即将到期';
     return '已签署';
   }
-  function contractSummary(spell, day = date()) {
+  function contractOverview(spell, day = date()) {
     const list = contracts(spell);
-    const signed = list.filter(c => ['已签署','即将到期'].includes(contractState(c,day)));
-    const newest = rows => rows.slice().sort((a,b) => String(b.结束日期 || '').localeCompare(a.结束日期 || ''))[0];
-    const current = newest(signed) || newest(list);
+    const end=c=>c.结束日期 || '9999-12-31';
+    const signed=list.filter(c=>c.合同 && c.合同签署时间 && c.合同签署时间<=day)
+      .sort((a,b)=>end(b).localeCompare(end(a)));
+    const current=signed.find(c=>c.开始日期<=day) || signed.at(-1) || list[0];
+    const state=!current && !spell._contracts && spell.合同开始日期 ? '未上传' : contractState(current,day);
+    // 只跟进本次入职连续覆盖的最后一份已签合同。未签、未上传或中断的续约不能消除提醒。
+    let last=current;
+    for (const c of signed.reverse()) {
+      if (c.开始日期>day && last?.结束日期 && end(c)>end(last) &&
+          Date.parse(c.开始日期)<=Date.parse(last.结束日期)+86400000) last=c;
+    }
+    const due=['即将到期','已过期'].includes(state) && last.结束日期 && last.结束日期<=contractLimit(day);
+    return {current,state,last,due:!!due};
+  }
+  function contractSummary(spell, day = date()) {
+    const {current,state}=contractOverview(spell,day);
     return {
       劳动合同: current?.合同 || '', 合同开始日期: current?.开始日期 || '', 合同结束日期: current?.结束日期 || '',
-      有效合同状态: !current && !spell._contracts && spell.合同开始日期 ? '未上传' : contractState(current,day),
+      有效合同状态: state,
     };
   }
+  const sampleExpiry={2:-21,3:5,6:18,7:38,8:-7,10:51,12:29,15:2,18:45,20:-1,22:12,26:0,27:24,50:9,51:56};
   function baseStaff(i) {
     const p = OA.staffBase(i);
     p.劳动合同 = i % 4 === 1 ? '' : '劳动合同 ' + (1000 + i);
     p.合同开始日期 = sampleOffset(-320 - i);
-    p.合同结束日期 = sampleOffset(410 - i);
+    p.合同结束日期 = sampleOffset(sampleExpiry[i] ?? 410 - i);
     p.入职日期 = p.入职时间 = sampleOffset(-360 - i * 20);
     if (p.离职时间) p.离职时间 = sampleOffset(-i);
     if (p.转正时间) p.转正时间 = sampleOffset(-270 - i * 20);
@@ -394,6 +428,7 @@
         性别: '女',
       });
     }
+    p.岗位级别=p.岗位==='店长'?'M1':'P1';
     return p;
   }
   function post(r, db) {
@@ -401,11 +436,11 @@
     // 老档案只保存了原部门名称。改名或新增同名分支后，原任职仍跟随原编号。
     const moved=db.relocations[r._id];
     if (moved && moved.hire===r.入职时间 && (!latest || latest.at<moved.at))
-      return {node:moved.node,job:moved.job};
+      return {node:moved.node,job:moved.job,grade:latest?.grade ?? r.岗位级别};
     const original = latest?.dept || r.部门, i = depts.indexOf(original);
     const legacy = i >= 0 ? 'd' + i : original === '华南运营部' ? 'OPS' : stores.find((s) => s.name === original)?.id;
     const node = latest?.node || r._home || legacy || initialId(original, db);
-    return { node, job: latest?.job || r.岗位 };
+    return { node, job: latest?.job || r.岗位, grade:latest?.grade ?? r.岗位级别 };
   }
   function initialId(value, db, code = '') {
     const name = String(value || '').trim(), list = nodes(db).filter(n => n.enabled);
@@ -415,10 +450,10 @@
       : name === n.name + '（' + n.code + '）' || name === n.name || name === n.code);
     return matches.length === 1 ? matches[0].id : undefined;
   }
-  function present(r, db) {
+  function present(r, db, includeAssignments=true) {
     const previous = r._past?.find((x) => x.入职时间 <= db.day && db.day < x.离职时间);
     if (previous) r = { ...r, _posts: [], ...previous };
-    const { node, job } = post(r, db),
+    const { node, job, grade } = post(r, db),
       n = db.nodes[node];
     const employed = (!r.入职时间 || r.入职时间 <= db.day) && (r.离职时间 ? r.离职时间 > db.day : r.状态 !== '离职');
     // 解绑、重新绑定只调整部门同步。保留原任职，直至明确办理调动或再次入职。
@@ -426,12 +461,16 @@
     const keep=prior && prior.node===node && prior.hire===r.入职时间 && (prior.mapped || '')===mapped &&
       !r._posts?.some(p=>p.at<=db.at && (p.at>prior.at && p.node!==node ||
         p.at>=prior.at && mapped && p.targetCo===mapped));
-    const workCo=keep?prior.co:mapped;
+    const assignment=includeAssignments && assignments.get(r._id)?.find(x=>x.node===node && x.hire===r.入职时间 &&
+      x.start<=db.at && (!x.end || db.at<x.end));
+    const correction=r._posts?.find(x=>x.at<=db.at);
+    const corrected=correction?.correction && correction.node===node && correction.mapped===mapped;
+    const workCo=assignment?.co || (corrected?correction.targetCo:keep?prior.co:mapped);
     const p = {
       ...r,
       _home: node,
       _workCo: workCo,
-      岗位: job,
+      岗位: job, 岗位级别:grade,
       部门: n?.name || r.部门,
       _node: node,
       _active: employed,
@@ -573,8 +612,9 @@
       const db = snapshot(at, all);
       if (!bindingSince || at >= bindingSince) {
         for (const n of nodes(db)) {
+          if (n.syncParent && path(db,n,true)[0]?.id!=='G001') return '请选择有效的通讯录上级';
           if (!n.通讯录) continue;
-          const parent = source(db, db.nodes[n.parent], '通讯录');
+          const parent = source(db, db.nodes[syncParent(n)], '通讯录');
           if (parent) return parent.name + '与下级' + n.name + '不能同时绑定钉钉主体（' + db.day + '）';
         }
       }
@@ -786,7 +826,7 @@
     stores,
     names,
     baseStaff, salaryVersions,
-    contracts, contractOverlaps, contractState, contractSummary,
+    contracts, contractOverlaps, contractState, contractSummary, contractOverview, contractLimit,
     demoDays, sampleDay, sampleOffset,
     storeOf, linkedStore, shortName,
 
@@ -800,6 +840,7 @@
     events,
     snapshot,
     path,
+    syncParent,
     label,
     nodes,
     within,

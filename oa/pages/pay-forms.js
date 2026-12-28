@@ -169,12 +169,11 @@
             }
           }
         }
-        return db.change([r], {
-          ...Object.fromEntries(Object.entries(v).filter(([k]) => !k.includes('.'))),
-          _rules: rules,
-        });
+        const patch=OA.policy.patch(f,r,{状态:r?.状态 || '启用',...Object.fromEntries(Object.entries(v).filter(([k])=>!k.includes('.'))),_rules:rules});
+        return patch && db.change([r],patch);
       }
     );
+    OA.policy.mount(form,r);
     for (const section of $$('[data-section]', form)) {
       const i = +section.dataset.section,
         n = groups[i],
@@ -224,9 +223,11 @@
   };
   handlers.新增薪酬核算 = () => {
     const db = OA.planStore(),
-      r = db.all().find((x) => x._id === OA.params.get('id'));
-    choices.计薪规则列表 = dataset('计薪规则', OA.rules())
-      .all()
+      r = OA.policy.plans().find((x) => x._id === OA.params.get('id'));
+    const available=dataset('计薪规则',OA.rules()).all();
+    const bound=available.find(x=>x._id===r?._ruleId);
+    if(bound) r.考勤计薪规则=bound.名称;
+    choices.计薪规则列表 = available
       .filter((x) => x.状态 === '启用' || x.名称 === r?.考勤计薪规则)
       .map((x) => x.名称);
     const items = OA.itemRows(),
@@ -234,11 +235,8 @@
     const markup =
       tabBar(tabs, '基本信息') +
       '<section class="line" data-basic><div class="form setup-name">' +
-      fields('!方案名称 !考勤计薪规则:计薪规则列表 !适用范围:@范围:点击上面选择按钮选择部门或人员', {
-        ...r,
-        适用范围: OA.scopeValue(r, r?.适用范围),
-      }) +
-      '</div><p class="note">适用范围默认优先级为人员 ＞ 部门</p></section>' +
+      fields('!方案名称 !考勤计薪规则:计薪规则列表',r || {})+
+      '</div></section>'+
       '<section class="line" data-items hidden>' +
       table('选择 序号 薪酬核算项目 规则 数据来源', items, (row, k, i) => {
         if (k === '选择')
@@ -260,23 +258,21 @@
       r || { 状态: '启用' },
       () => navigate('薪酬方案', { tab: '薪酬方案' }),
       (v, f) => {
-        if (!v.方案名称 || !v.适用范围 || !v.考勤计薪规则) {
+        if (!v.方案名称 || !v.考勤计薪规则) {
           show(true);
-          toast('请填写方案名称、考勤计薪规则和适用范围', true);
+          toast('请填写方案名称和考勤计薪规则', true);
           return false;
         }
         if (db.all().some((x) => x.方案名称 === v.方案名称 && x._id !== r?._id)) {
           toast('方案名称已存在', true);
           return false;
         }
-        return db.change([r], {
-          ...v,
-          核算进度: '未核算',
-          _scope: OA.scopeKeys(v.适用范围),
-          _items: $$('tbody input:checked', f).map((x) => +x.value),
-        });
+        const patch=OA.policy.patch(f,r,{...v,_ruleId:available.find(x=>x.名称===v.考勤计薪规则)?._id,核算进度:'未核算',_items:$$('tbody input:checked',f).map(x=>+x.value)});
+        if(!patch) {show(true);return false;}
+        return db.change([r],patch);
       }
     );
+    OA.policy.mount(form,r);
     function show(basic) {
       $('[data-basic]', form).hidden = !basic;
       $('[data-items]', form).hidden = basic;

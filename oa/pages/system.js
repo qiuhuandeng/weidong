@@ -213,7 +213,7 @@
             collect(f);
             f._node = n;
             f._tab = t;
-            const key = t === '基础设置' ? t : n + t;
+            const key = t === '基础设置' ? t : OA.permissionKey(n) + t;
             $$('[data-node]', f).forEach((b) => {
               b.classList.toggle('active', b.dataset.node === n);
               if (b.dataset.node === n) b.parentNode.open = true;
@@ -246,108 +246,6 @@
       draft[f._key] = v;
     }
   }
-  const structure = '基本工资 岗位薪资 社保补贴 加班费 保密费 其他薪资';
-  function job(r, c) {
-    let levels = r?._levels || [r || {}];
-    dialog(
-      r ? '编辑岗位' : '新增岗位',
-      '<div class="form double">' +
-        fields('!岗位名称 !所属部门:@+部门 ' + state, r || {}) +
-        '</div><h3>标准薪资</h3><div class="grid"><table><thead><tr>' +
-        split('级别 ' + structure + ' 合计 绩效 操作')
-          .map((k) => '<th>' + k + '</th>')
-          .join('') +
-        '</tr></thead><tbody></tbody></table></div><br>' +
-        button('添加级别', 'link', 'data-add', 'plus'),
-      (v, f) => {
-        let rows = $$('tbody tr', f).map((tr) =>
-          Object.fromEntries($$('input', tr).map((x) => [x.dataset.key, x.value]))
-        );
-        const total = rows.map((row) => split(structure).reduce((s, k) => s + Number(row[k]), 0));
-        return c.save(r, {
-          ...v,
-          ...rows[0],
-          级别: rows.map((row) => row.级别).join('、'),
-          薪资标准: total.join(' / '),
-          _levels: rows,
-          更新时间: date(),
-        });
-      },
-      {
-        width: 1120,
-        init(f) {
-          const add = (data) => {
-            const body = $('tbody', f),
-              tr = body.insertRow();
-            tr.innerHTML =
-              split('级别 ' + structure + ' 合计 绩效')
-                .map((k) =>
-                  k === '合计'
-                    ? '<td data-total></td>'
-                    : '<td><input style="width:84px" aria-label="' +
-                      k +
-                      '" data-key="' +
-                      k +
-                      '" type="' +
-                      (k === '级别' ? 'text' : 'number') +
-                      '" value="' +
-                      esc(data[k] ?? (k === '级别' ? 'P' + body.rows.length : 0)) +
-                      '"></td>'
-                )
-                .join('') +
-              '<td>' +
-              button('移除', 'link danger', 'data-del') +
-              '</td>';
-            $('[data-del]', tr).onclick = () => {
-              if (body.rows.length > 1) tr.remove();
-              else toast('请保留一个级别', true);
-            };
-            tr.oninput = () =>
-              ($('[data-total]', tr).textContent = $$('input[type=number]', tr)
-                .slice(0, -1)
-                .reduce((s, x) => s + Number(x.value), 0));
-            tr.oninput();
-          };
-          levels.forEach(add);
-          $('[data-add]', f).onclick = () => add({});
-        },
-      }
-    );
-  }
-  OA.createPosition = (done) =>
-    job(null, {
-      save: (_, patch) => {
-        if (!OA.dataset('岗位管理', []).change([null], patch)) return false;
-        done();
-        OA.toast('已新增岗位');
-      },
-    });
-  register('岗位管理', () => ({
-    filters: '部门:@部门 岗位名称',
-    alias: { 部门: '所属部门' },
-    search: '查看',
-    tools: '新增岗位',
-    cols: '岗位名称 级别 薪资标准 ' + structure + ' 绩效 更新时间 状态',
-    groups: { 薪资标准结构: structure },
-    ops: '编辑',
-    switches: '状态',
-    rows: jobs.map((n, i) => ({
-      岗位名称: n,
-      所属部门: depts[i],
-      级别: 'P1',
-      薪资标准: 6100,
-      基本工资: 3500,
-      岗位薪资: 1800,
-      社保补贴: 500,
-      加班费: 100,
-      保密费: 100,
-      其他薪资: 100,
-      绩效: 600,
-      更新时间: date(-i),
-      状态: '启用',
-    })),
-    actions: { 新增岗位: job, 编辑: job },
-  }));
   function menu(r, c, b) {
     const child = b.dataset.act === '新增子菜单',
       org = child ? null : r;

@@ -24,7 +24,7 @@
   const adjustRow = (a) => ({ _id:a.id, 调整单号:a.id, 姓名:a.name, 集团人员号:a.number, 凭证编号:a.ref, 调整类型:a.kind,
     原薪期:a.sourceMonth, 处理月份:a.month, 归属部门:a.store, 调整金额:money(a.amount), 审核状态:a.stage, 原结算单:a.origin });
   const actions = (v) => {
-    if (v.frozen) return ['发起调整', ...(!v.saved.receipt && v.b.total > 0 ? ['模拟发放'] : [])];
+    if (v.frozen) return ['发起调整'];
     if (v.stage === '已核对') return ['撤回核对','确认封账'];
     return v.stage === '待处理' ? [] : ['确认核对'];
   };
@@ -135,10 +135,10 @@
     if (tab === '结算明细') {
       return info({ 固定工资:wage(b,b.fixed,yuan), 考勤津贴:yuan(b.allowance), 绩效提成:yuan(b.commission),
         跨期调整:yuan(b.correction), 工资小计:wage(b,b.pay,yuan), 绩效小计:yuan(b.perf), 发放方:b.payer + '（演示）',
-        模拟回执:saved?.receipt ? saved.receipt.id + ' · ' + fmt(saved.receipt.at) : '未模拟发放' }) +
+        模拟回执:saved?.receipt ? saved.receipt.id + ' · ' + fmt(saved.receipt.at) : saved?.transfers?.length?'部分发放':'未模拟发放' }) +
         '<h3>固定工资分段</h3>' +
-        table('生效时间 截止时间 任职部门 钉钉主体 月薪标准 标准来源 分段金额',b.parts.map((x) => ({
-          生效时间:fmt(x.start), 截止时间:fmt(x.end), 任职部门:x.store, 钉钉主体:x.corp, 月薪标准:x.rate===null?'—':money(x.rate),
+        table('生效时间 截止时间 任职部门 薪酬方案 计薪规则 发放公司 钉钉主体 月薪标准 标准来源 分段金额',b.parts.map((x) => ({
+          生效时间:fmt(x.start), 截止时间:fmt(x.end), 任职部门:x.store,薪酬方案:x.plan,计薪规则:x.rule,发放公司:x.payer, 钉钉主体:x.corp, 月薪标准:x.rate===null?'—':money(x.rate),
           标准来源:x.source, 分段金额:x.rate===null?'待核对':money(x.amount),
         }))) + note('按当月任职有效时长折算，截止时刻不重复计入。多次任职共用一张月结单，离职空档不计薪。') +
         note('工资小计含固定工资、考勤津贴、补发及考勤补差。绩效小计含销售、服务提成及退款冲回。这里仅演示应发，不计算税费或社保。') +
@@ -156,10 +156,10 @@
         (frozen ? note('计薪分钟取封账快照。最新分钟及归集明细展示当前考勤依据。') : '');
     }
     if (tab === '绩效来源') return note('按业务发生时的任职归属计算提成。跨期退款只冲回对应销售行，已履约的服务提成保留。') +
-      table('订单号 业务行号 发生时间 项目 归属部门 钉钉主体 计提基数 比例 提成金额',b.orders.map((x) => ({
-        订单号:x.order, 业务行号:x.id, 发生时间:fmt(x.at), 项目:x.kind, 归属部门:x.store, 钉钉主体:x.corp,
-        计提基数:money(x.basis), 比例:x.rate + '%', 提成金额:money(x.amount),
-      })),(r,k) => k === '订单号' ? link(r[k],'订单',r[k]) : esc(r[k] ?? '—')) + (b.orders.length ? note(b.orders[0].rule + ' · 销售提成 5%，服务提成 10%。') : '') +
+      table('订单号 业务行号 发生时间 项目 归属部门 服务门店 绩效方案 发放公司 钉钉主体 计提基数 比例 提成金额',b.orders.map((x) => ({
+        订单号:x.order, 业务行号:x.id, 发生时间:fmt(x.at), 项目:x.kind, 归属部门:x.store,服务门店:x.service,绩效方案:x.rule,发放公司:x.payer, 钉钉主体:x.corp,
+        计提基数:money(x.basis), 比例:x.rate==null?'—':x.rate + '%', 提成金额:money(x.amount),
+      })),(r,k) => k === '订单号' ? link(r[k],'订单',r[k]) : esc(r[k] ?? '—')) + (b.orders.some(x=>x.rate!=null) ? note('门店演示方案 · 销售提成 5%，服务提成 10%。') : '') +
       '<h3>本期退款冲回</h3>' + adjustmentTable(S.load().adjustments.filter((x) => x.target === b.id &&
         x.kind === '退款冲回' && x.stage === '已入账'));
     if (tab === '成本分摊') return note(needsRate(b) ? '补齐薪资标准后核对分摊合计。' : '应发 ' + yuan(b.total) + '　成本合计 ' + yuan(sum(b.costs,'total')) + '　差额 ' + yuan(b.diff)) +
@@ -179,7 +179,7 @@
       const bill = month === b.month ? b : S.current(month,b.person)?.b;
       return (bill?.orders || []).filter(x => x.order === order).map(x => ({
         _origin:bill.id, 发生时间:fmt(x.at), 项目:x.kind, 业务行号:x.id, 钉钉主体:x.corp,
-        归属部门:x.store, 任职编号:x.period, 计提基数:money(x.basis), 比例:x.rate + '%', 提成金额:money(x.amount),
+        归属部门:x.store, 任职编号:x.period, 计提基数:money(x.basis), 比例:x.rate==null?'—':x.rate + '%', 提成金额:money(x.amount),
       }));
     }).sort((a,b) => a.发生时间.localeCompare(b.发生时间));
     const refunds = db.adjustments.filter(a => a.kind === '退款冲回' && rows.some(x => x._origin === a.origin && x.业务行号 === a.line));
@@ -241,9 +241,9 @@
       任职段数:new Set(b.parts.map((s) => s.period)).size, 计薪分钟:b.minutes, 固定工资:wage(b,b.fixed), 考勤津贴:money(b.allowance),
       绩效提成:money(b.commission), 跨期调整:money(b.correction), 工资小计:wage(b,b.pay), 绩效小计:money(b.perf),
       应发合计:wage(b,b.total), 结算状态:v.stage, 组织迁移单号:b.batches,
-      模拟发放:v.saved?.receipt ? '已记录' : '未记录', 核对提示:v.changed && v.frozen ? '封账后有变化' : b.issues.join('，') };
+      模拟发放:v.saved?.receipt ? '已记录' : v.saved?.transfers?.length?'部分发放':'未记录', 核对提示:v.changed && v.frozen ? '封账后有变化' : b.issues.join('，') };
   }
-  const columns = '序号 姓名 集团人员号 结算状态 任职段数 计薪分钟 固定工资 考勤津贴 绩效提成 跨期调整 应发合计 模拟发放 核对提示';
+  const columns = '序号 姓名 集团人员号 成本组织 结算状态 任职段数 计薪分钟 固定工资 考勤津贴 绩效提成 跨期调整 应发合计 模拟发放 核对提示';
   function exportRows(c, split) {
     const data = c.selected.length ? c.selected : c.filtered;
     if (!data.length) return O.problem('没有可导出的结算数据');
@@ -271,13 +271,14 @@
     const freeze = (r,c) => confirmBills((r ? [r] : c.selected).map((x) => x._view),'确认封账',c);
     const perf = focus === '绩效来源';
     const batch=!focus && O.batches().find(b=>b.id===OA.params.get('migration') && b.event);
-    let initial = state.query || (batch?{薪期:batch.at.slice(0,7),关键词:batch.id}:null);
+    let initial = batch?{薪期:OA.params.get('month') || batch.at.slice(0,7),关键词:batch.id}:state.query;
     return OA.list('月度结算',{
       ...shared, multi:!focus,
       cell:(r,k) => k === '集团人员号' ? OA.action(r[k],'link','查看档案') :
+        k==='成本组织'?'<span title="'+esc(r.成本组织)+'">'+esc([...new Set(r._view.b.costs.map(x=>x.path?.split(' / ').at(-1)))].join('、'))+'</span>':
         k === '关联订单' && r._orders.length === 1 ? OA.action(r.关联订单,'link','订单追溯') : shared.cell(r,k),
-      filters:'薪期:month 结算状态:待处理|待核对|已核对|待重核|已封账 关键词:text:姓名、人员号、订单号或单号',
-      alias:{ 关键词:(r) => [r.姓名,r.集团人员号,r.结算单号,r.组织迁移单号,r.关联订单].join(' ') },
+      filters:'薪期:month 部门:@部门 结算状态:待处理|待核对|已核对|待重核|已封账 关键词:text:姓名、人员号、订单号或单号',
+      alias:{ 部门:r=>r.成本组织,关键词:(r) => [r.姓名,r.集团人员号,r.结算单号,r.组织迁移单号,r.关联订单].join(' ') },
       defaults:{ 薪期:S.demoMonth },
       all() {
         if (initial) { this.q = initial; initial = null; }
@@ -291,10 +292,10 @@
             const source = db.bills[a.origin]?.snapshot?.orders.find(x => x.id === a.line);
             if (source) orders.add(source.order);
           }
-          return { ...row(v), _orders:[...orders], 关联订单:[...orders].join('、') || '—' };
+          return { ...row(v),成本组织:[...new Set(v.b.costs.map(x=>x.path))].join('、'),_orders:[...orders], 关联订单:[...orders].join('、') || '—' };
         });
       },
-      cols:focus ? '序号 姓名 集团人员号 薪期 结算状态 任职段数 ' +
+      cols:focus ? '序号 姓名 集团人员号 薪期 成本组织 结算状态 任职段数 ' +
         (perf ? '关联订单 绩效提成 绩效小计 工资小计' : '固定工资 考勤津贴 工资小计 绩效小计') + ' 应发合计 模拟发放' : columns,
       tools:(focus ? '' : '批量核对 批量封账 ') + '调整示例月 本月 导出结算 导出成本分摊',
       plain:!!focus,

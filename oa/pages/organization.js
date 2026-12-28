@@ -45,6 +45,7 @@
   const titleFor = (items, id) => items.find((r) => r._id === id)?.姓名 || '—';
   const stamp = (at) => at?.replace('T', ' ') || '—';
   function bindingLabel(db, n) {
+    if (n.syncParent) return '保留原钉钉部门';
     if (n.通讯录) return '本级设置';
     const { parent, below } = O.binding(db, n);
     if (parent) return '继承自' + parent.name + '（只读）';
@@ -91,6 +92,7 @@
       const source = e.origin || (e.ding ? '钉钉同步 · ' + company : store ? 'OA 组织架构' :
         action === '自动生效' ? '系统自动执行' : !e.patches.length ? '系统' : 'OA 组织架构');
       let text = describeAction(e,trace);
+      if (e.reason==='仅调整组织架构') text+='，保留原钉钉部门和任职';
       if (e.ding) text = '从' + company + '同步，' + text;
       if (action === '提交调整') text = '提交组织迁移，' + text;
       if (action === '预约变更') text = '预约 ' + stamp(e.at) + (store ? ' 调整，' : ' 生效，') + text;
@@ -321,10 +323,10 @@
       };
     }});
   }
-  OA.handlers['钉钉主体管理']=()=>{
+  OA.handlers['主体管理']=()=>{
     const ui=OA.directoryUI;
     D.sync();
-    OA.views('钉钉主体管理',{
+    OA.views('主体管理',{
       钉钉主体:()=>({
         columnKey:'钉钉企业同步',all:corpRows,
         filters:'关键词:text:企业名称、简称、CorpId、负责人 绑定组织:text:组织名称 同步状态:正常|存在差异|待核对|同步失败|未绑定|已暂停|停用',
@@ -366,54 +368,77 @@
   };
   const { parentField,parentPicker,glyph,arrow,flatten,lineage,flip } = OA.orgTree;
   const { locked } = OA.transferUI;
-  // 添加只读显示继承关系。部门映射由钉钉主体管理维护。
+  function chooseMove(db,people,target,save,move) {
+    const origins=[...new Set(people.map(p=>O.shortName(db,p._workCo)))];
+    const option=(key,title,hint)=>'<label class="org-move-option"><input type="radio" name="处理方式" value="'+key+'"'+
+      (key==='oa'?' checked':'')+'><span><strong>'+title+'</strong><small>'+hint+'</small></span></label>';
+    dialog('组织归属发生变化',info({钉钉主体:origins.join('、')+' → '+O.shortName(db,target),涉及员工:people.length+' 人'})+
+      option('oa','仅调整组织架构','调整 OA 上级，保留原钉钉部门和员工任职。')+
+      option('move','组织及员工一起迁移','进入组织迁移，选择随迁员工并推送入职。'),
+      v=>v.处理方式==='move'?move():save(),{modal:true,ok:'保存',init(f){
+        f.onchange=()=>$('button[type=submit]',f).textContent=f.elements.处理方式.value==='move'?'下一步':'保存';
+      }});
+  }
   function editNode(n,add,done) {
     const db=snapshot(), revisionAtOpen=revision(), node=add ? 'D'+O.id().slice(0,6).toUpperCase() : n.id;
     const head=!add && leader(db,node);
     if (add && !n.enabled) return problem('请先启用上级组织');
-    const content=(add ? parentField(db,n)+fields('!组织名称') : locked('组织名称',n.name)) +
-      select('负责人',personOptions(db),head?.person,'暂不指定',false) +
-      (add ? '<div data-assignment></div>' : '') +
+    const parent=add?n:db.nodes[n.parent];
+    const content=(parent?parentField(db,parent):'')+fields('!组织名称',{组织名称:add?'':n.name})+
+      '<div data-assignment></div>'+select('负责人',personOptions(db),head?.person,'暂不指定',false)+
       fields('排序:number 备注:area',{排序:add?0:n.sort || 0,备注:add?'':n.memo || ''});
-    dialog(add?'添加组织':'编辑组织',form(content)+(!add && n.parent?
-      '<p class="note">修改组织名称或上级组织，请前往「调动管理 → 组织迁移」发起迁移。</p>':''),(v)=>{
+    dialog(add?'添加组织':'编辑组织',form(content),(v,f,drawer)=>{
       if (revisionAtOpen!==revision()) return problem('组织或人员已有更新，请关闭后重新编辑');
-      const at=now(), name=add?v.组织名称:n.name;
+      const at=now(), name=v.组织名称, up=v.上级组织 || '', moved=!add && up!==n.parent;
       const changes={sort:Number(v.排序 || 0),memo:v.备注};
-      if (add) {
-        if (nodes(db).some((x)=>x.enabled && x.parent===v.上级组织 && x.name===name))
-          return problem('同一上级已有同名组织，请更换名称');
-        if (!db.nodes[v.上级组织]?.enabled) return problem('所选上级组织不可用');
-        Object.assign(changes,{name,parent:v.上级组织,code:node,enabled:true,created:at.slice(0,10),
-          通讯录:'',dingDept:''});
-      } else {
+      if (add && nodes(db).some(x=>x.enabled && x.parent===up && x.name===name))
+        return problem('同一上级已有同名组织，请更换名称');
+      if ((add || moved) && !db.nodes[up]?.enabled) return problem('所选上级组织不可用');
+      if (add) Object.assign(changes,{name,parent:up,code:node,enabled:true,created:at.slice(0,10),通讯录:'',dingDept:''});
+      else {
+        if (!moved && name!==n.name) changes.name=name;
         if (changes.sort===(n.sort || 0)) delete changes.sort;
         if (changes.memo===(n.memo || '')) delete changes.memo;
       }
-      const patches=[];
-      if (Object.keys(changes).length) patches.push(['nodes',node,changes]);
+      const extras=[];
+      if (Object.keys(changes).length) extras.push(['nodes',node,changes]);
       if (v.负责人!==undefined && (head?.person || '')!==v.负责人) {
-        if (head) patches.push(['manager',head.id,null]);
-        if (v.负责人) {
-          if (!staff(db).some((p)=>p._id===v.负责人 && p._active)) return problem('该负责人已不在职，请重新选择');
-          patches.push(['manager',O.id(),{node,person:v.负责人,role:'负责人',from:at.slice(0,10)}]);
-        }
+        if (head) extras.push(['manager',head.id,null]);
+        if (v.负责人) extras.push(['manager',O.id(),{node,person:v.负责人,role:'负责人',from:at.slice(0,10)}]);
       }
-      if (!patches.length) return problem('组织信息未变化');
-      const type=add?'添加组织':Object.keys(changes).length?'编辑组织':'修改负责人';
-      return commit({type,node,label:name,at,patches,reason:type},()=>done(node));
+      const type=add?'添加组织':moved || Object.keys(changes).length?'编辑组织':'修改负责人';
+      const save=(patches,reason=type)=>{
+        if (!commit({type,node,label:name,at:now(),patches,reason},()=>done(node))) return false;
+        const view=snapshot(), x=view.nodes[node];
+        if (x?.enabled && corp(view,x) && (add || name!==n.name || moved && reason===type) && D.state(view,x)!=='已同步')
+          OA.toast('OA 已保存，钉钉部门差异可在「主体管理」查看',true);
+        return true;
+      };
+      if (!moved) return extras.length?save(extras):problem('组织信息未变化');
+      const target=corp(db,db.nodes[up]);
+      const people=target?D.branchStaff(db,node).map(p=>O.present(p,db,false))
+        .filter(p=>p._workCo && p._workCo!==target):[];
+      if (!people.length) return save(OA.handoverUI.movePatches(db,n,up,name,extras));
+      chooseMove(db,people,target,()=>{
+        if (revisionAtOpen!==revision()) return problem('组织或人员已有更新，请关闭后重新编辑');
+        const patch={parent:up,name,syncParent:O.syncParent(n)};
+        if (!save([['nodes',node,patch],...extras],'仅调整组织架构')) return false;
+        drawer.close();
+      },()=>{
+        OA.handoverUI.start(n,id=>{drawer.close();done(id);},{parent:up,name,extras});
+      });
+      return false;
     },{ok:add?'确定':'保存',init(f){
-      if (!add) {
-        if (!n.enabled) f.elements.负责人.disabled=true;
-        return;
-      }
+      if (!add && !n.enabled) f.elements.负责人.disabled=true;
       const area=$('[data-assignment]',f);
       function renderCorp() {
-        const inherited=corp(db,db.nodes[f.elements.上级组织.value]);
-        area.innerHTML=locked('钉钉主体',inherited?O.shortName(db,inherited)+'（继承）':'未绑定',
-          '继承主体',inherited?cname(db,inherited):'添加后可在钉钉主体管理中绑定');
+        const up=db.nodes[f.elements.上级组织?.value], current=add?'':corp(db,n);
+        const target=add || up?.id!==n.parent?corp(db,up) || current:current;
+        const changed=!add && target!==current;
+        area.innerHTML=locked('钉钉主体',(changed?O.shortName(db,current)+' → ':'')+O.shortName(db,target),
+          '继承主体',target?cname(db,target):'未绑定');
       }
-      parentPicker(f,db,'',renderCorp);
+      parentPicker(f,db,add?'':node,renderCorp);
       renderCorp();
     }});
   }
@@ -430,7 +455,7 @@
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('org.events') && $('.org-list',page)) OA.transfers.refresh();
   });
-  OA.handlers.集团组织架构 = () => {
+  OA.handlers.部门管理 = () => {
     const initial = OA.params.get('node'), point = OA.params.get('at') || '';
     const expanded = new Set(['G001','ONLINE','BEAUTY','SOUTH','GZ1','HQ']);
     let q = {}, searchSet, db, rows, all, live;
@@ -496,7 +521,8 @@
                     id: p._id, 集团人员号: p.集团人员号, 姓名: p.姓名, 所属组织: p.部门,
                     岗位: p.岗位, 入职日期: p.入职时间,
                   })),
-                  (r, k) => k === '操作' ? btn('查看档案', 'staff', r.id) : undefined
+                  (r, k) => k === '操作' ? '<div class="row-actions">'+btn('查看档案','staff',r.id)+
+                    (live?btn('更正部门','correct',r.id):'')+'</div>' : undefined
                 ) +
                 '<div class="pager">共 ' + people.length + ' 人' +
                 (total > 1
@@ -524,6 +550,7 @@
               const b = e.target.closest('button');
               if (!b) return;
               if (b.dataset.org === 'staff') return openStaff(b.dataset.key, render);
+              if (b.dataset.org === 'correct' && live) return OA.transferUI.correct(b.dataset.key,()=>{draw();render();});
               if (b.dataset.step) {
                 index += Number(b.dataset.step);
                 render();
@@ -646,6 +673,18 @@
     }
 
     const locked = (n) => !n.parent ? '集团根组织始终启用' : '';
+    function removeNode(n) {
+      if (!n.parent) return;
+      if (all.some(x=>x.parent===n.id || x.syncParent===n.id)) return problem('请先移走下级组织或关联的钉钉部门');
+      if (staffOf(n,true).length) return problem('请先调整该组织的在职员工');
+      const rev=revision(), patches=[['nodes',n.id,null]];
+      const head=leader(db,n.id);
+      if (head) patches.push(['manager',head.id,null]);
+      confirm('删除组织','确认从 OA 删除「'+n.name+'」？历史记录和钉钉部门将保留。',()=>{
+        if (rev!==revision()) return problem('组织或人员已有更新，请刷新后核对');
+        return commit({type:'删除组织',node:n.id,label:n.name,patches,reason:'删除组织'},drawHere);
+      },'删除');
+    }
     function switchState(n) {
       const reason = locked(n);
       if (reason) return problem(reason);
@@ -704,12 +743,12 @@
           return '<tr data-row="' + key + '"' + (hits.has(n.id) ? '' : ' class="org-context"') + '><td>' +
             '<div class="org-line" style="--depth:' + r.depth + '">' + arrow(r,'fold') +
             '<button type="button" data-org="node" data-key="' + key + '" title="' + esc(label(db,n)) + '">' +
-            glyph(n) + esc(n.name) + '</button>' + (n.通讯录 ? badge(db,n.通讯录,'直接绑定 · '+n.name) : '') +
+            glyph(n) + esc(n.name) + '</button>' + (n.syncParent && corp(db,n) ? badge(db,corp(db,n),'保留原钉钉部门') : n.通讯录 ? badge(db,n.通讯录,'直接绑定 · '+n.name) : '') +
             '</div></td><td>' + esc(managerName(n)) + '</td><td>' +
             btn((counts.get(n.id) || 0) + ' 人','allStaff',n.id) + '</td><td>' +
             esc(n.sort || 0) +
             '</td><td>' + state + '</td>' + (live ? '<td><div class="row-actions">' +
-              btn('添加','add',n.id) + btn('编辑','edit',n.id) + '</div></td>' : '') + '</tr>';
+              btn('添加','add',n.id) + btn('编辑','edit',n.id) + (n.parent?btn('删除','remove',n.id):'') + '</div></td>' : '') + '</tr>';
         }).join('') : '<tr><td class="empty" colspan="' + cols.length + '">' +
           (db.day < O.start ? '无可核验的历史版本，演示档案从 ' + O.start + ' 起可查。' : '暂无符合条件的组织') +
           '</td></tr>') + '</tbody></table></div>';
@@ -769,6 +808,7 @@
       }
       if (!live || !db.nodes[k]) return;
       if (a === 'state') return switchState(db.nodes[k]);
+      if (a === 'remove') return removeNode(db.nodes[k]);
       if (a === 'add' || a === 'edit') editNode(db.nodes[k],a === 'add',refresh);
     };
     draw(true);

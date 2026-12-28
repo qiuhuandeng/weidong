@@ -5,6 +5,8 @@
   const BOTH = '双向同步', OUT = 'OA → 钉钉', IN = '钉钉 → OA';
   const enabled = (c,p) => !!c?.enabled && c.cap.includes(p);
   const root = (db,n) => O.source(db,n,'通讯录')?.id;
+  const inScope = (db,n,id) => O.path(db,n,true).some(x=>x.id===id);
+  const directoryNode = n => n.syncParent ? {...n,parent:n.syncParent} : n;
   const match = (a,b) => a.corpId === b.corpId && a.deptId === b.deptId;
   const lookup = (node,s = load()) => s.rows.find((x) => x.node === node && x.active);
   const peer = (s,co,id) => s.rows.find((x) => x.co === co && x.deptId === id && x.active);
@@ -12,7 +14,7 @@
     .filter((x) => x.co === co).map((x) => Number(x.deptId) || 0)) + 1);
   const bound = (db,co) => O.nodes(db).filter((n) => n.通讯录 === co);
   const ordered = (db) => O.nodes(db).filter((n) => n.enabled && O.corp(db,n))
-    .sort((a,b) => O.path(db,a).length - O.path(db,b).length);
+    .map(directoryNode).sort((a,b) => O.path(db,a,true).length - O.path(db,b,true).length);
   // 各主体独立的模拟存量部门。根部门和已有部门仅作为范围起点，不用 OA 名称覆盖。
   const stock = [
     ['201','1','运营管理部'],['211','201','区域运营组'],['212','201','督导组'],
@@ -78,7 +80,7 @@
     return [...rows.values()].sort((a,b)=>a.sort-b.sort || a.id.localeCompare(b.id));
   }
   function bindingTrees(db,co,node,remote=companyTree(db,co)) {
-    const local=O.nodes(db).filter(x=>O.within(db,x,node)).map(x=>({...x,parent:x.id===node?'':x.parent}));
+    const local=O.nodes(db).filter(x=>inScope(db,x,node)).map(x=>({...x,parent:x.id===node?'':O.syncParent(x)}));
     return {db,co,node,local,remote};
   }
   function compareBinding(db,co,node,choice,includeDisabled=false) {
@@ -93,8 +95,8 @@
     const resume=!current && paused.length>0 && paused.length===previous.ids.length &&
       paused.some(r=>r.node===node);
     if (resume) choice=previous.choice;
-    const local=O.nodes(db).filter(x=>(includeDisabled || x.enabled) && O.within(db,x,node)).map(x=>({
-      id:x.id,name:x.name,parent:x.id===node?'':x.parent,sort:x.sort || 0,code:x.code,...(!x.enabled?{enabled:false}:{}),
+    const local=O.nodes(db).filter(x=>(includeDisabled || x.enabled) && inScope(db,x,node)).map(x=>({
+      id:x.id,name:x.name,parent:x.id===node?'':O.syncParent(x),sort:x.sort || 0,code:x.code,...(!x.enabled?{enabled:false}:{}),
     })).sort((a,b)=>O.path(db,db.nodes[a.id]).length-O.path(db,db.nodes[b.id]).length);
     const foreign=new Map(), byNode=new Map();
     if (current || resume) {
@@ -179,7 +181,7 @@
       }
       for (const r of available) {
         const id=ids.get(r.id), parent=ids.get(r.parent) || node, old=db.nodes[id];
-        const patch={parent,name:r.name,sort:r.sort,enabled:true,通讯录:'',dingDept:''};
+        const patch={...(old?.syncParent?{syncParent:parent}:{parent}),name:r.name,sort:r.sort,enabled:true,通讯录:'',dingDept:''};
         if (!old) Object.assign(patch,{code:id,created:db.day});
         patches.push(['nodes',id,patch]);
         row(id,r.id,ids.has(r.parent)?r.parent:anchor,r.name,r.sort,old?'更新 OA 组织':'新增 OA 组织');
@@ -187,7 +189,7 @@
       // 有人员、负责人、门店档案或计划引用的旧组织留在 OA，不反推到钉钉。
       const keep=new Set();
       const protect=id=>{
-        for (const x of O.path(db,db.nodes[id]).reverse()) {
+        for (const x of O.path(db,db.nodes[id],true).reverse()) {
           if (used.has(x.id) || !localIds.has(x.id)) break;
           keep.add(x.id);
         }
@@ -297,7 +299,7 @@
       patches.push(...change.patches);
       // 仅接替本次映射的旧回执，其他分支（含已解绑分支）保持原样。
       const mapped=new Set(change.link.rows.map(r=>r.deptId));
-      const replaced=new Set(released.filter(old=>O.within(db,old,node)).map(old=>old.id));
+      const replaced=new Set(released.filter(old=>inScope(db,old,node)).map(old=>old.id));
       replaced.add(node);
       for (const prior of s.paused || []) if (prior.co===co && replaced.has(prior.node)) prior.superseded=true;
       // 只移除已被本次同步接收的旧消息。
@@ -307,13 +309,13 @@
     }
     // 绑定只变更部门同步范围。即使更换主体也不生成调动、离职或新任职。
     const affected=O.binding(db,n).parent?.id || node;
-    for (const p of branchStaff(db,affected)) {
-      const mapped=change && O.within(db,db.nodes[p._node],node)?co:'';
+    for (const p of O.staff(db).filter(p=>p._active && inScope(db,db.nodes[p._node],affected))) {
+      const mapped=change && inScope(db,db.nodes[p._node],node)?co:'';
       if (p._workCo && p._workCo!==mapped)
         patches.push(['retained',p._id,{co:p._workCo,node:p._node,hire:p.入职时间,mapped,at}]);
       else if (db.retained[p._id]) patches.push(['retained',p._id,null]);
     }
-    const item={type,node,label:n.name,at,origin:'OA 钉钉主体管理',reason:change?.reason || type,patches};
+    const item={type,node,label:n.name,at,origin:'OA 主体管理',reason:change?.reason || type,patches};
     if (!write(key,s)) return false;
     if (O.commit(item,done)) return true;
     if (!write(key,previous)) O.problem('恢复目录失败，请检查本地存储');
@@ -337,7 +339,7 @@
     s.failures ||= {};
     return s;
   }
-  const signature = (db,n) => JSON.stringify([n.name,n.parent,n.sort || 0,root(db,n),O.corp(db,n),n.enabled]);
+  const signature = (db,n) => JSON.stringify([n.name,O.syncParent(n),n.sort || 0,root(db,n),O.corp(db,n),n.enabled]);
   const version = (db,s) => JSON.stringify([s,O.nodes(db).map((n) => [n.id,signature(db,n),target(n)]),db.corp,
     read('org.events',[]),O.batches().map((b)=>[b.id,b.version]),read('rows.员工档案',{})]);
   const itemKey = (co,node) => co + '/' + node;
@@ -423,10 +425,10 @@
   }
   function push(db,s,d) {
     const n = db.nodes[d.node], co = d.co, c = db.corp[co], scope = root(db,n);
-    if (!enabled(c,'通讯录维护')) return '缺少通讯录维护权限，请在钉钉主体管理核验';
+    if (!enabled(c,'通讯录维护')) return '缺少通讯录维护权限，请在主体管理核验';
     if (!n?.enabled || O.corp(db,n) !== co) return '组织归属已变化';
     const fixed = n.id === scope && target(n) !== 'auto';
-    const parent = n.id === scope ? null : lookup(n.parent,s);
+    const parent = n.id === scope ? null : lookup(O.syncParent(n),s);
     if (n.id !== scope && (!parent || parent.co !== co || parent.scope !== scope)) return '上级部门尚未同步';
     const parentId = fixed ? '' : parent?.deptId || '1';
     const old = s.rows.find((r) => r.co === co && r.node === n.id && !r.fixed && !r.removed && !r.staged);
@@ -448,7 +450,7 @@
   }
   function pull(db,s,d) {
     const m = d.msg, c = db.corp[m.co], n = db.nodes[m.node], anchor = m.node === m.scope;
-    if (!enabled(c,'通讯录读取')) return '缺少通讯录读取权限，请在钉钉主体管理核验';
+    if (!enabled(c,'通讯录读取')) return '缺少通讯录读取权限，请在主体管理核验';
     if (m.corpId !== c.corpId || db.nodes[m.scope]?.通讯录 !== m.co || !db.nodes[m.scope]?.enabled)
       return '绑定范围已变化';
     if (m.remove) return '钉钉删除需人工核对';
@@ -457,11 +459,12 @@
     const parent = anchor ? db.nodes[n.parent] : db.nodes[m.parent];
     if (!anchor && (!parent?.enabled || root(db,parent) !== m.scope || lookup(parent.id,s)?.deptId !== m.parentId))
       return '上级部门不在当前绑定范围';
-    if (!anchor && O.within(db,parent,m.node)) return '上级不能是自身或下级';
-    const parentId = anchor ? n.parent : parent.id;
+    if (!anchor && inScope(db,parent,m.node)) return '上级不能是自身或下级';
+    const parentId = anchor || n?.syncParent ? n.parent : parent.id;
     if (O.nodes(db).some((x) => x.enabled && x.id !== m.node && x.parent === parentId && x.name === m.name))
       return 'OA 同一上级已有同名组织，请核对';
     const patch = {name:m.name,parent:parentId,sort:m.sort};
+    if (!anchor && n?.syncParent) patch.syncParent=parent.id;
     if (m.add) Object.assign(patch,{code:m.node,enabled:true,created:db.day,通讯录:''});
     const item = {
       ding:{eventId:m.id,corpId:m.corpId,deptId:m.deptId,company:O.shortName(db,m.co),operator:m.operator}, at:db.at, node:m.node,
@@ -476,7 +479,7 @@
       if (!OA.handovers) return '请进入组织架构核对本次上级变更';
       const {b,error} = OA.handovers.plan(item);
       if (error || b.issues.length) return error || b.issues[0];
-      if (b.members.some((x) => x.from.co !== x.to.co)) return '跨主体调整请在集团组织架构办理';
+      if (b.members.some((x) => x.from.co !== x.to.co)) return '跨主体调整请在部门管理办理';
       item.summary = b.change.summary;
       item.adjustment = {from:b.from,to:b.to,members:b.members,visitors:b.visitors};
     }

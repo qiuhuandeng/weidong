@@ -31,6 +31,18 @@
   const originalAreas = split(choices.招聘大区);
   const recruitmentOptions = () => [...new Set([...originalAreas, ...OA.org.recruitmentAreas()])];
   Object.defineProperty(choices, '招聘大区', { get: recruitmentOptions, configurable: true });
+  function recruitingDefaults(row){
+    const db=OA.org.snapshot();
+    const node=db.nodes[row._node || OA.org.initialId(row.招聘部门,db)];
+    if(!node) return row;
+    const settings=Object.values(OA.read('rows.部门设置',{})).filter(x=>x?.状态==='启用');
+    for(const n of OA.org.path(db,node).reverse()){
+      const rule=settings.find(x=>x._node===n.id);
+      if(rule && n.enabled) return {...row,招聘大区:n.name,负责人:rule.负责人,
+        招聘组:rule.招聘小组?.split('、')[0] || row.招聘组};
+    }
+    return row;
+  }
   const common = (i) => ({
     ...person(i),
     招聘部门: cycle(depts, i),
@@ -113,7 +125,7 @@
             const rs = Object.keys(v)
               .filter((k) => k.startsWith('需求岗位'))
               .map((k, i) => ({
-                招聘部门: v.用人部门,
+                招聘部门: v.用人部门,_node:OA.org.initialId(v.用人部门,OA.org.snapshot()),
                 招聘岗位: v[k],
                 缺编人数: v['缺编人数' + (i + 1)],
                 完成时间: v.完成时间,
@@ -147,7 +159,7 @@
         ),
       驳回: (r, c) => edit('驳回招聘需求', '!备注:area', {}, (v) => c.save(r, { ...v, 状态: '已驳回' })),
       分配: (r, c) =>
-        edit('分配招聘需求', '!负责人:@人员 !招聘大区 !招聘组 !完成时间:date 备注:area', r, (v) =>
+        edit('分配招聘需求', '!负责人:@人员 !招聘大区 !招聘组 !完成时间:date 备注:area', recruitingDefaults(r), (v) =>
           c.save(r, { ...v, 状态: '招聘中' })
         ),
       完成: (r, c) => confirm('完成招聘', '确定将当前需求标记为已完成吗？', () => c.save(r, { 状态: '已完成' })),
@@ -623,11 +635,11 @@
     },
     cols: (c) => ['序号', ...dimensions(c), ...split(metrics)],
   }));
-  register('部门设置', () => {
+  register('招聘配置', () => {
     const original = originalAreas;
     const base = original.map((n, i) => ({ 大区名称: n, 负责人: people[i], 状态: '启用', 创建时间: date(-20 - i) }));
     return {
-      filters: '大区名称 状态',
+      store:'部门设置',filters: '大区名称 状态',
       search: '查看',
       cols: '序号 大区名称 负责人 招聘小组 状态 创建时间',
       tools: '关联大区',
@@ -750,28 +762,41 @@
       { width: 860 }
     );
   }
+  // 编制按组织和岗位单独建档。仅为旧原型中已关联部门的岗位还原原有编制。
   function positions() {
-    const defaults = jobs.map((name, i) => ({ 岗位名称: name, 所属部门: depts[i], 状态: '启用' }));
-    return dataset('岗位管理', defaults)
-      .all()
-      .map((job) => {
-        const added = job._id.startsWith('n'),
-          i = added ? 0 : Number(job._id) - 1;
-        const count = added || i % 3 === 2 ? 0 : 10;
-        const active = added ? 0 : [7, 10, 0][i % 3];
-        return {
-          ...common(i),
-          _id: added ? 'job-' + job._id : job._id,
-          岗位名称: job.岗位名称,
-          编制人数: count,
-          在职人数: active,
-          缺编人数: count - active,
-          招聘部门: job.所属部门,
-          编制状态: job.状态,
-          创建时间: job.创建时间 || job.更新时间 || date(-i - 1),
-          操作时间: job.更新时间 || date(-i),
-        };
+    const db=OA.org.snapshot(), staff=OA.org.staff(db), catalog=OA.positions.all({includeDeleted:true});
+    const byId=new Map(catalog.flatMap(job=>job.ids.map(id=>[id,job])));
+    const initial=OA.positions.capacitySeeds().flatMap(([jobId,scope])=>{
+      const job=byId.get(jobId);
+      if (!job) return [];
+      const added=jobId.startsWith('n'), i=added?0:Number(jobId)-1;
+      return scope.split('、').map((dept,k)=>{
+        const key=added?'job-'+jobId:jobId;
+        return {...common(i),_id:k?key+'-'+k:key,jobId,岗位名称:job.岗位名称,
+          编制人数:added || i%3===2?0:10,招聘部门:dept,
+          node:dept===depts[i]?'d'+i:OA.org.initialId(dept,db),编制状态:'启用',
+          创建时间:OA.org.sampleOffset(-i-1),操作时间:OA.org.sampleOffset(-i)};
       });
+    });
+    return dataset('编制管理',initial).all().map(r=>{
+      const job=byId.get(r.jobId), node=db.nodes[r.node];
+      const names=[job?.岗位名称 || r.岗位名称,...(job?.aliases || [])];
+      const active=staff.filter(p=>p._active && names.includes(p.岗位) && (node?p._node===node.id:p.部门===r.招聘部门)).length;
+      return {...r,岗位名称:names[0],招聘部门:node?.name || r.招聘部门,在职人数:active,
+        缺编人数:Math.max(0,r.编制人数-active)};
+    });
+  }
+  function addCapacity(_,c) {
+    edit('新增编制','!招聘部门:@部门 !岗位名称:岗位 !编制人数:number 负责人:@人员 招聘大区 招聘组',
+      {编制人数:1},v=>{
+        const db=OA.org.snapshot(),node=OA.org.initialId(v.招聘部门,db),job=OA.positions.get(v.岗位名称);
+        if(!node || !job) return OA.org.problem('请选择招聘部门和岗位');
+        if(!Number.isSafeInteger(+v.编制人数) || +v.编制人数<0) return OA.org.problem('编制人数应为非负整数');
+        if(c.all().some(x=>x.node===node && x.岗位名称===job.岗位名称)) return OA.org.problem('该部门已有此岗位编制，可在列表中更新配置');
+        c.state='全部';
+        return c.save(null,{...v,node,jobId:job._id,编制人数:+v.编制人数,编制状态:'启用',
+          创建时间:date(),操作时间:date(),操作人:people[0]});
+      },{ok:'保存'});
   }
   register('编制管理', () => ({
     filters: '统计时间:range 招聘部门:@部门',
@@ -782,14 +807,13 @@
     byState: (r, c) => c.state === (+r.编制人数 === 0 ? '空编制' : +r.编制人数 > +r.在职人数 ? '有缺编' : '无缺编'),
     cell: (r, k) => (k === '编制状态' ? OA.status(capacityStatus(r)) : undefined),
     disabled: (r, a) => a === '更新配置' && capacityStatus(r) === '禁用',
-    tools: '导入 导出',
-    hint: '<span class="note">新岗位编制请先 ' + action('添加岗位') + '</span>',
+    tools: '新增编制 导入 导出',
     cols: '序号 岗位名称 编制人数 在职人数 缺编人数 招聘部门 负责人 操作人 编制状态 操作时间',
-    all: () => dataset('编制管理', positions()).all(),
+    all: positions,
     ops: '查看 更新配置',
     actions: {
       ...areas,
-      添加岗位: (_, c) => OA.openModule('system', () => OA.createPosition(() => c.reset())),
+      新增编制: addCapacity,
       更新配置: adjustCapacity,
       查看: capacityHistory,
     },

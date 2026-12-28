@@ -92,11 +92,12 @@
   function periods(person) {
     const result = [],
       events = O.events().filter((e) => !e.cancelled && !O.archived(e) && e.at <= O.now());
+    const transfers=O.orders(person).filter(r=>r.stage==='已生效');
     const spells = [...(person._past || []), person];
     for (const [index, spell] of spells.entries()) {
       const start = (spell.入职时间 || O.start) + 'T00:00',
         stop = spell.离职时间 ? spell.离职时间 + 'T00:00' : '';
-      const points = [...new Set([start, ...events.map((e) => e.at), ...(spell._posts || []).map((p) => p.at)])]
+      const points = [...new Set([start, ...events.map((e) => e.at), ...transfers.map(r=>r.at), ...(spell._posts || []).map((p) => p.at)])]
         .filter((t) => t >= start && (!stop || t < stop) && (t <= O.now() || t === start))
         .sort();
       let last;
@@ -104,7 +105,8 @@
         const db = O.snapshot(t, events),
           p = O.present({ ...spell, _id: person._id, ID: person.ID, _past: [] }, db),
           co = p._workCo;
-        const job = { node:p._node, 生效时间: stamp(t), 组织路径: p.组织路径 || p.部门, 岗位: p.岗位, 部门: p.部门, 所属门店:p.所属门店 };
+        const job = { node:p._node, 生效时间: stamp(t), 组织路径: p.组织路径 || p.部门, 岗位: p.岗位, 岗位级别:p.岗位级别, 部门: p.部门, 所属门店:p.所属门店 };
+        if (spell._posts?.find(x=>x.at===t && x.node===job.node)?.correction) job.correction=true;
         // 解绑至重新设置期间暂停通讯录同步，避免把空主体记作员工转入。
         if (last && (!co || !last.co || last.co === co)) {
           if (co) {
@@ -112,7 +114,7 @@
             last.钉钉主体 = O.cname(db, co);
             last.企业用户ID ||= spell.钉钉ID;
           }
-          if (last.node !== job.node || last.组织路径 !== job.组织路径 || last.岗位 !== job.岗位) {
+          if (last.node !== job.node || last.组织路径 !== job.组织路径 || last.岗位 !== job.岗位 || last.岗位级别!==job.岗位级别) {
             last.jobs.push(job);
             Object.assign(last, job);
           }
@@ -123,7 +125,7 @@
           last.结束原因 = '跨主体调动';
         }
         const num = periodId(person, t);
-        const transfer = O.orders(person).find((r) => r.stage === '已生效' && r.to.period === num && r.at === t);
+        const transfer = transfers.find(r=>r.to.period===num && r.at===t && r.to.co===co);
         const segment = {
           ...job,
           id: num,
@@ -155,7 +157,7 @@
   function memberships(p, list=periods(p)) {
     const orders=O.orders(p).filter(r=>r.from.co!==r.to.co && r.stage!=='已撤销');
     const rows=list.filter(s=>s.co).map(s=>{
-      const out=orders.find(r=>r.stage==='已生效' && r.from.period===s.id);
+      const out=orders.find(r=>(r.stage==='已生效' || r.departure) && r.from.period===s.id);
       return {co:s.co,uid:s.企业用户ID,period:s.id,from:s.from,workEnd:s.to,to:out?out.departure?.at || '':s.to,
         purpose:'正式任职',pendingExit:!!out && !out.departure};
     });
@@ -192,7 +194,7 @@
   // 保留完整路径快照供历史查询。仅部门节点或岗位改变才属于员工调动。
   function jobChanges(period) {
     return period.jobs.slice(1).map((to,i) => ({ from:period.jobs[i], to }))
-      .filter(({from,to}) => from.node !== to.node || from.岗位 !== to.岗位);
+      .filter(({from,to}) => !to.correction && (from.node !== to.node || from.岗位 !== to.岗位));
   }
   function ledger(person) {
     const list = periods(person);

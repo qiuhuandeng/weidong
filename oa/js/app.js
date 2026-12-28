@@ -40,9 +40,9 @@ const OA = (() => {
       '招聘管理',
       'recruitment',
       'recruit',
-      '招聘需求:recruitmentNeed 招聘明细:recruitmentDetails 人才库:talentPool 面试日程:interviewSchedule 招聘报表:recruitmentReport 部门设置:departmentSystem 编制管理:establishmentManagement',
+      '招聘需求:recruitmentNeed 招聘明细:recruitmentDetails 人才库:talentPool 面试日程:interviewSchedule 招聘报表:recruitmentReport 招聘配置:departmentSystem 编制管理:establishmentManagement',
     ],
-    ['员工管理', 'staff', 'people', '员工档案:staffProfiles'],
+    ['员工管理', 'staff', 'people', '员工档案:staffProfiles 合同管理:contractManagement'],
     [
       '员工关系',
       'staffRelations',
@@ -53,7 +53,7 @@ const OA = (() => {
       '考勤管理',
       'attendance',
       'attendance',
-      '考勤规则:attendanceRule 班次:frequency 考勤组:attendanceTeam 排班组:scheduling 支援考勤记录:supportAttendance 原始打卡:originalPunch 每日考勤汇总:attendanceSummary 异常考勤统计:attendanceStatistics 假勤审批:attendanceApproval',
+      '考勤规则:attendanceRule 班次:frequency 考勤组:attendanceTeam 排班管理:scheduling 支援考勤记录:supportAttendance 原始打卡:originalPunch 每日考勤汇总:attendanceSummary 异常考勤统计:attendanceStatistics 假勤审批:attendanceApproval',
     ],
     [
       '薪酬管理',
@@ -80,7 +80,7 @@ const OA = (() => {
       '系统',
       'system',
       'system',
-      '集团组织架构:department 钉钉主体管理:upperLowerEnterprises 账号管理:account 岗位管理:job 菜单管理:menu 角色管理:role 人员信息字段:personalInformation',
+      '部门管理:department 主体管理:upperLowerEnterprises 账号管理:account 岗位管理:job 菜单管理:menu 角色管理:role 人员信息字段:personalInformation',
     ],
   ];
   const routes = {},
@@ -93,7 +93,7 @@ const OA = (() => {
         ? 'sheets'
         : ['薪酬包', '数据源', '报表数据'].includes(name)
           ? 'performance'
-          : ['集团组织架构', '钉钉主体管理'].includes(name)
+          : ['部门管理', '主体管理'].includes(name)
             ? 'organization'
             : file;
       routes[name] = { group, file: module, name, url: '#/' + (prefix ? prefix + '/' : '') + path };
@@ -103,8 +103,8 @@ const OA = (() => {
     档案详情: ['员工档案', 'staff/staffProfileInfo'],
     新增计薪规则: ['计薪规则', 'salary/addSalaryRule'],
     新增薪酬核算: ['薪酬方案', 'salary/addSalaryAccount'],
-    排班: ['排班组', 'attendance/addScheduling'],
-    排班详情: ['排班组', 'attendance/schedulingInfo'],
+    排班: ['排班管理', 'attendance/addScheduling'],
+    排班详情: ['排班管理', 'attendance/schedulingInfo'],
   };
   const links = { ...routes };
   for (const [name, [parent, path]] of Object.entries(children))
@@ -229,9 +229,9 @@ const OA = (() => {
   $('#profile').onclick = () => $('#profile').hidePopover();
   // 组织对比与调动检查的界面、数据和样式使用同一入口版本。
   const checkVersion = new URL(document.currentScript.src).search;
-  const orgFiles = new Set(['js/list.js','css/account.css','pages/account.js','pages/system.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
-    'css/organization.css','js/organization.js','js/directory.js','js/org-tree.js','js/handovers.js','pages/directory.js','pages/organization.js',
-    'js/ui.js','js/worktime.js','pages/worktime.js','js/settlement.js','pages/pay.js','pages/settlement.js','pages/sheets.js','pages/attendance.js','js/support.js','pages/weid-scheduling.js','pages/people.js']);
+  const orgFiles = new Set(['js/policy.js','css/policy.css','pages/disbursement.js','pages/attendance.js','pages/leave.js','pages/pay-forms.js','pages/performance.js','js/positions.js','pages/jobs.js','css/jobs.css','js/list.js','css/account.css','pages/account.js','pages/system.js','pages/contracts.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
+    'css/organization.css','js/organization.js','js/directory.js','js/org-tree.js','js/handovers.js','pages/directory.js','pages/organization.js','pages/recruit.js',
+    'js/ui.js','js/worktime.js','pages/worktime.js','js/settlement.js','pages/pay.js','pages/settlement.js','pages/sheets.js','js/support.js','pages/weid-scheduling.js','pages/people.js']);
   function load(src) {
     return (requests[src] ||= new Promise((ok, fail) => {
       const css = src.endsWith('.css');
@@ -299,11 +299,7 @@ const OA = (() => {
     $('.active', nav)?.scrollIntoView({ block: 'nearest' });
     page.scrollTop = 0;
     page.onclick = page.onchange = page.onsubmit = null;
-    if (!r.file) {
-      page.innerHTML = welcome;
-      return;
-    }
-    page.innerHTML = '';
+    page.innerHTML = r.file ? '' : welcome;
     try {
       // 组织快照在业务脚本初始化时就会读取调整单，先完成旧版数据迁移。
       await load('js/batch-store.js');
@@ -311,23 +307,33 @@ const OA = (() => {
       if (step!==seq) return;
       // 并行取回资源，经典脚本保持插入顺序，支持 file 协议。
       const paths = ['css/ui.css', 'js/ui.js', 'js/list.js', 'js/organization.js'];
-      const settlement = ['薪酬核算', '工资单', '绩效单'].includes(r.name);
+      if (r.file) paths.push('js/positions.js','js/policy.js');
+      if (['attendance','pay','sheets','performance','leave'].includes(r.file) || r.name==='岗位管理')
+        paths.push('css/organization.css','js/org-tree.js','css/policy.css');
+      if (r.name==='岗位管理') paths.push('css/jobs.css','pages/jobs.js');
+      const settlement = ['薪酬核算','工资单','绩效单','底薪发放','绩效发放','薪酬方案','算薪员工','薪资异动审批','工资核对','绩效核对'].includes(r.name);
       if (['organization', 'people', 'attendance'].includes(r.file) || settlement || r.name === '账号管理')
         paths.push(...recordFiles);
-      if (r.name === '底薪发放') paths.push('js/records.js');
+      if (['performance','leave'].includes(r.file)) paths.push('js/records.js');
       if (r.file === 'people' || settlement) paths.push(...settlementFiles);
+      if (['底薪发放','绩效发放'].includes(r.name)) paths.push('pages/disbursement.js');
       if (['people','organization'].includes(r.file) || r.name === '账号管理') paths.push(...transferFiles);
       if (r.name === '调动管理' || r.file === 'organization') paths.push('pages/handovers.js');
       if (r.file === 'organization') paths.push('pages/directory.js');
       if (r.file === 'sheets') paths.push('pages/pay.js');
-      paths.push('pages/' + r.file + '.js');
-      if (['考勤组','支援考勤记录'].includes(r.name)) paths.push('js/support.js','pages/weid-scheduling.js');
+      if (!r.file || r.file==='people') paths.push('pages/contracts.js');
+      if (r.file) paths.push('pages/' + r.file + '.js');
+      if (['考勤组','支援考勤记录','排班管理','排班','排班详情'].includes(r.name)) paths.push('js/support.js','pages/weid-scheduling.js');
       if (r.name === '账号管理') paths.push('css/account.css','pages/account.js');
       if (r.parent && r.file === 'pay') paths.push('pages/pay-forms.js');
       await Promise.all(paths.map(load));
-      if (step === seq) handlers[r.name]();
+      if (step!==seq) return;
+      if (r.file) handlers[r.name]();
+      if (r.name==='首页' || r.name==='员工档案') api.contractUI.remind();
     } catch (e) {
-      page.textContent = '页面加载失败，请刷新重试。' + e.message;
+      if (step!==seq) return;
+      if (r.file) page.textContent = '页面加载失败，请刷新重试。' + e.message;
+      else toast('合同提醒加载失败，请刷新重试',true);
       console.error(e);
     }
   }
@@ -342,13 +348,16 @@ const OA = (() => {
     write,
     page,
     routes,
+    // 菜单改名后沿用已保存的账号和角色权限键。
+    permissionKey: name => ({招聘配置:'部门设置',排班管理:'排班组',部门管理:'集团组织架构',主体管理:'钉钉主体管理'})[name] || name,
     handlers,
     groups,
     async openModule(file, run) {
       try {
         if (file === 'people' || file === 'handovers') {
-          await Promise.all([...recordFiles, ...settlementFiles, ...transferFiles].map(load));
+          await Promise.all(['js/positions.js','js/policy.js', ...recordFiles, ...settlementFiles, ...transferFiles].map(load));
         }
+        if (file==='people') await load('pages/contracts.js');
         await load('pages/' + file + '.js');
         run();
       } catch (err) {

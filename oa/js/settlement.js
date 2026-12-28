@@ -3,7 +3,7 @@
   const { org: O, worktime: W, records: R, transfers: T, read, write } = OA;
   const key = 'pay.monthly';
   const demoMonth = W.storeChange.slice(0, 7);
-  const payer = '贝颜';
+  const P=OA.policy;
   const load = () => read(key, { bills: {}, adjustments: [] });
   const money = (cents) => (cents / 100).toFixed(2);
   const sum = (list, prop) => list.reduce((s, x) => s + x[prop], 0);
@@ -23,10 +23,10 @@
   }
   function atJob(period, at) {
     const job = period?.jobs.findLast((j) => j.生效时间 <= fmt(at));
-    return { period: period?.id, corp: period?.钉钉主体, path: job?.组织路径, store: job?.所属门店 || job?.部门 };
+    return { node:job?.node,job:job?.岗位,period: period?.id, corp: period?.钉钉主体, path: job?.组织路径, store: job?.所属门店 || job?.部门 };
   }
   // 工资以分保存。先按当月有效的任职和标准划段，再用累计取整消除逐段舍入差。
-  function salary(p, periods, from, to) {
+  function salary(p, periods, from, to, config) {
     const parts = [], duration = clock(to) - clock(from);
     for (const period of periods) {
       const start = period.from > from ? period.from : from;
@@ -36,10 +36,24 @@
       const points=new Set([start,end]);
       for (const t of [...period.jobs.map(j=>j.生效时间.replace(' ','T')),...bands.map(x=>x.from)])
         if (t>start && t<end) points.add(t);
+      for(const t of config.boundaries) if(t>start && t<end) points.add(t);
       const sorted = [...points].sort();
       for (let i=0;i<sorted.length-1;i++) {
         const a=sorted[i], b=sorted[i+1], band=R.at(bands,a);
-        parts.push({ ...atJob(period,a), start:a, end:b, minutes:clock(b)-clock(a),
+        const job=atJob(period,a), day=a.slice(0,10);
+        const db=config.snapshot(a), context={...job,ID:p.ID};
+        const plan=P.best(config.plans,context,day,db);
+        const rule=P.best(config.wageRules.filter(r=>plan?._ruleId?r._id===plan._ruleId:
+          P.effective(r,day)?.名称===plan?.考勤计薪规则),context,day,db);
+        const ruleStart=rule?._range?.start;
+        const prior=parts.at(-1), key=config.payer('底薪',context,a);
+        if (prior && prior.end===a && prior.period===period.id && prior.path===job.path && prior.job===job.job &&
+            prior.ruleStart===ruleStart && prior.plan===plan?.方案名称 && prior.policyStart===plan?._range?.start && prior.payer===key.payer && prior.account===key.account &&
+            !bands.some(x=>x.from===a) && !period.jobs.some(x=>x.生效时间===fmt(a))){
+          prior.end=b; prior.minutes+=clock(b)-clock(a); continue;
+        }
+        parts.push({ ...job,...key,plan:plan?.方案名称,policyStart:plan?._range?.start,rule:rule?.名称 || '未匹配',ruleStart,
+          start:a, end:b, minutes:clock(b)-clock(a),
           rate:band.rate===null?null:Math.round(band.rate*100), source:band.source });
       }
     }
@@ -76,7 +90,7 @@
         if (s.store && s.store !== x.store) {
           const db = O.snapshot(t);
           const matches = O.nodes(db).filter((n) => O.linkedStore(n.id)?.name === s.store);
-          if (matches.length === 1) x.path = O.label(db, matches[0]);
+          if (matches.length === 1) {x.path=O.label(db,matches[0]); x.node=matches[0].id;}
           else x.path = '';
           x.store = s.store;
         }
@@ -109,12 +123,34 @@
     return [...items.values()];
   }
 
-  function compute(p, month, days, db) {
+  function settings(month) {
+    const plans=P.plans(), rules=P.payoutRules(), dates=new Map();
+    const wageRules=OA.dataset('计薪规则',P.ruleRows()).all();
+    const snapshot=t=>{if (!dates.has(t)) dates.set(t,O.snapshot(t));return dates.get(t);};
+    function payer(kind,context,t){
+      const r=P.best(rules.filter(x=>x.类型===kind),context,t.slice(0,10),snapshot(t));
+      return {payer:r?.发放公司 || '待配置',account:r?.付款账户 || ''};
+    }
+    return {plans,payer,snapshot,wageRules,boundaries:P.boundaries([...plans,...rules,...wageRules],month+'-01T00:00',nextMonth(month)+'-01T00:00'),
+      reports:OA.dataset('报表数据',[]).all().filter(r=>r.月份===month && r._source && r.任职编号)};
+  }
+  function compute(p, month, days, db,config) {
     const id = billNo(p.集团人员号,month);
     const periods = R.periods(p), from = month + '-01T00:00', to = nextMonth(month) + '-01T00:00';
-    const parts = salary(p, periods, from, to);
+    const parts = salary(p, periods, from, to,config);
     const shifts = work(days);
     const bonus = orders(p,periods,month);
+    const sources=new Set();
+    for (const x of config.reports.filter(x=>x._staff===p._id)){
+      if(sources.has(x._source)) continue;
+      sources.add(x._source);
+      const at=x.业务日期+'T12:00',period=R.at(periods,at);
+      if(!period) continue;
+      const db=config.snapshot(at),node=db.nodes[x._node];
+      bonus.push({...atJob(period,at),id:x._id,order:x.来源单号 || x._source,kind:'绩效报表',at,
+        node:x._node,path:node?O.label(db,node):x.业绩归属,store:x.业绩归属,service:x.服务门店,
+        basis:Math.round(+x.净贡献*100),rate:null,amount:Math.round(+x.绩效提成*100),rule:x.薪酬包});
+    }
     const changes = db.adjustments.filter((x) => x.target === id && active(x));
     const adjustments = changes.filter((x) => x.stage === '已入账').map((x) => ({
       id:x.id, kind:x.kind, ref:x.ref, origin:x.origin, amount:x.amount, period:x.period, corp:O.displayCorpName(x.corp), store:x.store, path:x.path,
@@ -122,6 +158,15 @@
     if (!parts.length && !shifts.length && !bonus.length && !changes.length && !db.bills[id]?.snapshot) return null;
     const batches = O.orders(p).filter((r) => r.batch && r.stage === '已生效' && r.at.startsWith(month)).map((r) => r.batch);
     if (parts.some((x) => x.store === '天河店' && x.start === W.storeChange + 'T00:00')) batches.push('ORG-001');
+    for(const x of bonus) Object.assign(x,config.payer('绩效',{...x,ID:p.ID},x.at));
+    for(const s of shifts) for(const x of s.parts) Object.assign(x,config.payer('底薪',{...x,ID:p.ID},s.start.replace(' ','T')));
+    for(const x of adjustments){
+      const type=x.kind==='退款冲回'?'绩效':'底薪';
+      const original=db.bills[x.origin]?.snapshot;
+      const line=[...(original?.parts || []),...(original?.orders || [])].find(l=>l.id===x.ref || l.path===x.path && l.period===x.period && (type==='绩效'?l.order:!l.order));
+      Object.assign(x,line?.payer?{payer:line.payer,account:line.account}:config.payer(type,{ID:p.ID,node:line?.node,job:line?.job},from));
+    }
+    const payer=unique([...parts,...bonus,...shifts.flatMap(s=>s.parts),...adjustments].map(x=>x.payer));
     const b = {
       id, name:p.姓名, person:p._id, number:p.集团人员号, payer, month, parts, work:shifts, orders:bonus,
       batches:unique(batches), adjustments, minutes:sum(shifts,'minutes'), fixed:sum(parts,'amount'),
@@ -176,9 +221,9 @@
     const staff = O.staff();
     const people = staff.filter((p) => !person || p._id === person);
     const days = R.daily(R.raw().filter((x) => !person || x._staff === person)).filter((d) => d.月份 === month);
-    const rows = new Map();
+    const rows = new Map(),config=settings(month);
     for (const p of people) {
-      const live = compute(p,month,days.filter((x) => x._staff === p._id),db);
+      const live = compute(p,month,days.filter((x) => x._staff === p._id),db,config);
       if (!live) continue;
       if (rows.has(live.id) || (person && staff.some((x) => x._id !== person && x.集团人员号 === live.number))) live.issues.push(duplicate);
       rows.set(live.id,combine(live,db.bills[live.id]));
@@ -207,7 +252,7 @@
       if (action === '确认核对' && ['待核对','待重核'].includes(r.stage)) entry.snapshot = r.live;
       else if (action === '撤回核对' && !r.frozen && entry.snapshot) delete entry.snapshot;
       else if (action === '确认封账' && r.stage === '已核对') entry.closed = O.now();
-      else if (action === '模拟发放' && r.frozen && !entry.receipt && r.b.total > 0)
+      else if (action === '模拟发放' && r.frozen && !entry.transfers?.length && !entry.receipt && r.b.total > 0)
         entry.receipt = { id:'HZ-' + id, at:O.now(), amount:r.b.total };
       else return O.problem(r.b.name + ' · ' + (r.live.issues.join('，') || r.stage + '，不能重复或越级办理'));
       entry.log.unshift(actionLog(action, id + ' · 应发 ¥' + money(r.b.total)));
@@ -305,5 +350,5 @@
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('.' + key)) T.refresh();
   });
-  OA.settlement = { load, money, sum, nextMonth, demoMonth, calculate, current, update, sources, valueOf, submit, decide };
+  OA.settlement = { save,load, money, sum, nextMonth, demoMonth, calculate, current, update, sources, valueOf, submit, decide };
 })();

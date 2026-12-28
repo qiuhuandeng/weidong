@@ -32,7 +32,27 @@
     dataset,
     importRows,
   } = OA;
-  handlers.考勤规则 = () => {
+  const P=OA.policy,O=OA.org;
+  function ruleEdit(r,c){
+    edit(r?'编辑考勤规则':'新增考勤规则','!规则名称 !迟到宽限分钟:number !早退宽限分钟:number',
+      r || {迟到宽限分钟:0,早退宽限分钟:0},(v,f)=>{
+        const data=P.patch(f,r,v);
+        if (!data) return false;
+        if ([v.迟到宽限分钟,v.早退宽限分钟].some(x=>!Number.isInteger(+x)||+x<0)) return O.problem('宽限分钟须为非负整数');
+        return c.save(r,{...data,状态:r?.状态 || '启用'});
+      },{width:860,init:f=>P.mount(f,r)});
+  }
+  handlers.考勤规则=()=>OA.views('考勤规则',{
+    部门规则:()=>({store:'考勤规则',tools:'新增规则',rows:P.attendanceDefaults(),
+      cols:'规则名称 适用范围 迟到宽限分钟 早退宽限分钟 有效期 状态',cell:P.cell,switches:'状态',
+      ops:'编辑 版本记录',actions:{新增规则:ruleEdit,编辑:ruleEdit,版本记录:P.history}}),
+    特殊设置:({tabs,tab,switchTab})=>{
+      specials();
+      page.insertAdjacentHTML('afterbegin','<div class="panel">'+OA.tabBar(tabs,tab)+'</div>');
+      $$('[data-tab]',page).forEach(el=>el.onclick=()=>switchTab(el.dataset.tab));
+    },
+  });
+  function specials() {
     const groups = ['免考勤人员', '市场请假不扣款日期', '特殊节假日排班'];
     const defaults = [
       { 人员: people.slice(1, 6).join('、') },
@@ -101,16 +121,23 @@
         };
     });
   };
-  const shifts = () =>
-    seed(6, (i) => ({
+  const shifts = () => {
+    const base=seed(3, (i) => ({
       班次名称: cycle('常规班 早班 晚班', i),
       工作时间范围: cycle('09:00-18:00 08:00-17:00 13:00-22:00', i),
       上班时间: cycle('09:00 08:00 13:00', i),
       下班时间: cycle('18:00 17:00 22:00', i),
-      来源: i < 3 ? '班次' : '钉钉班次',
+      来源:'班次',
       休息开始: '12:00',
       休息结束: '13:00',
     }));
+    const db=O.snapshot();
+    const external=O.corpOptions(db,true).flatMap(([co,label])=>base.map((shift,i)=>({
+      ...shift,来源:'钉钉班次',_id:co==='H'?String(i+4):'dd-'+co+'-'+i,
+      钉钉主体:label,钉钉班次ID:'SHIFT-'+(i+1),_local:String(i+1)
+    })));
+    return [...base,...external];
+  };
   function editShift(r, c) {
     edit(
       r ? '修改班次' : '新增班次',
@@ -151,10 +178,20 @@
     tabs: '班次 钉钉班次',
     filter: (r, c) => r.来源 === c.tab,
     rows: shifts(),
-    cols: '序号 班次名称 工作时间范围',
+    cols:c=>c.tab==='班次'?'序号 班次名称 工作时间范围':'序号 钉钉主体 钉钉班次ID 班次名称 工作时间范围 对应班次',
+    cell:(r,k)=>k==='对应班次'?esc(regularShifts().find(x=>x._id===r._local)?.班次名称 || '未关联'):undefined,
     tools: (c) => (c.tab === '班次' ? '新增' : '一键同步'),
-    ops: (r, c) => (c.tab === '班次' ? '修改' : '查看'),
-    actions: { 新增: editShift, 修改: editShift },
+    ops: (r, c) => (c.tab === '班次' ? '修改' : '关联班次'),
+    actions: { 新增:editShift, 修改:editShift,
+      一键同步:(_,c)=>{c.render();toast('已刷新各主体班次示例，仅本地模拟');},
+      关联班次:(r,c)=>{
+        const local=regularShifts();
+        choices.对应班次=local.map(x=>x.班次名称);
+        edit('关联班次','钉钉主体:view 班次名称:view !对应班次:对应班次',
+          {...r,对应班次:local.find(x=>x._id===r._local)?.班次名称},
+          v=>c.save(r,{_local:local.find(x=>x.班次名称===v.对应班次)?._id}));
+      },
+    },
   }));
   const regularShifts = () =>
     dataset('班次', shifts())
@@ -164,8 +201,8 @@
     choices.班次 = [...new Set([...regularShifts().map((x) => x.班次名称), '休息', '带薪休假'])];
   }
   const teamNames = split(choices.考勤组);
-  const teams = () =>
-    seed(6, (i) => ({
+  const teams = () => [
+    ...seed(6, (i) => ({
       考勤组名称: cycle(teamNames, i),
       考勤组时间: '09:00-18:00',
       班次时间: '常规班',
@@ -174,52 +211,43 @@
       状态: '启用',
       来源: i < 3 ? '考勤组' : '钉钉考勤组',
       ...(i >= 3 ? { co: ['H', 'A', 'B'][i - 3] } : {}),
-    }));
-  function editTeam(r, c) {
-    const rows = regularShifts();
-    choices.班次时间 = rows.map((x) => x.班次名称 + ' ' + x.工作时间范围);
-    const current = rows.find((x) => x._id === r?._shift);
-    edit(
-      r ? '修改考勤组' : '新增考勤组',
-      '!考勤组名称 !班次时间 适用范围:@范围:点击上面选择按钮选择部门或人员',
-      {
-        ...r,
-        班次时间: choices.班次时间[rows.indexOf(current)],
-        适用范围: OA.scopeValue(r, r?.适用对象 === '全部' ? '' : r?.适用对象),
-      },
-      (v) => {
-        const shift = rows[choices.班次时间.indexOf(v.班次时间)];
-        return c.save(r, {
-          ...v,
-          _shift: shift._id,
-          _scope: OA.scopeKeys(v.适用范围),
-          班次时间: shift.班次名称,
-          考勤组时间: shift.工作时间范围,
-          状态: r?.状态 || '启用',
-          来源: c.tab,
-          适用对象: v.适用范围 || '全部',
-        });
-      },
-      { ok: '确认' }
-    );
+    })),
+    ...O.stores.map(store=>({_id:'store-'+store.id,考勤组名称:store.name+'考勤组',班次时间:'常规班',_shift:'1',
+      _range:{...P.globalScope(),nodes:[store.id]},来源:'考勤组',状态:'启用'}))
+  ];
+  function editTeam(r,c){
+    const rows=regularShifts();
+    choices.班次时间=rows.map(x=>x.班次名称+' '+x.工作时间范围);
+    edit(r?'修改考勤组':'新增考勤组','!考勤组名称 !班次时间',
+      {...r,班次时间:choices.班次时间[rows.findIndex(x=>x._id===r?._shift)]},(v,f)=>{
+        const shift=rows[choices.班次时间.indexOf(v.班次时间)];
+        const patch=P.patch(f,r,{...v,_shift:shift._id,班次时间:shift.班次名称,考勤组时间:shift.工作时间范围,状态:r?.状态 || '启用',来源:'考勤组'});
+        return patch && c.save(r,patch);
+      },{width:860,init:f=>P.mount(f,r)});
   }
-  function regularTeams() {
-    const shifts = regularShifts(),
-      directory = OA.directory();
+  function regularTeams(){
+    const shifts=regularShifts(),db=O.snapshot();
+    const mapped=OA.support.groupList(teams());
     return {
-      filter: r => r.来源 === '考勤组',
-      cols: '序号 考勤组名称 考勤组时间 适用对象 状态',
-      tools: '新增',
-      ops: '修改',
-      switches: '状态',
-      rows: teams(),
-      cell: (r, k) =>
-        k === '适用对象'
-          ? esc(OA.scopeValue(r, r[k], directory) || '全部')
-          : k === '考勤组时间'
-            ? esc(shifts.find((x) => x._id === r._shift)?.工作时间范围 || r[k])
-            : undefined,
-      actions: { 新增: editTeam, 修改: editTeam },
+      store:'考勤组',rows:teams(),filter:r=>r.来源==='考勤组',
+      filters:'考勤组名称 状态',cols:'考勤组名称 适用范围 默认班次 钉钉考勤组 有效期 状态',
+      tools:'新增',ops:'修改 排班 版本记录',switches:'状态',
+      cell:(r,k)=>{
+        if(k==='默认班次'){
+          const shift=shifts.find(x=>x._id===r._shift);
+          return esc(shift?shift.班次名称+' '+shift.工作时间范围:r.班次时间);
+        }
+        if(k==='钉钉考勤组') {
+          const ids=P.range(r,db).nodes.filter(id=>O.linkedStore(id));
+          return ids.map(id=>{
+            const co=O.corp(db,db.nodes[id]);
+            const group=mapped.filter(x=>x.co===co && x.storeId===id && x.用途==='常规考勤' && x.状态==='启用');
+            return esc(O.shortName(db,co)+' · '+(group.length===1?group[0].考勤组名称:group.length?'待核对':'未关联'));
+          }).join('<br>') || '—';
+        }
+        return P.cell(r,k);
+      },
+      actions:{新增:editTeam,修改:editTeam,版本记录:P.history,排班:r=>OA.navigate('排班',{id:r._id})},
     };
   }
   handlers.考勤组 = () => OA.views('考勤组', {
@@ -274,42 +302,30 @@
       .filter((x) => x.来源 === '考勤组' && x.状态 !== '禁用');
   const weekend = (m, d) => [0, 6].includes(new Date(m + '-' + d + 'T12:00').getDay());
   const countDays = (data, m) => days(m).filter((d) => data[d] && !['休息', '带薪休假'].includes(data[d])).length;
-  const roster = () =>
-    dataset(
-      '排班分组',
-      teamNames.map((n, i) => ({ 名称: ['总部排班组', '门店排班组', '市场排班组'][i], _teams: [String(i + 1)] }))
-    );
-  function groups() {
-    const directory = OA.directory();
-    const teams = activeTeams().map((t) => ({ ...t, 适用对象: OA.scopeValue(t, t.适用对象, directory) || '全部' }));
-    choices.考勤组 = teams.map((t) => t.考勤组名称);
-    return roster()
-      .all()
-      .map((g) => {
-        const links = teams.filter((t) => g._teams.includes(t._id));
-        const members = directory.filter((p) => links.some((t) => inScope(t, { 姓名: p.name, 部门: p.dept })));
-        return {
-          ...g,
-          links,
-          members,
-          关联考勤组: links.map((t) => t.考勤组名称).join('、'),
-          当前人数: members.length,
-        };
-      });
-  }
-  function inScope(team, p) {
-    const names = team.适用对象?.split('、') || [];
-    return ['全部', p.姓名, p.部门].some((v) => names.includes(v)) && !team.排除人员?.split('、').includes(p.姓名);
+  function groups(today=date()){
+    const db=O.snapshot(today+'T23:59');
+    const list=activeTeams().map(x=>P.effective(x,today)).filter(Boolean).map(t=>({
+      ...t,_range:P.range(t,db),名称:t.考勤组名称,关联考勤组:t.考勤组名称,members:[],
+    }));
+    const directory=OA.directory(), staff=new Map(O.staff(db).map(p=>[p._id,p]));
+    for(const entry of directory){
+      const p=staff.get(entry.staff);
+      if(!p?._active) continue;
+      const team=P.best(list,p,today,db);
+      if(team) team.members.push({...entry,dept:p.部门,job:p.岗位});
+    }
+    choices.考勤组=list.map(t=>t.名称);
+    return list;
   }
   function monthRows(m, group) {
-    const all = group ? [group] : groups(),
-      shifts = regularShifts();
+    const asOf=m===month()?date():m+'-'+(m<month()?days(m).at(-1):'01');
+    const all=groups(asOf).filter(g=>!group || group._id===g._id), shifts=regularShifts();
     // 个人排班按月份和人员分别保存。不能用 seed 覆盖复合标识。
-    const initial = OA.directory()
+    const initial = all.flatMap(g=>g.members)
       .map((employee, i) => {
-        const p = { ...person(i), ID: employee.id, 姓名: employee.name, 部门: employee.dept, 岗位: employee.job },
+        const p = { ...person(employee.index), ID: employee.id, 姓名: employee.name, 部门: employee.dept, 岗位: employee.job },
           g = all.find((x) => x.members.some((y) => y.id === employee.id)),
-          t = g?.links.find((x) => inScope(x, p));
+          t = g;
         const normal = shifts.find((x) => x._id === t?._shift)?.班次名称 || '常规班';
         const detail = Object.fromEntries(days(m).map((d) => [d, weekend(m, d) ? '休息' : normal]));
         return {
@@ -319,12 +335,12 @@
           月份: m,
           日期: m,
           考勤组: t?.考勤组名称,
-          排班组: g?.名称,
+          _team:g?._id,
           应出勤: countDays(detail, m),
-          _scheduled: !!g && !g._id.startsWith('n'),
+          _scheduled:false,
         };
       })
-      .filter((x) => !group || x.排班组);
+      .filter(x=>!!x._team);
     // 旧版使用数字行号，带月份的历史数据仅在对应月份合并。
     const saved = read('rows.排班组', {});
     for (const row of initial) {
@@ -337,90 +353,16 @@
     }
     return dataset('排班组', initial);
   }
-  function editGroup(r, c) {
-    const directory = OA.directory();
-    const teams = activeTeams().map((t) => ({ ...t, 适用对象: OA.scopeValue(t, t.适用对象, directory) || '全部' }));
-    let ids = new Set(r?._teams || []);
-    const labels = () =>
-      teams
-        .filter((t) => ids.has(t._id))
-        .map((t) => t.考勤组名称)
-        .join('、');
-    edit(
-      r ? '修改排班组' : '新增排班组',
-      '!排班名称 !关联考勤组:@考勤组:未选择考勤组',
-      { 排班名称: r?.名称, 关联考勤组: labels() },
-      (v) => {
-        if (c.data.some((g) => g.名称 === v.排班名称 && r?._id !== g._id)) {
-          toast('排班名称已存在', true);
-          return false;
-        }
-        return c.save(r, { 名称: v.排班名称, _teams: [...ids] });
-      },
-      {
-        init(f) {
-          const input = f.elements.关联考勤组;
-          input.onchange = () => {
-            if (!input.value) ids.clear();
-          };
-          $('[data-pick]', f).onclick = (e) => {
-            e.stopPropagation();
-            dialog(
-              '选择考勤组',
-              table('全选 名称 适用范围', teams, (t, k) =>
-                k === '全选'
-                  ? '<input type="checkbox" aria-label="' +
-                    esc(t.考勤组名称) +
-                    '" value="' +
-                    esc(t._id) +
-                    '" ' +
-                    (ids.has(t._id) ? 'checked' : '') +
-                    '>'
-                  : esc(k === '名称' ? t.考勤组名称 : t.适用对象)
-              ),
-              (_, form) => {
-                ids = new Set($$('tbody input:checked', form).map((x) => x.value));
-                input.value = labels();
-              },
-              {
-                width: 860,
-                init(form) {
-                  $('th', form).innerHTML = '<label class="check"><input type="checkbox" data-all>全选</label>';
-                  const all = $('[data-all]', form),
-                    rows = $$('tbody input', form);
-                  function refresh() {
-                    all.checked = !!rows.length && rows.every((x) => x.checked);
-                    all.indeterminate = !all.checked && rows.some((x) => x.checked);
-                  }
-                  form.onchange = (e) => {
-                    if (e.target === all) rows.forEach((x) => (x.checked = all.checked));
-                    refresh();
-                  };
-                  refresh();
-                },
-              }
-            );
-          };
-        },
-      }
-    );
-  }
-  function groupList() {
-    const navigate = (r, _, b) =>
-      OA.navigate(b.dataset.act === '排班' ? '排班' : '排班详情', { id: r._id, name: r.名称 });
+  function groupList(){
+    const go=(r,_,b)=>OA.navigate(b.dataset.act==='排班'?'排班':'排班详情',{id:r._id});
     return {
-      store: '排班分组',
-      tools: '新增排班组',
-      cols: '序号 名称 关联考勤组 当前人数 当月未排班人数',
-      all: () =>
-        groups().map((g) => ({
-          ...g,
-          当月未排班人数: monthRows(month(), g)
-            .all()
-            .filter((x) => !x._scheduled).length,
-        })),
-      ops: '排班 排班明细 修改排班组',
-      actions: { 新增排班组: editGroup, 修改排班组: editGroup, 排班: navigate, 排班明细: navigate },
+      cols:'考勤组名称 适用范围 班次时间 当前人数 当月未排班人数',cell:P.cell,
+      all:()=>{
+        const saved=read('rows.排班组',{});
+        return groups().map(g=>({...g,当前人数:g.members.length,
+          当月未排班人数:g.members.filter(x=>!saved[month()+'-'+x.index]?._scheduled).length}));
+      },
+      ops:'排班 排班明细',actions:{排班:go,排班明细:go},
     };
   }
   function scheduleList(group) {
@@ -445,8 +387,8 @@
           c.all = db.all;
         }
         return group
-          ? ['姓名', '月份', '排班组', ...days(m), '应出勤']
-          : ['姓名', '排班组', '日期', '应出勤', ...days(m)];
+          ? ['姓名', '月份', '考勤组', ...days(m), '应出勤']
+          : ['姓名', '考勤组', '日期', '应出勤', ...days(m)];
       },
       calendar: true,
       cell: (r, k) =>
@@ -485,12 +427,12 @@
       },
     };
   }
-  const backToGroups = () => OA.navigate('排班组', { tab: '排班组' });
-  handlers.排班组 = () =>
-    OA.views('排班组', {
+  const backToGroups = () => OA.navigate('排班管理', { tab: '按考勤组排班' });
+  handlers.排班管理 = () =>
+    OA.views('排班管理', {
       排班列表: () => scheduleList(),
-      排班组: groupList,
-    }, OA.params?.get('tab'));
+      按考勤组排班: groupList,
+    }, OA.params?.get('tab')==='排班组'?'按考勤组排班':OA.params?.get('tab'));
   function selectedGroup() {
     const group = groups().find((g) => g._id === OA.params?.get('id'));
     if (!group) backToGroups();
@@ -541,8 +483,7 @@
         '</h3>' +
         button('返回', '', 'data-back') +
         button('保存', 'primary', 'data-save') +
-        '</div><div class="toolbar">关联考勤组：' +
-        esc(g.关联考勤组 || '—') +
+        '</div><div class="toolbar">排班人数　' + rows.length +
         '　排班时间：<input type="month" aria-label="排班时间" value="' +
         m +
         '">　应出勤天数：<input aria-label="应出勤天数" type="number" min="0" max="' +
@@ -736,7 +677,7 @@
   register('每日考勤汇总', () => {
     sourceOptions();
     const batch=OA.org.batches().find(b=>b.id===OA.params.get('migration') && b.event);
-    const members=new Set(batch?.members.filter(m=>m.order).map(m=>m.person));
+    const memberMonths=new Map(batch?.members.filter(m=>m.order?.stage==='已生效').map(m=>[m.person,m.order.at.slice(0,7)]));
     return {
       ...punchCfg,
       all() {
@@ -745,17 +686,17 @@
           rows.map(r=>OA.worktime.project(r,(_,job)=>job?.钉钉主体===corp)).filter(Boolean);
       },
       defaults:batch?{关键词:batch.id}:{},
-      alias:{关键词:r=>keywords(r)+(batch && members.has(r._staff) && r.考勤日期?.startsWith(batch.at.slice(0,7))?' '+batch.id:'')},
+      alias:{关键词:r=>keywords(r)+(batch && r.考勤日期 && memberMonths.get(r._staff)===r.考勤日期.slice(0,7)?' '+batch.id:'')},
       columnKey:'每日考勤汇总.按班段',
       label:k=>k==='核对原因'?'核对提示':k,
       states: '全部 待核对 已核对 自动核定',
       stateKey: '核对状态',
       filters: '日期:range 部门:@部门 任职主体:考勤来源 归集方式:单主体|跨主体 考勤场景:跨主体支援|微动排班|出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 关键词:text:人员号、姓名、审批单号或微动排班号',
       tools: '重新归集 导出 导出计薪明细',
-      hint: (c) => '<span class="note">'+(batch && c.q.关键词===batch.id?esc(batch.name)+' · '+batch.at.slice(0,7)+' · 迁移 '+members.size+' 人，缺少日记录 '+(members.size-new Set(c.filtered.map(r=>r._staff)).size)+' 人　':'')+'共 ' + c.filtered.length + ' 条日记录　待核对 ' +
+      hint: (c) => '<span class="note">'+(batch && c.q.关键词===batch.id?esc(batch.name)+' · '+[...new Set(memberMonths.values())].sort().join('、')+' · 迁移 '+memberMonths.size+' 人，缺少日记录 '+(memberMonths.size-new Set(c.filtered.map(r=>r._staff)).size)+' 人　':'')+'共 ' + c.filtered.length + ' 条日记录　待核对 ' +
         c.filtered.filter((r) => r.未核班段).length + ' 条　可计薪 ' +
         c.filtered.reduce((n,r) => n+r['可计薪(分钟)'],0) + ' 分钟</span>',
-      cols:'序号 集团人员号 姓名 考勤日期 任职主体 上班首卡 下班末卡 考勤场景 打卡结果 核对状态 核对原因 可计薪(分钟)',
+      cols:'序号 集团人员号 姓名 考勤日期 部门 考勤规则 任职主体 上班首卡 下班末卡 考勤场景 打卡结果 核对状态 核对原因 可计薪(分钟)',
       cell(r,k) {
         if (k==='任职主体') return R.corpText(r.任职主体);
         if (k==='上班首卡' || k==='下班末卡') {

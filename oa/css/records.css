@@ -595,7 +595,7 @@
 .org-audit-trail .grid { margin-top:10px }
 .org-audit-trail { margin-top:18px }
 .org-audit-trail td { white-space:normal; overflow-wrap:anywhere }
-.adjust-time { margin:6px 0 0 90px; gap:16px }
+.transfer-form.migration-reason { grid-template-columns:minmax(0,1fr) }
 @media(max-width:650px) {
   [data-checks] .check-row { grid-template-columns:90px auto; gap:4px 8px }
   [data-checks] :is(.check-facts,.row-actions) { grid-column:1/-1; justify-content:start; margin-left:0 }

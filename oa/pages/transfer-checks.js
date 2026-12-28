@@ -59,7 +59,7 @@
     const phases=['全部','正常','异常','已移出'];
     const reports=new Map(orders.map(r=>[r,report(r)]));
     const phase=r=>reports.get(r).state;
-    const receiving=orders.filter(r=>r.stage==='待准备');
+    const receiving=orders.filter(r=>r.stage==='待准备' || T.applied(r) && !r.group?.joined);
     const pending=receiving.length?receiving:orders.filter(r=>T.applied(r) && phase(r)==='异常');
     const tabs=phases.filter(k=>k==='全部' || orders.some(r=>phase(r)===k));
     if (!tabs.includes(view.filter)) view.filter='全部';
@@ -199,6 +199,7 @@
     const field=(label,value)=>'<div><span>'+label+'</span><strong>'+esc(value)+'</strong></div>';
     const companies=side=>orders.length?[...new Set(orders.map(r=>T.label(r[side])))].join('、'):T.label(first[side]);
     const hires=orders.filter(r=>!r.member?.uid).length;
+    const push=plan.moveAfterExit && hires>0;
     const retained=group?plan.members.filter(m=>m.retained):[];
     const existing=orders.length-hires;
     const guide=!orders.length?'仅调整部门，不办理员工入离职。':!hires?'员工已加入新主体，沿用现有成员身份。':
@@ -206,15 +207,16 @@
     const text='<div class="plan-route"><strong>'+esc(companies('from'))+'</strong><span aria-hidden="true">→</span>'+
       '<strong>'+esc(companies('to'))+'</strong></div>'+
       '<div class="plan-confirm">'+field(group?'迁移组织':'调动员工',target)+
-      (group?field('涉及员工',scope):field('目标部门',first.to.name))+field('生效时间',T.stamp(first.at))+'</div>'+
+      (group?field('涉及员工',scope):field('目标部门',first.to.name))+
+      (group && plan.local?field('新上级组织',plan.to.name):field('生效时间',T.stamp(first.at)))+'</div>'+
       (retained.length?'<p class="ding-guide">原主体留任　'+retained.map(m=>esc(m.name+' → '+m.to.name)).join('、')+'</p>':'')+
       (link || !orders.length?'<p class="ding-guide">'+esc(destination)+'</p>':'')+
       (link && !orders.length?'<p class="ding-guide">'+esc(OA.deptSync.bindingSummary(link))+'</p>':'')+
-      '<p class="ding-guide">'+guide+'</p>';
+      '<p class="ding-guide">'+guide+(plan.moveAfterExit?'全部随迁员工移出原主体后，组织自动变更。':'')+'</p>';
     return new Promise((resolve)=>{
       let confirmed=false;
-      const modal=OA.dialog(group?'确认跨主体迁移':'确认跨主体调动',text,()=>{confirmed=true;},{
-        modal:true,width:568,ok:'确认提交',cancel:'返回修改',
+      const modal=OA.dialog(push?'确认推送入职':group?'确认跨主体迁移':'确认跨主体调动',text,()=>{confirmed=true;},{
+        modal:true,width:568,ok:push?'确认推送':group && plan.local?'确认迁移':'确认提交',cancel:'返回修改',
         footer:'<small class="muted plan-local">本地演示，不会推送至钉钉</small>',
       });
       modal.addEventListener('close',()=>resolve(confirmed && form.isConnected && !!form.closest('dialog[open]')),{once:true});

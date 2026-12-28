@@ -23,7 +23,27 @@
   padding-left: 14px;
 }
 .org-grid tr > :last-child {
-  min-width: 132px;
+  min-width: 156px;
+}
+.org-move-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 16px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.org-move-option:has(:checked) {
+  border-color: var(--blue);
+  background: var(--light);
+}
+.org-move-option small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted, #606266);
 }
 .org-line {
   display: flex;
@@ -200,7 +220,8 @@
 .org-tag[data-brand='D'] { --tag: 242 78 73; }
 .org-tag[data-brand='H'] { --tag: 114 92 200; }
 .org-tag[data-brand='E'] { --tag: 14 147 144; }
-.form [data-assignment] {
+.form [data-assignment],
+.form [data-correction] {
   display: contents;
 }
 .dir-results .dir-text {

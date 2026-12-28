@@ -353,6 +353,7 @@
       ...row, _period:firstSlot.job?.id, _partial:slots.length!==row._slots.length,
       _slots:slots, _cards:includes?slots.flatMap(s=>s.cards):row._cards, _slips:includes?slips:row._slips,
       任职编号: join(active.map((s) => s.job?.id)), 任职主体: join(active.map((s) => s.job?.钉钉主体)) || '待核对',
+      考勤规则: join(active.map(s=>s.ruleName)) || '—',
       部门: firstSlot.position?.部门 || row.部门, 岗位: firstSlot.position?.岗位 || row.岗位,
       日期: day, 考勤日期: day, 月份: day.slice(0,7),
       上班打卡时间: clock(first?.at,day), 下班打卡时间: clock(last?.at,day),
@@ -408,11 +409,17 @@
         s.cards.push(c);
       }
     }
+    const rules=OA.dataset('考勤规则',OA.policy.attendanceDefaults()).all(), dates=new Map();
     for (const [personId,slots] of byPerson) {
       slots.sort((a,b) => a.start - b.start || a.id.localeCompare(b.id));
       const seen = new Map();
       for (const [i,s] of slots.entries()) {
         evidence(s,approvals,feed,members.get(personId) || []);
+        if (!dates.has(s.day)) dates.set(s.day,O.snapshot(s.day+'T00:00'));
+        const rule=OA.policy.best(rules,{...s.position,ID:staff.get(personId)?.ID},s.day,dates.get(s.day));
+        s.ruleName=rule?.规则名称;
+        if(s.late<=Number(rule?.迟到宽限分钟)) s.late=0;
+        if(s.early<=Number(rule?.早退宽限分钟)) s.early=0;
         for (const x of s.points.filter((v) => !v.reason)) {
           const other = seen.get(x.key);
           if (other && (s.day !== other.day || other.end <= s.start))
