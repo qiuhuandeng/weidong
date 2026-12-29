@@ -9,7 +9,7 @@
   const range=r=>r.开始日期===r.结束日期?r.开始日期:r.开始日期+' 至 '+r.结束日期;
   const find=(db,id)=>db.plans.find(r=>r._id===id);
   const count=r=>r.days.reduce((n,d)=>n+d.cards.length,0);
-  const receipt=id=>R.detail(R.daily().find(x=>x._cards.some(y=>y.微动排班号===id)));
+  const receipt=(staff,id)=>R.detail(R.daily().find(x=>x._staff===staff && x._cards.some(y=>y.微动排班号===id)));
   function groupDetail(db,g) {
     if (!g) return O.problem('未找到对应的钉钉考勤组');
     const org=O.snapshot(), rows=db.plans.filter(r=>!r.hidden && [r.support,r.original].includes(g._id));
@@ -168,7 +168,7 @@
           const b=e.target.closest('[data-op]');
           if (!b) return;
           const op=b.dataset.op;
-          if (op==='归集') return receipt(b.dataset.ref);
+          if (op==='归集') return receipt(r._staff,b.dataset.ref);
           if (op==='原组'||op==='支援组') return groupDetail(db,op==='原组'?db.groups[r.original]:g);
           if (op==='打卡') return punch(r,d,run);
           if (op==='取消'||op==='到期'&&d) return OA.confirm(b.textContent,op==='取消'?
@@ -185,11 +185,16 @@
     filters:'支援日期:range 支援类型:跨主体支援|同主体支援 处理状态:'+options.replaceAll(' ','|')+' 关键词:text:姓名、OA编号、门店或排班号',
     alias:{关键词:r=>[r.姓名,r.OA编号,r.归属门店,r.支援门店,r.主体,r.门店主体,...r.days.map(d=>d._id)].join(' '),
       处理状态:'状态',支援日期:'筛选日期'},
-    cols:'序号 员工 归属门店 支援门店 支援日期 原考勤组 支援考勤组 处理状态',
+    cols:'序号 员工 归属门店 支援门店 支援日期 原考勤组 支援考勤组 处理状态 每日考勤汇总',
     all() {
       const db=S.process(),org=O.snapshot();
+      const totals=new Map();
+      for (const day of R.daily()) for (const card of day._cards) {
+        if (card.微动排班号) totals.set(day._staff+'/'+card.微动排班号,day.打卡结果);
+      }
       const from=this.q.支援日期;
       return db.plans.filter(r=>!r.hidden).map(r=>({...r,主体:O.shortName(org,r.co),门店主体:O.shortName(org,r.target),
+        汇总:r.days.map(d=>({...d,结果:totals.get(r._staff+'/'+d._id)})).filter(d=>d.结果),
         // 多日支援只要与查询区间相交就应显示。
         筛选日期:from && r.开始日期<from && from<=r.结束日期 ? from : r.开始日期,
         原考勤组:S.groupName(db,r.original),支援考勤组:S.groupName(db,r.support),revision:db.revision}));
@@ -203,9 +208,13 @@
       if (k==='支援门店') return pair(r.支援门店,r.门店主体);
       if (k==='支援日期') return r.days.length===1?esc(r.开始日期):pair(r.开始日期,'至 '+r.结束日期);
       if (k==='处理状态') return state(r);
+      if (k==='每日考勤汇总') return r.汇总.length?r.汇总.map(d=>button(
+        (r.days.length>1?d.日期.slice(5)+' ':'')+d.结果,'link','data-act="汇总" data-day="'+esc(d._id)+'"'
+      )).join('<br>'):'<span class="muted">暂无打卡</span>';
     },
     ops:r=>S.bad(r)?'详情 重试':'详情',
     actions:{
+      汇总:(r,c,el)=>receipt(r._staff,el.dataset.day),
       详情:(r,c)=>detail(r._id,c),
       重试(r,c) {
         const db=S.act(r._id,r.revision,'重试');

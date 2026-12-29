@@ -201,10 +201,32 @@
   const saved = read(key, []);
   const bindingSince = saved.some(legacyNodeChange) ? read('org.bindingSince', '') || now() : '';
   if (bindingSince && !read('org.bindingSince', '')) write('org.bindingSince', bindingSince);
-  // 组织版本和个人接收回执分别按已保存的时间生效。
+  // 调动与钉钉同步演示只覆盖当前文档中的员工变更和迁移单，读取时合并原有资料。
+  const transferEdits=new Map(), migrationEdits=new Map();
+  function staffPatches() {
+    const rows=read('rows.员工档案',{});
+    for (const [id,patch] of transferEdits) {
+      if (rows[id]===null) continue;
+      const current=structuredClone(patch);
+      // 再次入职或收到新的回执后，旧的模拟回传不能覆盖当前身份。
+      if (current._dingHire && (rows[id]?._dingHire?.id!==current._dingHire.id || rows[id]?.钉钉ID)) {
+        delete current._dingHire;
+        delete current.钉钉ID;
+      }
+      if (Object.keys(current).length) rows[id]={...rows[id],...current,_id:id};
+    }
+    return rows;
+  }
+  function previewStaff(id,patch) {
+    transferEdits.set(id,{...transferEdits.get(id),...structuredClone(patch)});
+  }
+  function previewBatch(b) {
+    migrationEdits.set(b.id,b);
+    reloadBatches();
+  }
   let batches, storeEvents, staffOrders, assignments, anchors;
   function reloadBatches() {
-    batches = OA.batchStore.all();
+    batches = [...migrationEdits.values(),...OA.batchStore.all().filter(b=>!migrationEdits.has(b.id))];
     storeEvents = [];
     staffOrders = new Map();
     assignments = new Map();
@@ -242,8 +264,8 @@
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('org.handovers')) reloadBatches();
   });
-  function events(rows = read(key, [])) {
-    const list = [systemEvent, ...rows, ...storeEvents.slice().reverse()];
+  function events(rows = read(key, []), migrations = storeEvents) {
+    const list = [systemEvent, ...rows, ...migrations.slice().reverse()];
     if (bindingSince)
       list.push({
         id: 'ORG-BINDING', at: bindingSince, created: bindingSince, actor: '系统', type: '统一主体继承规则',
@@ -430,6 +452,11 @@
       });
     }
     p.岗位级别=p.岗位==='店长'?'M1':'P1';
+    // P1039 在同一考勤日中午转入新主体，保留上午原主体的历史成员身份。
+    if (i===38) p._posts=[
+      {at:sampleOffset(-1)+'T12:30',node:'S018',job:p.岗位,grade:p.岗位级别},
+      {at:p.入职时间+'T00:00',node:'S042',job:p.岗位,grade:p.岗位级别},
+    ];
     return p;
   }
   function post(r, db) {
@@ -727,7 +754,7 @@
   const form = (html) => '<div class="form">' + html + '</div>';
   // 发生调动后固定该员工的样例日期，避免跨日重开原型把旧卡、审批和工资滚到新任职。
   function demoDays() {
-    const saved = read('rows.员工档案', {});
+    const saved = staffPatches();
     return (person, offset = 0) => {
       const anchor = saved[person]?._demoDay || anchors.get(String(person));
       if (!anchor) return sampleOffset(offset);
@@ -823,6 +850,10 @@
   }
   OA.org = {
     batches: () => batches, reloadBatches, orders, saveLinked, nextEventOrder,
+    staffPatches,previewStaff,previewBatch,
+    // 目录自动回写只依据已保存的组织变更，避免把演示节点写回钉钉目录。
+    directorySnapshot:()=>migrationEdits.size
+      ? snapshot(now(),events(undefined,OA.batchStore.all().map(b=>b.event).filter(Boolean))) : snapshot(),
     recruitmentAreas,
     departmentChoices,
 

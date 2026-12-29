@@ -256,7 +256,7 @@
     for (const s of stores) group(db,O.corp(org,org.nodes[s.id]),s.id);
     const get=id=>staff.find(p=>p._id===id);
     // 兼容旧页签的排班和打卡，不重复写卡。非支援班次只参与原有考勤归集。
-    for (const old of OA.worktime.weidPlans().sort((a,b)=>a.日期.localeCompare(b.日期))) {
+    for (const old of read('attendance.weidPlans',[]).sort((a,b)=>a.日期.localeCompare(b.日期))) {
       const p=get(old._staff);
       if (!p || old.支援类型==='本店') {
         db.plans.push({hidden:true,days:[old]});

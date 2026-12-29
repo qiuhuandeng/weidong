@@ -88,7 +88,7 @@
     }
     if (changes.length) store.change(changes,row=>row);
   }
-  function save(job,patch,resend=false) {
+  function save(job,patch) {
     if (!job) return store.change([null],{...patch,standards:[],syncs:[syncBatch(patch,'新增')],更新时间:date()});
     const original=OA.read('rows.岗位管理',{});
     const fresh=all().find(j=>j._id===job._id);
@@ -96,8 +96,8 @@
     const aliases=new Set(fresh.aliases);
     if (patch.岗位名称 && patch.岗位名称!==fresh.岗位名称) aliases.add(fresh.岗位名称);
     const {ids,...data}=fresh;
-    if (resend || patch.岗位名称 || patch.状态) {
-      const action=resend?'同步':patch.岗位名称?'编辑':patch.状态;
+    if (patch.岗位名称 || patch.状态) {
+      const action=patch.岗位名称?'编辑':patch.状态;
       patch={...patch,syncs:[syncBatch({...fresh,...patch},action),...fresh.syncs]};
     }
     const previous=original[data._id];

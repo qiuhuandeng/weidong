@@ -42,13 +42,13 @@ const OA = (() => {
       'recruit',
       '招聘需求:recruitmentNeed 应聘管理:recruitmentDetails 面试日程:interviewSchedule 人才库:talentPool 招聘报表:recruitmentReport 编制管理:establishmentManagement 招聘分工:departmentSystem',
     ],
-    ['员工管理', 'staff', 'people', '员工档案:staffProfiles 合同管理:contractManagement'],
     [
       '员工关系',
       'staffRelations',
       'people',
       '入职管理:onboardingManagement 调动管理:transferRecord 离职管理:dimissionManagement',
     ],
+    ['员工管理', 'staff', 'people', '员工档案:staffProfiles 合同管理:contractManagement'],
     [
       '考勤管理',
       'attendance',
@@ -61,20 +61,20 @@ const OA = (() => {
       'pay',
       '基础包:basePackage 计薪规则:salaryRule 薪酬方案:salaryAccount 社保:socialSecurity 个税:individualTax 算薪员工:salaryCalculation 薪酬核算:accounting 工资单:payStub 工资核对:salaryVerification',
     ],
-    ['财务', 'finance', 'pay', '底薪发放:baseSalaryCheck 绩效发放:performanceCheck'],
     [
       '绩效计算',
       'salaryCustomCount',
       'pay',
       '数据源:dataOrigin 绩效方案:emolument 报表数据:statementData 绩效单:performanceSheet 绩效核对:performanceVerification',
     ],
+    ['财务', 'finance', 'pay', '底薪发放:baseSalaryCheck 绩效发放:performanceCheck'],
     ['薪资异动审批', 'examineApprove', 'pay', '薪资异动审批:payrollTransactionApproval'],
     ['假期管理', 'vacation', 'leave', '假期类型:vacationType 假期余额:vacationBalanceNew'],
     [
       '业务账号管理',
       'unifiedAccountManagement',
       'system',
-      '账号模板:businessAccount 部门关联:systemDepartment 业务岗位:systemPosition 业务角色:systemRole',
+      '账号助手:businessAccount 部门关联:systemDepartment 业务岗位:systemPosition 业务角色:systemRole',
     ],
     [
       '系统',
@@ -245,7 +245,7 @@ const OA = (() => {
   $('#profile').onclick = () => $('#profile').hidePopover();
   // 组织对比与调动检查的界面、数据和样式使用同一入口版本。
   const checkVersion = new URL(document.currentScript.src).search;
-  const orgFiles = new Set(['js/business-accounts.js','js/recruitment.js','css/recruit.css','pages/performance-inputs.js','css/performance.css','js/policy.js','css/policy.css','pages/disbursement.js','pages/attendance.js','pages/leave.js','pages/pay-forms.js','pages/performance.js','js/positions.js','pages/jobs.js','css/jobs.css','js/list.js','css/account.css','pages/account.js','pages/system.js','pages/contracts.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
+  const orgFiles = new Set(['js/business-accounts.js','js/recruitment.js','css/recruit.css','pages/performance-inputs.js','css/performance.css','js/policy.js','css/policy.css','pages/disbursement.js','pages/attendance.js','pages/leave.js','pages/pay-forms.js','pages/performance.js','js/positions.js','pages/jobs.js','css/jobs.css','js/list.js','css/ui.css','css/account.css','pages/account.js','pages/system.js','pages/contracts.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
     'css/organization.css','js/organization.js','js/directory.js','js/org-tree.js','js/handovers.js','pages/directory.js','pages/organization.js','pages/recruit.js',
     'js/payroll.js','pages/pay-flow.js','js/ui.js','js/worktime.js','pages/worktime.js','js/settlement.js','pages/pay.js','pages/settlement.js','pages/sheets.js','js/support.js','pages/weid-scheduling.js','pages/people.js']);
   function load(src) {
@@ -332,7 +332,7 @@ const OA = (() => {
         paths.push(...recordFiles);
       if (['performance','leave'].includes(r.file)) paths.push('js/records.js');
       if (['people','recruit','performance'].includes(r.file)) paths.push('js/recruitment.js');
-      if (r.name==='账号模板') paths.push('css/account.css');
+      if (r.name==='账号助手') paths.push('css/account.css');
       if (r.group==='业务账号管理' || r.file==='people') paths.push('js/business-accounts.js');
       if (r.file==='recruit') paths.push('css/recruit.css');
       if (r.file==='performance') paths.push('js/worktime.js','pages/performance-inputs.js','css/performance.css');
@@ -344,6 +344,7 @@ const OA = (() => {
       if (r.file === 'sheets') paths.push('pages/pay.js');
       if (!r.file || r.file==='people') paths.push('pages/contracts.js');
       if (r.file) paths.push('pages/' + r.file + '.js');
+      if (['原始打卡','每日考勤汇总','异常考勤统计'].includes(r.name)) paths.push('js/support.js');
       if (['考勤组','支援考勤记录','排班管理','排班','排班详情'].includes(r.name)) paths.push('js/support.js','pages/weid-scheduling.js');
       if (r.name === '账号管理') paths.push('css/account.css','pages/account.js');
       if (r.parent && r.file === 'pay') paths.push('pages/pay-forms.js');
@@ -371,7 +372,7 @@ const OA = (() => {
     page,
     routes,
     // 菜单改名后沿用已保存的账号和角色权限键。
-    permissionKey: name => ({业务账号管理:'统一账户管理',账号模板:'业务账号助手',部门关联:'业务系统部门',业务岗位:'业务系统岗位',业务角色:'业务系统角色',绩效方案:'薪酬包',应聘管理:'招聘明细',招聘分工:'部门设置',排班管理:'排班组',部门管理:'集团组织架构',主体管理:'钉钉主体管理'})[name] || name,
+    permissionKey: name => ({业务账号管理:'统一账户管理',账号助手:'业务账号助手',部门关联:'业务系统部门',业务岗位:'业务系统岗位',业务角色:'业务系统角色',绩效方案:'薪酬包',应聘管理:'招聘明细',招聘分工:'部门设置',排班管理:'排班组',部门管理:'集团组织架构',主体管理:'钉钉主体管理'})[name] || name,
     handlers,
     groups,
     async openModule(file, run) {
@@ -381,7 +382,7 @@ const OA = (() => {
         }
         if (file==='people' || file==='recruit') await load('js/recruitment.js');
         if (file==='recruit') await load('css/recruit.css');
-        if (file==='people') await load('pages/contracts.js');
+        if (file==='people') await Promise.all([load('js/business-accounts.js'), load('pages/contracts.js')]);
         await load('pages/' + file + '.js');
         run();
       } catch (err) {

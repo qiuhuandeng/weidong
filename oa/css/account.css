@@ -27,21 +27,7 @@
 .account-page .toolbar .btn { height:32px; font-size:13px }
 .account-page .grid :is(th,td) { padding-inline:4px }
 .account-page .pin { padding-block:3px; width:140px; min-width:140px }
-.account-page .row-actions [data-act="更多"] { gap:2px }
-.account-page .row-actions [data-act="更多"] svg { height:12px; width:12px }
-.account-page .pin:has(:popover-open) [data-act="更多"] svg { transform:rotate(180deg) }
 .account-page .row-actions .link:disabled { color:var(--blue); opacity:.4 }
-.acc-more-menu {
-  position:fixed; inset:auto; margin:0; width:112px; padding:4px 0;
-  border:1px solid var(--line); border-radius:5px; box-shadow:0 3px 14px #18223424;
-}
-.acc-more-menu .link {
-  display:flex; width:100%; height:32px; justify-content:flex-start; padding-inline:16px;
-}
-.acc-more-menu .link:not(.danger) { color:var(--text) }
-.acc-more-menu .link:not(.danger):is(:hover,:focus-visible) { background:var(--light); color:var(--blue) }
-.acc-more-menu .danger { border-top:1px solid var(--line); color:var(--red) }
-.acc-more-menu .danger:is(:hover,:focus-visible) { background:#fef0f0 }
 .acc-role-cell { white-space:normal; overflow-wrap:anywhere; min-width:56px; max-width:158px; margin:auto }
 @container (max-width:875px) {
   .account-page .conditions { grid-template-columns:repeat(3,minmax(0,1fr)) }
@@ -123,7 +109,7 @@
   .acc-find input { flex:1; min-width:90px }
 }
 
-/* 账号模板沿用 OA 的单列表单，预览与实际开通入口分开。 */
+/* 账号助手沿用 OA 的单列表单，预览与实际开通入口分开。 */
 .acc-template .form { --label:88px }
 .acc-template .check + .check { margin-left:18px }
 .acc-template section + section { border-top:1px solid var(--line); margin-top:20px; padding-top:20px }

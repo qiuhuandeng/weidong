@@ -128,7 +128,7 @@
     const key = 'rows.' + id;
     const base = initial.map((x, i) => ({ _id: String(i + 1), ...x }));
     function all() {
-      const patches = read(key, {});
+      const patches = id==='员工档案' && OA.org ? OA.org.staffPatches() : read(key, {});
       return [
         ...Object.values(patches)
           .filter((r) => r?._id?.startsWith('n'))
@@ -233,6 +233,40 @@
       return String(value).toLowerCase().includes(val.toLowerCase());
     });
   }
+  function moreActions(grid,items) {
+    let left,top;
+    $$('[data-act="更多"]',grid).forEach(trigger=>{
+      const menu=document.createElement('div');
+      menu.className='row-more-menu';
+      menu.popover='auto';
+      trigger.closest('td').append(menu);
+      trigger.insertAdjacentHTML('beforeend',icon('down'));
+      trigger.popoverTargetElement=menu;
+      // 由原生弹层处理开合，菜单内各项仍复用当前行的操作。
+      trigger.onclick=e=>e.stopPropagation();
+      menu.onbeforetoggle=e=>{
+        if(e.newState!=='open')return;
+        menu.innerHTML=items(trigger.closest('[data-id]').dataset.id);
+        left=grid.scrollLeft;
+        top=grid.scrollTop;
+        const rect=trigger.getBoundingClientRect();
+        const above=innerHeight-rect.bottom<menu.childElementCount*32+20;
+        Object.assign(menu.style,{
+          right:Math.max(8,Math.min(innerWidth-rect.right,innerWidth-168))+'px',
+          top:above?'auto':rect.bottom+5+'px',
+          bottom:above?innerHeight-rect.top+5+'px':'auto',
+        });
+      };
+      menu.onclick=e=>{
+        if (!e.target.closest('button')) return;
+        menu.hidePopover();
+        trigger.focus({preventScroll:true});
+      };
+    });
+    grid.addEventListener('scroll',()=>{
+      if (grid.scrollTop!==top || grid.scrollLeft!==left) $('.row-more-menu:popover-open',grid)?.hidePopover();
+    });
+  }
   function list(name, cfg) {
     const store = dataset(cfg.store || name, cfg.rows || []);
     const tabs = split(cfg.tabs),
@@ -264,6 +298,7 @@
       rows,
       filters;
     const get = (k) => (typeof cfg[k] === 'function' ? cfg[k](ctx) : cfg[k]);
+    const selectable = r => !cfg.selectable || cfg.selectable(r);
     function reset(clear = true) {
       ctx.p = 1;
       if (clear) checked.clear();
@@ -326,6 +361,10 @@
       );
       if (cfg.summarize) data = cfg.summarize(data, ctx);
       ctx.filtered = data;
+      if (cfg.selectable && checked.size) {
+        const allowed = new Set(data.filter(selectable).map(r => r._id));
+        for (const id of checked) if (!allowed.has(id)) checked.delete(id);
+      }
       const count = data.length,
         total = Math.max(1, Math.ceil(count / ctx.size));
       ctx.p = Math.min(ctx.p, total);
@@ -363,6 +402,7 @@
           : '';
       const actions = !!cfg.ops,
         multi = cfg.multi;
+      const available = multi ? rows.filter(selectable) : [];
       const ops = (r) => split(typeof cfg.ops === 'function' ? cfg.ops(r, ctx) : cfg.ops);
       const cell = (r, c, i) => {
         if (c === '序号') return (ctx.p - 1) * ctx.size + i + 1;
@@ -410,7 +450,7 @@
           ? '<th ' +
             span +
             '><input type="checkbox" aria-label="全选本页" data-all ' +
-            (rows.length && rows.every((r) => checked.has(r._id)) ? 'checked' : '') +
+            (available.length && available.every((r) => checked.has(r._id)) ? 'checked' : cfg.selectable && !available.length ? 'disabled' : '') +
             '></th>'
           : '') +
         bodyHead +
@@ -430,7 +470,7 @@
                 ? '<td><input type="checkbox" aria-label="选择第' +
                   (i + 1) +
                   '行" data-check ' +
-                  (checked.has(r._id) ? 'checked' : '') +
+                  (!selectable(r) ? 'disabled' : checked.has(r._id) ? 'checked' : '') +
                   '></td>'
                 : '') +
               visible.map((c) => '<td>' + cell(r, c, i) + '</td>').join('') +
@@ -515,6 +555,7 @@
           };
           handle.onpointerup = () => (handle.onpointermove = null);
         };
+      if (cfg.more) moreActions(grid,id=>cfg.more(rows.find(r=>r._id===id),ctx));
       cfg.ready?.(ctx);
     }
     function run(a, r, el) {
@@ -621,7 +662,7 @@
         render();
       }
       if (el.matches('[data-all],[data-check]')) {
-        const ids = el.hasAttribute('data-all') ? rows.map((r) => r._id) : [el.closest('tr').dataset.id];
+        const ids = rows.filter(r => selectable(r) && (el.hasAttribute('data-all') || r._id === el.closest('tr').dataset.id)).map(r=>r._id);
         for (let id of ids)
           if (el.checked) checked.add(id);
           else checked.delete(id);

@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const {org:O,records:R,transfers:T,write} = OA;
+  const {org:O,records:R,transfers:T} = OA;
   const {now,problem} = O;
   // 回传调整直接引用组织事件，避免为同一次上级变更重复写入组织版本。
   const incoming = () => O.events().filter((e) => e.adjustment && !e.cancelled).map((e) => ({
@@ -10,7 +10,13 @@
   // 预设单只供调动管理演示，不写入组织事件、员工档案或本地迁移单库。
   const examples=new Map();
   const find = (id) => examples.get(id) || O.batches().find((b) => b.id === id) || incoming().find((b) => b.id === id);
-  const order = (id) => [...O.batches(),...examples.values()].flatMap((b) => b.members).find((m) => m.order?.id === id)?.order;
+  const order = (id) => {
+    const batches=id?.startsWith('TD-DEMO-')?examples.values():O.batches();
+    for (const b of batches) {
+      const match=b.members.find(m=>m.order?.id===id);
+      if (match) return match.order;
+    }
+  };
   const open = (b) => !b.event && b.stage !== '已撤销' &&
     !(b.moveAfterExit && b.members.some(m=>m.order && (T.applied(m.order) || m.order.departure)));
   const log = (b,操作,结果,orgAction) => b.log.unshift({时间:T.stamp(now()),操作人:orgAction?.actor || O.auditAction().actor,操作,结果,orgAction});
@@ -114,8 +120,7 @@
       if (!n.enabled || !co || source===co) return [];
       return [{from:{node:id,co:source,name:db.nodes[id].name},to:{node:id,co,name:n.name,parent:n.parent}}];
     }) : OA.deptSync.departmentPlan(db,next,scope,issues,skip,change.link);
-    const groupFor=local?T.demoGroup:T.groupFor;
-    b.groups=[...new Map(b.departments.map(d=>groupFor(d.to,db)).filter(g=>g.store).map(g=>[g.id,g])).values()];
+    b.groups=[...new Map(b.departments.map(d=>T.groupFor(d.to,db)).filter(g=>g.store).map(g=>[g.id,g])).values()];
     if (!local) for (const g of b.groups) if (g.error) issues.push(g.name+' · '+g.error);
     b.moveAfterExit=local && members.some(m=>m.input);
     b.datedPeople = [...new Set([...members.map((m) => m.person),...attend])];
@@ -126,70 +131,78 @@
       [m.person,m.hire,m.number,m.from,m.to,m.mode,m.input?.checks.manages])]);
     return {b};
   }
-  // 固定名单与本地组织树、员工档案解耦，刷新页面即可重复演示混合移出。
-  function batchExample(at,db) {
-    const id='ZZ-DEMO-MULTI', store='DEMO-MULTI', name='体育西店';
-    const people=[
-      ['陈嘉宜','店长'],['林欣','美容顾问',['外出','外出','出差免打卡']],
-      ['许晴','美容师'],['赵妍','美容师',['出差']],['周琪','美容助理'],
-    ];
-    const members=people.map(([employee,job,types=[]],index)=>{
-      const number='D100'+(index+1), person='DEMO-'+number;
-      const position=(co,area)=>({co,corp:db.corp[co]?.name,corpId:db.corp[co]?.corpId,node:store,name,job,
-        path:area+' / '+name,uid:co+'-'+person,period:person+'-'+co});
-      const from=position('A','广州一区'),to=position('B','广州二区');
-      const waiting=types.map((type,i)=>({id:person+'-'+(i+1),co:from.co,type,day:at.slice(0,10),state:'审批中',role:'本人发起',sample:true}));
-      const checks={policy:{premium:true},available:true,approvalAccess:true,cardAccess:true,grants:[],faults:[],
-        tasks:[],waiting,slips:waiting,cards:[],balance:{frozen:0}};
-      const order=T.ticket({local:true,batch:id,person,number,name:employee,at,from,to,checks,reason:'门店归属变更',
-        member:{uid:to.uid,mode:'复用已有成员'},group:{id:store+'-GROUP',name:name+'考勤组',store}});
-      T.prepare(order);
-      T.activate(order);
-      return {person,number,name:employee,job,dept:name,from,to,order};
-    });
-    return {id,name,store,at,created:at,local:true,sample:[],batchDemo:true,moveAfterExit:true,stage:'待处理',
-      from:{co:'A',name:'广州一区'},to:{co:'B',name:'广州二区'},why:'门店归属变更',members,log:[],version:1};
-  }
+  // 示例每次打开页面从固定名单开始。使用独立单号，不读取历史调动、组织绑定或审批回执。
   function samples() {
     if (examples.size) return [...examples.values()];
-    const at=now(), db=O.snapshot(at);
-    const stages=['待确认到岗','待员工加入','待加入考勤组'];
-    for (const node of ['S018','S042','S011','S051','S032','S052']) {
-      const n=db.nodes[node];
-      if (!n?.enabled) continue;
-      const parent=O.corp(db,n)==='B'?'GZ1':'GZ2';
-      if (!db.nodes[parent]?.enabled || O.within(db,db.nodes[parent],node)) continue;
-      const {b}=plan({node,at,label:n.name,type:'组织调整',reason:'门店归属变更',origin:'OA 组织架构',
-        patches:[['nodes',node,{parent}]]},true);
-      const moving=b?.members.filter(m=>m.input);
-      if (!moving?.length) continue;
-      const sample=stages.slice(examples.size,examples.size+moving.length);
-      Object.assign(b,{id:'ZZ-DEMO-'+node,created:at,stage:'待准备',sample,version:1,log:[]});
-      moving.forEach((m,i)=>{
-        const pending=sample[i];
-        if (pending && pending!=='待加入考勤组') m.input.member={mode:'新增成员'};
-        m.order=T.ticket({...m.input,batch:b.id});
-        delete m.input;
-        T.prepare(m.order,'',pending);
-      });
-      advance(b);
-      log(b,'推送入职',b.name+' · '+moving.length+' 人');
-      examples.set(b.id,b);
-      if (examples.size===stages.length) break;
+    const at=now();
+    const companies={A:'贝颜',B:'半角',H:'微动总部'};
+    const employee=(num,stage='',types=[])=>{
+      const p=O.baseStaff(num-1001);
+      return {number:'P'+num,name:p.姓名,job:p.岗位,stage,types};
+    };
+    function add(node,name,source,destination,people) {
+      const id='ZZ-DEMO-'+node;
+      const side=([co,name])=>({demo:true,co,name,corp:companies[co]});
+      const from=side(source),to=side(destination);
+      const b={id,store:node,name,at,created:at,local:true,sample:[],batchDemo:node==='MULTI',moveAfterExit:true,
+        stage:'待处理',from,to,why:'组织归属变更',members:[],log:[],version:1};
+      for (const {number,name:personName,job,stage,types=[]} of people) {
+        const person='DEMO-'+number;
+        const position=({co,corp,name:area})=>({demo:true,co,corp,corpId:'DEMO-'+co,node,name,job,
+          path:area+' / '+name,period:person+'-'+co});
+        const old=position(from),target=position(to);
+        old.uid='DT-'+from.co+'-'+number.slice(1);
+        const slips=types.map((type,i)=>{
+          const task=number==='P1038' || number==='D1002' && i===2;
+          const shared=number==='P1037' || number==='P1038';
+          return {id:shared?'QJ-1037':person+'-'+(i+1),co:from.co,type,day:at.slice(0,10),initiated:T.stamp(at),
+            approver:task?personName:shared?'胡清':'陈嘉宜',state:'审批中',role:task?'本人审批':'本人发起',sample:true};
+        });
+        const checks={approvalAccess:true,cardAccess:true,grants:[],faults:[],cards:[],slips,
+          tasks:slips.filter(s=>s.role==='本人审批').map(s=>s.id),waiting:slips.filter(s=>s.role==='本人发起')};
+        const order=T.ticket({local:true,demo:true,batch:id,person,number,name:personName,at,from:old,to:target,
+          checks,reason:b.why,member:{mode:'新增成员'},group:{id:'DEMO-G-'+node,name:name+'考勤组'}});
+        order.id='TD-DEMO-'+number;
+        if (stage) b.sample.push(stage);
+        T.prepare(order,'',stage || '已加入');
+        if (T.received(order)) T.activate(order);
+        b.members.push({person,number,name:personName,job,dept:name,from:old,to:target,order});
+      }
+      if (b.sample.length) b.stage='待准备';
+      examples.set(id,b);
     }
-    const batch=batchExample(at,db);
-    examples.set(batch.id,batch);
+    const area1=['A','广州一区'],area2=['B','广州二区'];
+    add('OPS','华南运营部',['A','华南大区'],['H','集团总部'],[employee(1007)]);
+    const stages=['待确认到岗','待员工加入','待加入考勤组','入组失败'];
+    const pending={1033:['补卡'],1037:['请假'],1038:['请假'],1041:['报销'],
+      1042:['外出','外出','出差','出差','出差','出差免打卡','出差免打卡'],1043:['出差免打卡']};
+    add('S018','天河店',area1,area2,Array.from({length:23},(_,i)=>employee(1027+i,stages[i],pending[1027+i])));
+    add('S042','越秀店',area2,area1,[employee(1050,stages[1]),employee(1051,stages[2])]);
+    add('S011','番禺店',area1,area2,[employee(1052,stages[2])]);
+    add('S051','禅城店',['A','佛山区域'],area2,[employee(1054,stages[3])]);
+    add('MULTI','体育西店',area1,area2,[
+      ['陈嘉宜','店长'],['林欣','美容顾问',['外出','外出','出差免打卡']],
+      ['许晴','美容师'],['赵妍','美容师',['出差']],['周琪','美容助理'],
+    ].map(([name,job,types],i)=>({number:'D100'+(i+1),name,job,types})));
     return [...examples.values()];
   }
   function audit(b,system) {
     return {...O.auditAction(system ? '系统' : undefined),...b.trace,node:b.store,at:b.at,reason:b.why,count:b.members.length};
   }
   async function save(b) {
-    const all=O.reloadBatches(), old=find(b.id);
-    if (old?.version!==b.version) return problem('调整单已有更新，请重新打开');
     if (examples.has(b.id)) {
       b.version++;
       examples.set(b.id,b);
+      T.refresh();
+      return b;
+    }
+    const all=O.reloadBatches(), old=find(b.id);
+    if (old?.version!==b.version) return problem('调整单已有更新，请重新打开');
+    // 调动管理发起的迁移只更新内存。纯目录绑定和钉钉回传仍走原来的同步流程。
+    if (b.local || b.members.some(m=>m.order)) {
+      b.version=(b.version || 0)+1;
+      O.previewBatch(b);
+      schedule();
       T.refresh();
       return b;
     }
@@ -220,6 +233,17 @@
       eventOrder:O.nextEventOrder(at),created:now(),audit:audit(b,auto)};
     log(b,'调整生效',(b.from.path || b.from.name)+' → '+(b.to.path || b.to.name),b.event.audit);
   }
+  // 旧版 OA 迁移单曾等待整批生效。只接续未执行的人员迁移，保留目录绑定和钉钉回传各自的规则。
+  function individualPlan(b) {
+    return b.change && !b.event && !b.change.link && !b.change.ding && b.local!==false &&
+      ['待生效','待准备','待处理'].includes(b.stage) && b.members.some(m=>m.order && T.cross(m.order));
+  }
+  const readyOrder=r=>r && (r.stage==='待准备' || r.stage==='待生效') && T.received(r);
+  const readyPlan=b=>individualPlan(b) && b.members.some(m=>readyOrder(m.order));
+  function useIndividualPlan(b) {
+    b.local=b.moveAfterExit=true;
+    for (const m of b.members) if (m.order) m.order.local=true;
+  }
   // 接收回执按人开任职。移出只结束原主体成员关系，不重写员工的任职时间。
   function advance(b) {
     if (!b.moveAfterExit) {
@@ -232,13 +256,18 @@
       return;
     }
     const orders=b.members.map(m=>m.order).filter(Boolean);
+    const time=now();
+    if (!b.event && b.at>time) {
+      b.stage='待生效';
+      return;
+    }
     for (const r of orders) {
-      if (T.applied(r) || r.steps[1].status!=='已完成' || !r.to.uid) continue;
-      r.at=r.checkedAt || now();
+      if (T.applied(r) || r.stage==='已撤销' || r.stage==='待复核' || !T.received(r)) continue;
+      r.at=r.checkedAt && r.checkedAt>=b.at?r.checkedAt:b.at;
       r.to.period=R.periodId({_id:r.person,ID:r.number.slice(1)},r.at);
       T.activate(r);
     }
-    if (!b.event && orders.length && orders.every(r=>r.departure)) {
+    if (!b.event && orders.length && orders.every(r=>T.applied(r) && T.received(r) && r.departure)) {
       const at=orders.map(r=>r.departure.at).sort().at(-1);
       if (!b.sample) {
         const db=O.snapshot(at);
@@ -320,7 +349,7 @@
       const db=O.snapshot();
       for (const {to} of b.departments) log(b,'预建钉钉部门',O.shortName(db,to.co)+' · '+to.name,O.auditAction('系统'));
     }
-    for (const g of b.groups) log(b,g.create?'预建考勤组':'复用考勤组',g.name+' · '+g.id,O.auditAction('系统'));
+    for (const g of b.groups) log(b,g.error?'考勤组异常':g.create?'预建考勤组':'复用考勤组',g.name+' · '+g.id,O.auditAction('系统'));
     for (const m of b.members) if (m.retained) log(b,'原主体留任',m.name+' → '+m.retained);
     const sent=b.members.filter(m=>m.order?.member.tmpUserId).length;
     if (sent) log(b,'推送智能人事待入职',sent+' 人',O.auditAction('系统'));
@@ -367,20 +396,16 @@
     const b=structuredClone(find(id));
     if (!b || ['已完成','已撤销','待复核'].includes(b.stage)) return problem('调整单已更新，请重新打开');
     const removing=action==='移出';
-    if (removing && (request?.version!==b.version || !selected?.length ||
+    if (!b.sample && removing && (request?.version!==b.version || !selected?.length ||
       selected.some(key=>!b.members.some(m=>m.order?.id===key)))) return problem('移出范围已变化，请重新检查名单');
-    const snapshot=removing?null:OA.transferReview.context();
+    if (individualPlan(b) && !b.moveAfterExit) useIndividualPlan(b);
+    const snapshot=b.sample?null:removing?T.exitFeed():OA.transferReview.context();
     let count=0;
     for (const m of b.members) {
       const r=m.order;
       if (!r || selected && !selected.includes(r.id)) continue;
       if (removing) {
-        if (!T.submitExit(r,request)) return false;
-      } else if (b.moveAfterExit && action==='重新检查' && !r.group?.joined) {
-        // 新主体接收可以晚于原主体移出，补回执时保留移出记录和原审批。
-        const active=T.applied(r);
-        T.prepare(r,action);
-        if (active) T.activate(r,action);
+        if (!T.submitExit(r,request,snapshot)) return false;
       } else {
         if (!T.actions(r).includes(action)) continue;
         if (!T.checkReceipts(r,action,snapshot)) return false;
@@ -397,14 +422,31 @@
   let timer;
   function schedule() {
     clearTimeout(timer);
-    const next=O.batches().filter(b=>b.stage==='待生效').map(b=>Date.parse(b.at)).sort((a,b)=>a-b)[0];
+    const next=O.batches().filter(b=>b.stage==='待生效' || b.at>now() && readyPlan(b)).map(b=>Date.parse(b.at)).sort((a,b)=>a-b)[0];
     if (next) timer=setTimeout(due,Math.min(2147483647,Math.max(300,next-Date.now()+50)));
   }
   async function due() {
     for (const old of O.reloadBatches()) {
-      if (old.stage!=='待生效' || old.at>now()) continue;
+      if (old.at>now()) continue;
+      if (old.stage!=='待生效' && !readyPlan(old)) continue;
       const b = structuredClone(old);
-      if (b.change) execute(b,true);
+      if (individualPlan(b)) {
+        useIndividualPlan(b);
+        // 加载旧单时只核对已有回执，不替尚未入职的同事推进确认。
+        let snapshot;
+        for (const {order:r} of b.members) {
+          if (!readyOrder(r)) continue;
+          const p=T.byId(r.person);
+          if (!p?._active || p.OA编号!==r.number || r.hire && p.入职时间!==r.hire) {
+            r.stage='待复核';
+            r.error='员工在职信息已变化，请核对原任职';
+            continue;
+          }
+          T.checkReceipts(r,'',snapshot ||= OA.transferReview.context());
+          T.prepare(r);
+        }
+        advance(b);
+      } else if (b.change) execute(b,true);
       else {
         b.stage='待复核';
         b.issues=['历史预约缺少新版核验结果，请核对人员后重新办理'];
@@ -419,5 +461,6 @@
   });
   window.addEventListener('oa-batches-updated',()=>{ schedule(); T.refresh(); });
   document.addEventListener('visibilitychange',() => { if (!document.hidden) due(); });
+  T.scheduleReceipts();
   due();
 })();

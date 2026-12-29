@@ -530,7 +530,7 @@
       const detail = {id:d.id,node:d.node,scope:d.scope,name:d.name,parent:d.parent,kind:d.kind,local:d.local,
         remote:d.remote,deptId:d.deptId,result:'暂不处理',reason:d.reason || '等待人工核对',action:'暂不处理'};
       if (permitted) {
-        const db = O.snapshot();
+        const db = trigger==='自动'?O.directorySnapshot():O.snapshot();
         const error = deliver(db,s,d,mode,detail);
         detail.action = mode === 'in' ? IN : OUT;
         detail.result = error ? '失败' : '成功';
@@ -798,7 +798,7 @@
     return true;
   }
   function sync() {
-    const db = O.snapshot(), s = load(), serialized = JSON.stringify(s), initial = !s.schema;
+    const db = O.directorySnapshot(), s = load(), serialized = JSON.stringify(s), initial = !s.schema;
     if (initial) migrate(s);
     // 仅在钉钉的演示部门仍在模拟目录和原绑定单中。解绑后停止旧分支的拉取，避免重绑时重复占用。
     s.inbox=s.inbox.filter(m=>{

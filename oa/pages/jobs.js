@@ -17,7 +17,7 @@
       const grades=$$('[data-levels] input',f).map(el=>el.value.trim()).filter(Boolean);
       if (new Set(grades.map(x=>x.toUpperCase())).size!==grades.length) return O.problem('职级名称不能重复');
       if (!J.save(r,{岗位名称:v.岗位名称,状态:v.状态,grades})) return false;
-      c.reset();toast('岗位已保存，可查看同步记录');
+      c.reset();toast('岗位已保存');
     },{ok:'保存',init(f){
       const group=$('.job-levels',f), list=$('[data-levels]',group);
       $('[data-add-level]',group).onclick=()=>{
@@ -29,25 +29,6 @@
         if (remove) remove.closest('.control').remove();
       };
     }});
-  }
-  function syncHistory(r,c) {
-    dialog('同步记录','<div class="tools job-heading"><h3></h3>'+button('同步','primary','data-sync')+
-      '</div><div data-history></div><p class="note">本地模拟，仅同步岗位、职级和启用状态。点击「同步」可向当前已启用的主体重新下发。</p>',
-      null,{width:860,init(f){
-        function draw(){
-          const job=c.find(r._id);
-          $('h3',f).textContent=job.岗位名称;
-          const rows=job.syncs.flatMap(batch=>batch.targets.map(t=>({
-            同步时间:batch.at.replace('T',' '),操作:batch.action,钉钉主体:t.name,岗位名称:batch.name,
-            岗位职级:batch.grades.join('、')||'不分级',状态:batch.status,同步结果:t.result
-          })));
-          $('[data-history]',f).innerHTML=table('同步时间 操作 钉钉主体 岗位名称 岗位职级 状态 同步结果',rows);
-        }
-        $('[data-sync]',f).onclick=()=>{
-          if(J.save(r,{},true)){c.render();draw();toast('同步记录已更新');}
-        };
-        draw();
-      }});
   }
   const {scopeName,chooseScope}=OA.policy;
   function editStandard(job,plan,save) {
@@ -132,7 +113,7 @@
     J.syncDirectory();
     return {
       filters:'岗位名称 状态',tools:'新增',all:J.all,
-      cols:'岗位名称 岗位职级 薪资标准 钉钉同步 更新时间 状态',switches:'状态',ops:'编辑 薪资标准 同步记录 删除',
+      cols:'岗位名称 岗位职级 薪资标准 钉钉同步 更新时间 状态',switches:'状态',ops:'编辑 薪资标准 删除',
       cell:(r,k)=>{
         if(k==='岗位职级')return esc(r.grades.join('、')||'不分级');
         if(k==='薪资标准')return OA.action(r.standards.length+' 套','link','薪资标准');
@@ -141,7 +122,7 @@
           return !targets?'未同步':!targets.length?'暂无主体':targets.filter(x=>x.result==='模拟成功').length+' / '+targets.length+' 个主体';
         }
       },
-      actions:{新增:job,编辑:job,薪资标准:standards,同步记录:syncHistory,删除:(r,c)=>{
+      actions:{新增:job,编辑:job,薪资标准:standards,删除:(r,c)=>{
         OA.confirm('删除岗位','确认删除「'+r.岗位名称+'」？该岗位及其薪资标准将不再可选，已有编制、员工档案和已确认薪资保留。',()=>{
           if (!J.save(r,{_deleted:true})) return false;
           c.render();

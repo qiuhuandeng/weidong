@@ -12,7 +12,8 @@
     const short=name.split('、').map(n=>O.findCorp(db,n)?.label || n).join('、');
     return '<span title="'+esc(name)+'">'+esc(short)+'</span>';
   }
-  const punch = (x, day) => x ? esc(clock(x.at,day))+' · '+corpText(x.source) : '<span class="muted">—</span>';
+  const punchTime = x => esc(label(x.at))+(x.slip?' <span class="chip">补卡</span>':'');
+  const punch = x => x ? punchTime(x)+' · '+corpText(x.source) : '<span class="muted">—</span>';
   const receiptAction=key=>({approved33:'同步审批结果',make33:'同步补卡回执',make34:'同步撤销结果'}[key] || '同步打卡回执');
   function hint(r, readOnly = false) {
     const rev = r._review;
@@ -29,48 +30,46 @@
         make33:'补卡已通过，等待考勤回写。同步补卡回执后重新计算工时。',
         make34:'收到补卡撤销通知。同步后将撤回补卡，保留原始打卡。',
       };
-      return '本地模拟 · '+(tip[rev.pendingReceipt] || '有新的打卡回执，点击「同步打卡回执」更新工时。');
+      return tip[rev.pendingReceipt] || (r.核对原因 ? r.核对原因+'。' : '')+'点击「同步打卡回执」更新工时。';
     }
     if (r.核对原因.includes('成员')) return '请核对来源企业、企业用户 ID 与打卡时的成员身份。核实前该班段暂停计薪。';
     if (r.未核班段) return '待核原因　' + r.核对原因 + '。请在钉钉核实班次、原始卡或补卡审批，收到有效证据后重新归集。';
-    if (r.考勤场景.includes('重复卡')) return '同一来源的重复卡只采用一次，无效卡和重复记录保留在原始卡点中。';
-    return '首末卡用于展示全天范围。可计薪分钟只取有效卡与计划班段的重合部分，扣除休息时间，不含班间空档。';
+    return '';
   }
   function shifts(r) {
-    const slotTable=table('班段 计划时段 服务组织 起班主体 上班卡 下班卡 核对结果 出勤(分) 可计薪(分)',r._slots,(s,k)=>{
+    const [only]=r._slots;
+    if (r._slots.length===1 && !only.boundary) {
+      return '<div class="time-facts"><span>班次</span><b>'+esc(period(only))+'</b>'+
+        '<span>服务组织</span><b>'+esc(only.store || '—')+'</b>'+
+        '<span>任职主体</span><b>'+corpText(only.job?.钉钉主体)+'</b></div>';
+    }
+    const slotTable=table('班段 计划时段 服务组织 起班主体 上班卡 下班卡',r._slots,(s,k)=>{
       if (k==='班段') return esc(s.id);
       if (k==='计划时段') return esc(period(s));
       if (k==='服务组织') return esc(s.store || '—');
       if (k==='起班主体') return corpText(s.job?.钉钉主体 || '待核对');
-      if (k==='上班卡' || k==='下班卡') return punch(k==='上班卡'?s.first:s.last,r.日期);
-      if (k==='核对结果') return s.reason?'<span class="time-issue">'+esc(s.reason)+'</span>':esc(s.state);
-      return k==='出勤(分)' ? s.minutes : '<strong>'+s.approved+'</strong>';
+      return punch(k==='上班卡'?s.first:s.last);
     });
     const parts=r._slots.filter(s=>s.boundary && s.job && s.next).flatMap(s=>[
       {班段:s.id,时段:'变更前',任职主体:s.job.钉钉主体,任职编号:s.job.id,生效分界:label(s.boundary),'出勤(分)':s.before,'计薪归属(分)':s.approved},
       {班段:s.id,时段:'变更后',任职主体:s.next.钉钉主体,任职编号:s.next.id,生效分界:label(s.boundary),'出勤(分)':s.after,'计薪归属(分)':0},
     ]);
-    const orders=[...r._batches.map(id=>link(id,'调整单',id)),...r._orders.map(id=>link(id,'调动单',id))];
     return '<h3>班段核对</h3>'+slotTable+
-      (parts.length?'<h3>跨任职时段</h3>'+table(Object.keys(parts[0]),parts):'')+
-      (orders.length?'<p class="note">关联变更　'+orders.join('　')+'</p>':'');
+      (parts.length?'<h3>跨任职时段</h3>'+table(Object.keys(parts[0]),parts):'');
   }
   function evidence(r) {
-    const rows = r._slots.flatMap(s=>s.points.map(x=>({
-      原班段:x.sourceSlot, 实际时间:label(x.at), 方向:x.kind, 来源主体:x.source, 企业用户ID:x.uid, 来源编号:x.id,
-      写入方式:x.method, 采用情况:x.reason || (s.excluded?'班段已排除':x.use),
-    }))).sort((a,b)=>a.实际时间.localeCompare(b.实际时间));
-    const list=table('原班段 实际时间 方向 来源主体 企业用户ID 来源编号 写入方式 采用情况',rows,(x,k)=>{
-      if (k==='来源主体') return corpText(x[k]);
-      if (k==='采用情况') return x[k]==='采用' ? '<strong>采用</strong>' : '<span class="muted">'+esc(x[k])+'</span>';
-      return esc(x[k] ?? '—');
+    const rows=r._slots.flatMap(s=>s.points).sort((a,b)=>a.at-b.at);
+    const list=table('打卡时间 方向 来源主体 考勤组 钉钉ID',rows,(x,k)=>{
+      if (k==='打卡时间') return punchTime(x);
+      if (k==='方向') return x.kind;
+      if (k==='来源主体') return corpText(x.source);
+      if (k==='考勤组') return esc(x.考勤组 || '—');
+      if (k==='钉钉ID') return esc(x.uid || '—');
     });
-    const weid = r._cards.filter(c=>c.微动排班号);
-    return (weid.length ? '<h3>微动排班与打卡位置</h3>' +
-      table('微动排班号 应到门店 实际打卡门店 打卡距离 定位范围 钉钉排班ID',weid) : '') +
-      '<h3>原始卡点与补卡依据</h3>'+(rows.length?list:note('仅收到排班信息，暂无实际卡点。'))+
-      (r._slips.length?'<h3>钉钉审批</h3><div class="tools">'+r._slips.map((a,i)=>
-        link(a.来源主体+' · '+a.类型+' '+a.审批单号+'（'+a.状态+'）','审批',i)).join('')+'</div>':'');
+    const related=[...r._slips.map((a,i)=>link((a.子类型 || a.类型)+' '+a.审批单号+'（'+a.状态+'）','审批',i)),
+      ...r._batches.map(id=>link(id,'调整单',id)),...r._orders.map(id=>link(id,'调动单',id))];
+    return '<h3>原始打卡'+(rows.some(x=>x.slip)?'与补卡':'')+'</h3>'+(rows.length?list:note('暂无打卡记录'))+
+      (related.length?'<div class="time-facts"><span>关联单据</span>'+related.join('')+'</div>':'');
   }
   function history(r) {
     const rev = r._review, receipts = W.receipts();
@@ -123,9 +122,41 @@
     dialog('历史组织迁移',info({ 调整单号:id, 组织:e.label, 调整时间:OA.transfers.stamp(e.at),
       调整原因:e.reason, 调整前:e.before, 调整后:e.after }));
   }
+  function reviewActions(r) {
+    const rev=r._review;
+    let buttons='';
+    if (rev.pendingReceipt) buttons+=link(receiptAction(rev.pendingReceipt),'同步','','primary');
+    if (rev.decision) buttons+=link('撤销核对','撤销','','danger');
+    else if (rev.reviewable) buttons+=link('确认核对','确认','','primary');
+    return buttons;
+  }
+  function dayAction(r,b,main,readOnly=false) {
+    const {timeAction:a,ref}=b.dataset;
+    if (a === '审批') return R.approvalDetail(r._slips[+ref]);
+    if (a === '调整单') return showBatch(ref);
+    if (a === '调动单') return OA.openModule('people',()=>OA.transferUI.detail(ref));
+    if (readOnly) return;
+    if (a === '确认' || a === '撤销') review(r,a === '撤销');
+    if (a === '跟进') {
+      const original = r;
+      dialog('记录跟进',info({ 员工:r.姓名, 考勤日:r.日期, 核对原因:r.核对原因 }) +
+        O.form(fields('!跟进内容:area')) + note('仅记录核查进度，不修改打卡、审批或计薪分钟。'),(v) => {
+          if (!W.commit(original,'记录跟进',v.跟进内容)) return false;
+          $('[data-review-history]',main)?.scrollIntoView({block:'start'});
+          OA.toast('已记录跟进，未核班段仍暂停计薪');
+        },{ok:'保存'});
+    }
+    if (a === '同步') {
+      const key = r._review.pendingReceipt;
+      OA.confirm(receiptAction(key),'本地模拟 · ' + W.changes[key] + '。'+(key==='approved33'?'收到考勤回执后才会计薪。':'同步后将重新核定该日工时。'),() => {
+        if (!W.receive(key)) return false;
+        OA.toast('回执已同步，日汇总已更新');
+      });
+    }
+  }
   function detail(row, { readOnly = false } = {}) {
     if (!row) return O.problem('该考勤记录已变化，请刷新后核对');
-    return dialog('打卡归集明细','<div data-worktime></div>',null,{ width:1120,init(f) {
+    return dialog('考勤详情','<div data-worktime></div>',null,{ width:1120,init(f) {
       const main = $('[data-worktime]',f), foot = $('.dfoot',f);
       let r = row, scoped=!!row._partial;
       const selected=new Set(row._slots.map(s=>s.job?.id));
@@ -134,56 +165,97 @@
         r = scoped && day ? W.project(day,id=>selected.has(id)) : day;
         for (const b of foot.querySelectorAll('[data-time-action]')) b.remove();
         if (!r) { main.innerHTML = note('数据已变化，请关闭后重新查看。'); return; }
-        const rev = r._review, message = scoped && !readOnly && r.未核班段 ?
+        const message = scoped && !readOnly && r.未核班段 ?
           '待核原因　'+r.核对原因+'。请点击「查看全天」核对所有班段。' : hint(r,readOnly || scoped);
-        main.innerHTML = '<div class="tools"><h3 class="push">'+esc(r.姓名+' · '+r.OA编号+'　'+r.日期)+
-          '</h3>'+status(r.核对状态)+'<strong>可计薪 '+r['可计薪(分钟)']+' 分钟</strong></div>'+
-          '<div class="time-facts"><span>上班首卡</span>'+punchDisplay(r.上班打卡时间,r.上班来源)+
-          '<span>下班末卡</span>'+punchDisplay(r.下班打卡时间,r.下班来源)+
-          '<span>归集方式</span><b>'+esc(r.归集方式+' · '+r.考勤场景)+'</b></div>'+
+        main.innerHTML = '<div class="tools"><h3>'+esc(r.姓名+' · '+r.OA编号+'　'+r.日期)+
+          '</h3><span class="muted push">'+(r.归集方式==='跨主体'?'跨主体打卡 · ':'')+esc(r.考勤场景)+'</span>'+status(r.核对状态)+
+          '<strong>可计薪 '+r['可计薪(分钟)']+' 分钟</strong></div>'+
           (row._partial ? '<div class="tools"><span class="muted">'+(scoped?'仅显示所选任职的班段':'显示当天全部任职的班段')+'</span>'+
             link(scoped?'查看全天':'返回所选任职','切换范围')+'</div>' : '')+
           (message ? note(message) : '')+shifts(r)+evidence(r)+history(r);
         if (readOnly || scoped) return;
-        let actions = '';
-        if (rev.pendingReceipt) actions += link(receiptAction(rev.pendingReceipt),'同步','','primary');
-        if (rev.decision) actions += link('撤销核对','撤销','','danger');
-        else if (rev.reviewable) actions += link('确认核对','确认','','primary');
         if (r.未核班段) foot.insertAdjacentHTML('afterbegin',link('记录跟进','跟进','',''));
-        foot.insertAdjacentHTML('beforeend',actions);
+        foot.insertAdjacentHTML('beforeend',reviewActions(r));
       }
-      function punchDisplay(t,c) { return '<b>'+(t ? esc(t)+' · '+corpText(c) : r.打卡结果 === '待同步' ? '待同步' : '缺卡')+'</b>'; }
       f.onclick = (e) => {
-        const b = e.target.closest('button');
+        const b = e.target.closest('[data-time-action]');
         if (!b || !r) return;
-        const { timeAction:a, ref } = b.dataset;
-        if (a === '切换范围') { scoped=!scoped;render();return; }
-        if (a === '审批') return R.approvalDetail(r._slips[+ref]);
-        if (a === '调整单') return showBatch(ref);
-        if (a === '调动单') return OA.openModule('people',()=>OA.transferUI.detail(ref));
-        if (readOnly) return;
-        if (a === '确认' || a === '撤销') review(r,a === '撤销');
-        if (a === '跟进') {
-          const original = r;
-          dialog('记录跟进',info({ 员工:r.姓名, 考勤日:r.日期, 核对原因:r.核对原因 }) +
-            O.form(fields('!跟进内容:area')) + note('仅记录核查进度，不修改打卡、审批或计薪分钟。'),(v) => {
-              if (!W.commit(original,'记录跟进',v.跟进内容)) return false;
-              $('[data-review-history]',main)?.scrollIntoView({block:'start'});
-              OA.toast('已记录跟进，未核班段仍暂停计薪');
-            },{ok:'保存'});
-        }
-        if (a === '同步') {
-          const key = r._review.pendingReceipt;
-          OA.confirm(receiptAction(key),'本地模拟 · ' + W.changes[key] + '。'+(key==='approved33'?'收到考勤回执后才会计薪。':'同步后将重新核定该日工时。'),() => {
-            if (!W.receive(key)) return false;
-            OA.toast('回执已同步，日汇总已更新');
-          });
-        }
+        if (b.dataset.timeAction==='切换范围') { scoped=!scoped;render();return; }
+        dayAction(r,b,main,readOnly || scoped);
       };
       OA.transfers.watch(main,render);
       render();
     }});
   }
+
+  function daySummary(r) {
+    const stats=r._stats, items=[];
+    for (const k of ['迟到','早退']) if (stats[k].count) items.push(k+' '+stats[k].total);
+    if (r.核对原因.includes('成员')) items.push('打卡身份未匹配');
+    else if (stats.缺卡.count) {
+      items.push(r.上班 && r.下班 ? '缺卡 '+stats.缺卡.text : r.上班 ? '缺上班卡' : '缺下班卡');
+    }
+    if (stats.旷工.count) items.push('旷工 '+stats.旷工.text);
+    if (stats.请假.count) {
+      const types=new Set(r._activeSlips.filter(a=>a.类型==='请假' && a.子类型!=='正常休息' &&
+        W.approvalMinutes(a,r.日期)).map(a=>a.子类型 || '请假'));
+      items.push((types.size===1 ? [...types][0] : '请假')+' '+stats.请假.total);
+    }
+    if (stats.补卡.count) items.push('补卡 '+stats.补卡.text);
+    return items.join('、') || r.核对原因 || r.打卡结果;
+  }
+  function exceptionDay(r) {
+    const date=new Date(r.日期);
+    const heading=(date.getUTCMonth()+1)+'月'+date.getUTCDate()+'日 星期'+'日一二三四五六'[date.getUTCDay()];
+    const actual=(point,slot)=>point ? clock(point.at,r.日期)+(point.slip?'（补卡）':'') :
+      slot.waiting ? '待同步' : '缺卡';
+    const shifts=r._slots.filter(s=>!s.excluded).map(s=>{
+      const times=s.first || s.last ? actual(s.first,s)+' – '+actual(s.last,s) :
+        s.waiting ? '待同步' : '无有效打卡';
+      return '<div class="exception-times"><span><span class="muted">当日班次</span>'+esc(period(s))+'</span>'+
+        '<span><span class="muted">实际打卡</span>'+esc(times)+'</span></div>';
+    });
+    const approvals=r._activeSlips.map(a=>{
+      const range=a.补卡时间 || [a.开始时间,a.结束时间].filter(Boolean).join('–');
+      return [a.子类型 || a.类型,range,a.状态==='已通过' ? '' : a.状态].filter(Boolean).join(' ');
+    });
+    return '<section class="exception-day" data-day="'+esc(r.日期)+'"><div class="hstack"><b>'+esc(heading)+
+      '</b><span class="time-issue">'+esc(daySummary(r))+'</span></div>'+shifts.join('')+
+      (approvals.length?'<div><span class="muted">关联审批</span>'+esc(approvals.join('、'))+'</div>':'')+'</section>';
+  }
+  function monthBody(r) {
+    const tiles=Object.entries(r._stats).map(([name,value])=>{
+      const text=value.total ? value.count+' 次'+(value.count?' · '+value.total:'') : value.text;
+      return '<div><span>'+name+'</span><span class="'+(value.count?'time-issue':'muted')+'">'+esc(text)+'</span></div>';
+    }).join('');
+    const sends=r._sends;
+    return '<div class="hstack"><h3>'+esc(r.姓名+' · '+r.OA编号)+'</h3>'+status(r.在职状态)+
+      '<span class="muted">'+esc(r.手机号)+'</span></div>'+
+      '<div class="exception-person">'+['部门','岗位','入职时间'].map(k=>'<span><span class="muted">'+k+'</span>'+esc(r[k] || '—')+'</span>').join('')+'</div>'+
+      '<div class="exception-stats" role="group" aria-label="月度异常汇总">'+tiles+'</div>'+
+      '<h3>异常明细（'+r._days.length+' 天）</h3>'+r._days.map(exceptionDay).join('')+
+      '<details data-send-history><summary>发送记录（'+sends.length+'）</summary>'+
+      (sends.length ? table('范围 发送时间 发送人 发送方式',sends) : note('暂无发送记录'))+'</details>';
+  }
+  function exceptionDetail(row,find,send) {
+    return dialog('异常详情（'+row.考勤月份+'）','<div data-worktime class="exception-report"></div>',null,{
+      width:680,footer:link('发送','发送','','primary'),init(f) {
+        const main=$('[data-worktime]',f), sendButton=$('[data-time-action="发送"]',f);
+        let report=row;
+        function refresh() {
+          const expanded=$('[data-send-history]',main)?.open;
+          report=find();
+          sendButton.hidden=!report;
+          main.innerHTML=report ? monthBody(report) : note('本月已无异常考勤记录。');
+          if (report) $('[data-send-history]',main).open=!!expanded;
+        }
+        sendButton.onclick=()=>{ if (report) send(report,refresh); };
+        OA.transfers.watch(main,refresh);
+        main.innerHTML=monthBody(row);
+      },
+    });
+  }
+  R.exceptionDetail=exceptionDetail;
   R.corpText=corpText;
   R.showBatch = showBatch;
   R.detail = detail;

@@ -1,9 +1,18 @@
 'use strict';
 (() => {
   const { org: O, records: R, read, write } = OA;
-  const receipts = () => read('attendance.receipts', {});
+  const previewReceipts = {};
+  const receipts = () => ({...previewReceipts,...read('attendance.receipts', {})});
   const reviews = () => read('attendance.reviews', {});
-  const weidPlans = () => read('attendance.support', null)?.plans.flatMap(r=>r.days) ?? read('attendance.weidPlans', []);
+  function weidPlans() {
+    // 直达日汇总或异常统计时也能读取支援回执，无需先打开支援列表。
+    const db=read('attendance.support',null) || OA.support?.process();
+    if (!db) return read('attendance.weidPlans',[]);
+    return db.plans.flatMap(r=>r.days.map(d=>r.hidden?d:{...d,cards:d.cards.map(c=>({
+      ...c,支援门店:c.应到门店 || r.支援门店,支援类型:r.支援类型,
+      微动排班号:c.微动排班号 || d._id,考勤日期:c.考勤日期 || d.日期,
+    }))}));
+  }
   const plus = (day, n) => new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
   const time = (day, t) => Date.parse(day + 'T' + t + 'Z') / 60000;
   const label = (n) => new Date(n * 60000).toISOString().slice(0, 16).replace('T', ' ');
@@ -18,6 +27,8 @@
   const serviceDay = plus(storeChange, 3).slice(0, 7) === storeChange.slice(0, 7) ? plus(storeChange, 3) : storeChange;
   // 沈望舒的审批与原始卡共用业务日期和单号。调动前的外出仍归半角。
   const storeSlips = {
+    morning: { 来源企业:'A', 日期:plus(example,-3), 审批单号:'QJ-1028-AM', 类型:'请假', 子类型:'事假',
+      开始时间:'09:02', 结束时间:'10:00', 时长:'58分钟' },
     trip: { 来源企业:'A', 日期:example, 审批单号:'CC-1028', 类型:'出差', 开始时间:'15:00', 结束时间:'20:00', 时长:'5小时',
       _legs:[{ node:'S042', co:'B', day:example, from:'15:00', to:'20:00', mode:'目的企业打卡', state:'已就绪' }] },
     correction: { 来源企业:'A', 日期:plus(example,-1), 审批单号:'BK-1028', 类型:'补卡', 补卡方向:'下班', 补卡时间:'18:06',
@@ -73,10 +84,13 @@
     // 仅已收到的微动排班卡点参与归集。排班下发、改排、撤销本身不产生考勤记录。
     const rows = weidPlans().flatMap(plan => plan.cards);
     function add(key, person, co, start, end, extra = {}) {
+      const store = extra.应到门店 || (co==='B' ? '越秀店' : '天河店');
       rows.push({ _id: 'att-' + key, _staff: person, _corp: co, 日期: example,
+        考勤组: co==='H' ? '总部考勤组' : store+'考勤组',
         上班打卡时间: start, 下班打卡时间: end, 写入方式: '钉钉同步', ...extra });
     }
-    const { trip, correction, leave, outing } = storeSlips;
+    const { trip, correction, leave, outing, morning } = storeSlips;
+    add('28-am-leave','28','A','10:00','18:05',{日期:morning.日期,关联的审批单:morning.审批单号});
     for (const id of ['28','29']) {
       add(id + 'a', id, 'A', '09:00', id === '28' ? '12:00' : '', {
         _receipt:id==='29'?'late29':'', 班段编号: 'AM', 计划上班: '09:00', 计划下班: '12:00', 应到门店: '天河店' });
@@ -94,7 +108,7 @@
     }
     for (const id of ['1','7','13','19']) {
       const key='off'+id, day=O.demoDays()(id,-(Number(id)-1)%7);
-      if (feed[key]) add(key,id,id==='7'?'A':'H','','18:07',{日期:day,写入方式:'延迟回执'});
+      if (feed[key]) add(key,id,id==='7'?'A':'H','','18:07',{日期:day,考勤组:OA.cycle(OA.choices.考勤组,Number(id)-1),写入方式:'延迟回执'});
     }
     add('40-in','40','A','08:56','',{日期:anchor,_receipt:'off40'});
     if (feed.off40) add('40-out','40','A','','18:00',{日期:anchor});
@@ -102,6 +116,9 @@
     const shift = { 考勤日期: night, 班段编号: 'N1', 计划上班: '22:00', 计划下班: '02:00' };
     add('31a', '31', 'B', '22:00', '', { ...shift, 日期: night });
     add('31b', '31', 'A', '', '02:00', { ...shift, 日期: plus(night, 1) });
+    // 上午在半角，午间移出后下午在贝颜。两边的本地班段编号恰好相同。
+    add('39-am','39','B','08:56','12:00',{计划上班:'09:00',计划下班:'12:00',应到门店:'越秀店'});
+    add('39-pm','39','A','13:00','18:04',{计划上班:'13:00',计划下班:'18:00',应到门店:'天河店'});
     add('32a', '32', 'A', '08:59', '18:01', { 应到门店: '天河店' });
     add('32b', '32', 'B', '09:10', '17:55', { 班段编号: 'D2', 应到门店: '越秀店' });
     for (const id of ['33','34'])
@@ -130,15 +147,31 @@
     });
     return index;
   }
-  // 出差、外出展示当日已通过的审批时长。同一单关联多张卡只计一次，不额外增加计薪分钟。
-  function approvedHours(slips, day, type) {
-    let minutes = 0;
+  const leaveTypes=OA.split('事假 年假 婚假 病假 丧假 加班调休 福利假 正常休息');
+  const overtimeTypes=OA.split('工作日 休息日 节假日');
+  function approvalMinutes(a,day) {
+    if (a.状态!=='已通过' || a.日期!==day || (a.结束日期 && a.结束日期!==day)) return 0;
+    const duration=time(day,a.结束时间)-time(day,a.开始时间);
+    return duration>0 ? duration : 0;
+  }
+  // 每张已通过的关联审批只计算一次。审批时长与实际打卡时长分别列示。
+  function approvedHours(slips,day) {
+    const minutes=Object.fromEntries([...leaveTypes,...overtimeTypes,'外出(小时)','出差(小时)'].map(k=>[k,0]));
+    const seen=new Set();
     for (const a of slips) {
-      if (a.状态 !== '已通过' || a.类型 !== type || a.日期 !== day || (a.结束日期 && a.结束日期 !== day)) continue;
-      const duration = time(day,a.结束时间) - time(day,a.开始时间);
-      if (duration > 0) minutes += duration;
+      const id=a.来源企业+'/'+a.审批单号;
+      const duration=approvalMinutes(a,day);
+      if (seen.has(id) || !duration) continue;
+      seen.add(id);
+      if (a.类型==='请假' && leaveTypes.includes(a.子类型)) minutes[a.子类型]+=duration;
+      if (a.类型==='外出' || a.类型==='出差') minutes[a.类型+'(小时)']+=duration;
+      if (a.类型==='加班') {
+        const kind=a.加班类型 || a.子类型;
+        minutes[overtimeTypes.includes(kind)?kind:[0,6].includes(new Date(day).getUTCDay())?'休息日':'工作日']+=duration;
+      }
     }
-    return Math.round(minutes / 60 * 100) / 100;
+    minutes['加班(小时)']=overtimeTypes.reduce((n,k)=>n+minutes[k],0);
+    return Object.fromEntries(Object.entries(minutes).map(([k,n])=>[k,Math.round(n/60*100)/100]));
   }
   const range = (p) => {
     const day = p.考勤日期 || p.日期;
@@ -169,16 +202,27 @@
     };
   }
   const compare = (a,b) => a.at - b.at || a.key.localeCompare(b.key);
-  // 两家企业的班段编号可能不同。仅同一已通过的出差行程、相同排班窗口可跨编号配对。
-  function tripSlot(item,c,approvals) {
-    if (!c.关联的审批单) return;
+  // 班段编号属于各自的钉钉主体。先匹配实际时段，同一员工的两段独立排班分别核算。
+  function matchSlot(item,c,approvals) {
+    const plan=range(c);
+    const local=item.slots.find(s=>s.cards.some(x=>x._corp===c._corp && x.班段编号===c.班段编号));
+    if (local) return local;
+    const same=item.slots.filter(s=>s.start===plan.start && s.end===plan.end);
+    const exact=same.find(s=>s.cards.some(x=>x.班段编号===c.班段编号));
+    if (exact) return exact;
+    if (!same.length) return;
     const trips=linked([c],approvals).filter(a=>a.类型==='出差' && a.状态==='已通过');
-    if (trips.length!==1) return;
-    const trip=trips[0], plan=range(c);
-    const matched=item.slots.filter(s=>s.start===plan.start && s.end===plan.end &&
-      !s.cards.some(x=>x._corp===c._corp) && s.cards.some(x=>linked([x],[trip]).length &&
+    const trip=trips.length===1 && trips[0];
+    const matched=same.filter(s=>s.cards.some(x=>{
+      if (s.boundary && s.job?.co===x._corp && s.next?.co===c._corp) return true;
+      // 仅收到两端回执时先配对，后续按卡点身份和归集依据判定是否需要核对。
+      const pair=x.上班打卡时间 && !x.下班打卡时间 && !c.上班打卡时间 && c.下班打卡时间 ||
+        c.上班打卡时间 && !c.下班打卡时间 && !x.上班打卡时间 && x.下班打卡时间;
+      if (pair && !(x.微动排班号 && c.微动排班号) && (x._corp!==c._corp || x.支援门店 || c.支援门店)) return true;
+      return trip && x._corp!==c._corp && linked([x],[trip]).length &&
         trip._legs?.some(l=>l.day===item.day && l.state==='已就绪' && l.mode==='目的企业打卡' &&
-          ((l.co===c._corp && trip.来源企业===x._corp) || (l.co===x._corp && trip.来源企业===c._corp)))));
+          ((l.co===c._corp && trip.来源企业===x._corp) || (l.co===x._corp && trip.来源企业===c._corp)));
+    }));
     if (matched.length===1) return matched[0];
   }
   function evidence(s, approvals, feed, members) {
@@ -200,7 +244,7 @@
       if (!reason && (seen.has(key) || times.has(instant))) reason = '重复卡';
       if (!reason) { seen.set(key, stamp); times.add(instant); }
       points.push({ key, kind, at: stamp, source: c.来源主体, co:c._corp, sourceSlot:c.班段编号, id, uid: c.企业用户ID, reason, slip,
-        method: slip ? '审批补卡' : c.写入方式 });
+        考勤组:c.考勤组, method: slip ? '审批补卡' : c.写入方式 });
     }
     for (const c of s.cards) {
       if (!c._corp || !c.来源主体 || c.来源主体 === '未配置') s.invalid = '来源企业未匹配';
@@ -234,6 +278,13 @@
     s.after = s.minutes - s.before;
     s.late = s.first ? Math.max(0,s.first.at - s.start) : 0;
     s.early = s.last ? Math.max(0,s.end - s.last.at) : 0;
+    for (const a of slips) {
+      if (a.类型!=='请假' || a.状态!=='已通过' || a.日期!==day || (a.结束日期 && a.结束日期!==day)) continue;
+      const start=time(day,a.开始时间),end=time(day,a.结束时间);
+      if (!(end>start)) continue;
+      if (s.first && end>=s.first.at) s.late=Math.min(s.late,Math.max(0,start-s.start));
+      if (s.last && start<=s.last.at) s.early=Math.min(s.early,Math.max(0,s.end-end));
+    }
     const receipt = slips.find(x=>x.类型==='补卡' && (x.补卡方向==='上班'?s.missingIn:s.missingOut));
     const valid=points.filter(x=>!x.reason);
     // 同一编号可能由不同企业各自生成。只在行程或任职边界可核实时自动合并。
@@ -341,18 +392,20 @@
     const missing = sum(active,'missingIn') + sum(active,'missingOut');
     const result = active.some((s) => s.waiting) ? '待同步' : missing ? '缺卡' : due.length ? '待核对' :
       late && early ? '迟到早退' : late ? '迟到' : early ? '早退' : '正常';
-    const multiple = new Set(pts.map((x) => x.source)).size > 1;
+    const multiple = new Set(pts.map((x) => x.co)).size > 1;
     const approvals = slips.some((s) => s.类型 === '补卡');
-    const changed=(batchIds.length || row._orders.length || new Set(active.map(s=>s.job?.id)).size>1);
-    const special = join([cards.some(c=>c.微动排班号) && '微动排班', cards.some(c=>c.跨主体支援) && '跨主体支援',
+    const jobs=active.flatMap(s=>[s.job,s.next]).filter(Boolean);
+    const switched=new Set(jobs.map(j=>j.id)).size>1;
+    const changed=batchIds.length || row._orders.length || switched;
+    const special = join([cards.some(c=>c.微动排班号) && '微动排班', ...cards.map(c=>c.支援类型 || (c.跨主体支援 && '跨主体支援')),
       active.some((s) => s.cross) && '跨夜班', changed && '调整日',
-      active.some((s) => s.boundary) && '跨任职', slots.some((s) => s.overlaps.length) && '班段重叠', approvals && '补卡',
+      switched && '跨任职', slots.some((s) => s.overlaps.length) && '班段重叠', approvals && '补卡',
       slots.some((s) => s.points.some((x) => x.reason === '重复卡')) && '重复卡', slots.length > 1 && '多班段',
       slips.some((s) => s.类型 === '出差') && '出差', missing && '缺卡', (result === '待同步' || row._review.pendingReceipt) && '待同步']);
     return {
       ...row, _period:firstSlot.job?.id, _partial:slots.length!==row._slots.length,
-      _slots:slots, _cards:includes?slots.flatMap(s=>s.cards):row._cards, _slips:includes?slips:row._slips,
-      任职编号: join(active.map((s) => s.job?.id)), 任职主体: join(active.map((s) => s.job?.钉钉主体)) || '待核对',
+      _slots:slots, _cards:includes?slots.flatMap(s=>s.cards):row._cards, _slips:includes?slips:row._slips, _activeSlips:slips,
+      任职编号: join(jobs.map(j=>j.id)), 任职主体: join(jobs.map(j=>j.钉钉主体)) || '待核对',
       考勤规则: join(active.map(s=>s.ruleName)) || '—',
       部门: firstSlot.position?.部门 || row.部门, 岗位: firstSlot.position?.岗位 || row.岗位,
       日期: day, 考勤日期: day, 月份: day.slice(0,7),
@@ -360,11 +413,11 @@
       上班来源: first?.source, 下班来源: last?.source, 来源主体: join(cards.map((x) => x.来源主体)),
       归集方式: multiple ? '跨主体' : '单主体', 考勤场景: special || '常规班',
       微动排班号: join(cards.map(c=>c.微动排班号)),
+      支援门店: join(cards.map(c=>c.支援门店 || (c.跨主体支援 && c.应到门店))),
+      考勤组: join(cards.map(c=>c.考勤组)),
       关联的审批单: join(cards.map((x) => x.关联的审批单)), 调整单号: join([...batchIds,...row._orders]),
       班次: join(active.map((s) => s.id + ' ' + clock(s.start,day) + '–' + clock(s.end,day))),
-      服务组织: join(active.map((s) => s.store)), 工作日: 1, 休息日: 0, 节假日: 0,
-      '出差(小时)': approvedHours(slips,day,'出差'), '外出(小时)': approvedHours(slips,day,'外出'),
-      '加班(小时)': 0, '旷工(天)': 0, 事假: 0, 病假: 0, 年假: 0, 正常休息: 0,
+      服务组织: join(active.map((s) => s.store)), ...approvedHours(slips,day), '旷工(天)': 0,
       上班: sum(active,'missingIn'), 下班: sum(active,'missingOut'), '迟到(分钟)': late, '早退(分钟)': early,
       '工作时长(分钟)': sum(active.filter(s=>!s.overlaps.length || !s.reason),'minutes'), '可计薪(分钟)': sum(active,'approved'), 未核班段: due.length,
       打卡结果: result, 核对状态: due.length ? '待核对' : active.some((s) => s.state === '已核对') ? '已核对' : '自动核定',
@@ -390,19 +443,20 @@
       // 固定先读取起班企业，再读取外部卡点，回执先后顺序不改变班段编号及核算编号。
       const { person }=item, periods=jobs.get(person?._id) || [];
       const rank=c=>R.at(periods,label(range(c).start).replace(' ','T'))?.co===c._corp?0:1;
-      const cards=[...item.cards].sort((a,b)=>rank(a)-rank(b) || a.班段编号.localeCompare(b.班段编号) ||
+      const cards=[...item.cards].sort((a,b)=>rank(a)-rank(b) || a.计划上班.localeCompare(b.计划上班) || a.班段编号.localeCompare(b.班段编号) ||
         String(a.明细ID).localeCompare(String(b.明细ID)));
       for (const c of cards) {
-        let s = item.slots.find(x=>x.cards.some(r=>r.班段编号===c.班段编号 && r._corp===c._corp)) ||
-          item.slots.find(x=>x.id===c.班段编号) || tripSlot(item,c,approvals);
+        let s = matchSlot(item,c,approvals);
         if (!s) {
           s = segment(c, jobs.get(c._staff) || [], person);
+          if (item.slots.some(x=>x.id===s.id)) s.id+='@'+c._corp;
           item.slots.push(s);
           if (!byPerson.has(c._staff)) byPerson.set(c._staff,[]);
           byPerson.get(c._staff).push(s);
         } else if (range(c).start !== s.start || range(c).end !== s.end) s.invalid = '同一班段计划不一致';
         // 出差只改变卡点来源。已保存的起班任职与回溯结果冲突时，保留卡点并暂停计薪。
-        if (c._period != null && (!c._period || c._period !== s.job?.id || (c._periodCorp && c._periodCorp !== s.job?.co))) {
+        const ref=s.next && c._corp===s.next.co && c._period===s.next.id?s.next:s.job;
+        if (c._period != null && (!c._period || c._period !== ref?.id || (c._periodCorp && c._periodCorp !== ref?.co))) {
           s.invalid = '起班任职待核对';
           s.job = s.position = null;
         }
@@ -460,7 +514,7 @@
     OA.transfers.refresh();
     return true;
   }
-  function receive(input) {
+  function receive(input,preview=false) {
     const list = receipts();
     const keys = Array.isArray(input) ? input : [input];
     for (const key of keys) {
@@ -473,7 +527,9 @@
       if (!changes[key] || list[key]) return O.problem('该回执已同步，请刷新查看');
       list[key] = { at: OA.transfers.stamp(O.now()), message: changes[key] };
     }
-    if (!write('attendance.receipts', list)) return false;
+    const updates=Object.fromEntries(keys.map(k=>[k,list[k]]));
+    if (preview) Object.assign(previewReceipts,updates);
+    else if (!write('attendance.receipts',{...read('attendance.receipts',{}),...updates})) return false;
     OA.transfers.refresh();
     return true;
   }
@@ -485,8 +541,8 @@
       '可计薪(分钟)':s.approved, 核对状态:s.state, 调整单号:r.调整单号,
     })));
   }
-  OA.worktime = { weidPlans, project, overnight, samples, slips, approvalDayIndex, clock, label, current, commit, receive, receipts, pendingReceipt, changes, payroll,
-    storeChange, saleDay, serviceDay, reviewVersion, sameEvidence };
+  OA.worktime = { weidPlans, project, overnight, samples, slips, approvalDayIndex, clock, label, current, commit, receive, receipts, pendingReceipt, changes, payroll, leaveTypes, overtimeTypes,
+    storeChange, saleDay, serviceDay, reviewVersion, sameEvidence, approvalMinutes };
   R.daily = daily;
   window.addEventListener('storage', (e) => {
     if (['attendance.support','attendance.weidPlans','attendance.reviews','attendance.receipts','rows.打卡','rows.假勤审批'].some((k) => e.key?.endsWith(k)))

@@ -1,48 +1,18 @@
 'use strict';
 (() => {
-  const { $,esc,button,fields,dialog,info,table,status,date,toast,org:O,transfers:T } = OA;
+  const { $,esc,button,fields,dialog,info,table,date,toast,org:O,transfers:T } = OA;
   const {stamp} = T;
   const act = (name,cls='link') => button(name,cls,'data-transfer="' + esc(name) + '"');
   const note = (text) => '<p class="note">' + esc(text) + '</p>';
   const changeText = (a,b) => a === b ? '不变' : a + ' → ' + b;
-  const progress = (r) => r.departure && T.pending(r)?'已移出原主体':
-    r.stage==='待生效'?(r.at>O.now()?'已预约':'等待整批切换'):r.stage === '待准备' || T.applied(r) ? (r.sync === '待工作交接' ? '待重新检查' : r.sync === '待确认' ? '待员工确认' :
-    r.sync === '待交接' && T.applied(r) ? '待移出原企业' : r.sync) : r.stage;
-  // 老调动单可能只保存了“钉钉 A”一类占位名。真实历史名称仍按原单展示。
-  function companyName(position) {
-    const { co, corp } = position;
-    if (co && (!corp || corp === '钉钉 ' + co || (co === 'H' && corp === '钉钉总部')))
-      return O.snapshot().corp[co]?.name || corp || '—';
-    return O.displayCorpName(corp,co);
-  }
+  const checks=OA.transferChecks;
+  const progress=r=>checks.state(r).状态;
   function departmentChange(r) {
     if(r.from.name!==r.to.name) return changeText(r.from.name,r.to.name);
     if (!r.from.path || !r.to.path || r.from.path===r.to.path) return r.to.name;
     const left=r.from.path.split(' / '),right=r.to.path.split(' / ');
     while(left.length>1 && right.length>1 && left[0]===right[0]) {left.shift();right.shift();}
     return changeText(left.join(' / '),right.join(' / '));
-  }
-  function compare(r) {
-    const changes = [['所属部门','path'],['钉钉主体','corp'],['岗位','job']];
-    if (r.from.grade || r.to.grade) changes.push(['岗位级别','grade']);
-    const value = (x,k) => k === 'corp' ? companyName(x) : x[k];
-    return '<div class="transfer-compare">' + table('项目 调整前 调整后',changes.map(([field,k]) =>
-      ({项目:field,调整前:value(r.from,k),调整后:value(r.to,k)})),(x,k) => k==='调整后' && x.调整后!==x.调整前
-        ? '<strong>' + esc(x[k]) + '</strong>' : esc(x[k])) + '</div>';
-  }
-  const review=OA.transferReview;
-  function archive(r) {
-    const a=r.archive;
-    if (!a) return '';
-    const n=a.versions.length, v=a.versions[n-1];
-    const rows=a.versions.flatMap((entry,i)=>[
-      ...entry.cards.map((s)=>({版本:i+1,读取时间:stamp(entry.at),原始记录:s.work,
-        内容:s.points.map((p)=>O.displayCorpName(p.source)+' '+p.type+' '+p.at.slice(11)+' '+p.key+(p.reason?'（'+p.reason+'）':'')).join('、')||'仅排班'})),
-      ...entry.slips.map((s)=>({版本:i+1,读取时间:stamp(entry.at),原始记录:s.type+' '+s.id,内容:s.role+' · '+s.state})),
-    ]);
-    return '<details><summary>原企业留档　'+v.cards.length+' 个班段 · '+v.slips.length+' 张审批单 · '+n+' 版</summary>'+
-      info({OA编号:a.number,原任职:a.period,原企业ID:a.corpId,原成员ID:a.uid,核验时间:r.verified?stamp(r.verified.at):'待核验',移出回执:r.departure?.eventId || '未移出'})+
-      (rows.length?table('版本 读取时间 原始记录 内容',rows):'')+note('仅保存本地已读取的班段、卡点及审批摘要。原件和附件需在原企业另行备份。')+'</details>';
   }
   function locked(label,value,name=label,title=value) {
     return '<div class="field"><span class="label">'+esc(label)+'：</span><div class="control">' +
@@ -102,9 +72,9 @@
     let immediate=true, affected=[];
     const gradeChoices=new Map();
     dialog('批量员工调动','<h3>调动员工 · '+people.length+' 人</h3><div class="move-grid">'+
-      table('姓名 OA编号 当前部门 当前岗位 钉钉主体 目标级别 目标岗位标准',people,(p,k)=>
+      table('姓名 OA编号 当前部门 当前岗位 钉钉主体 目标级别 目标岗位标准 推送校验',people,(p,k)=>
         k==='目标级别'?'<select data-target-grade aria-label="'+esc(p.姓名+'目标级别')+'"></select>':
-        k==='目标岗位标准'?'<span data-rate></span>':esc(
+        k==='推送校验'?'<span data-preview></span>':k==='目标岗位标准'?'<span data-rate></span>':esc(
         k==='钉钉主体'?O.shortName(db,p._workCo):p[k.replace('当前','')]))+'</div>'+
       '<div class="form double transfer-form">'+OA.orgTree.parentField(db,null,'目标部门')+
       O.select('目标岗位',[],'','保留各自原岗位',false)+fields('!生效时间:datetime-local',{生效时间:initial})+
@@ -120,7 +90,8 @@
         if (!await OA.transferChecks.confirmPlan(plans,f)) return false;
         if (!T.submitMany(plans)) return false;
         done();
-        toast('已提交 '+plans.length+' 人的调动计划');
+        const sent=plans.filter(x=>T.cross(x) && !x.member.uid).length;
+        toast(sent?'已推送 '+sent+' 人至新主体待入职':'已提交 '+plans.length+' 人的调动计划');
       },{width:1120,ok:'提交调动计划',init(f){
         const el=f.elements, jobs=el.目标岗位, preview=$('[data-draft]',f);
         const reload=OA.orgTree.parentPicker(f,db,'',render);
@@ -144,9 +115,18 @@
             || gradeChoices.get(p._id)!==(p.岗位级别 || '')):[];
           const submit=$('[type=submit]',f);
           submit.disabled=!affected.length;
-          submit.textContent=affected.length?'提交调动计划（'+affected.length+'人）':'提交调动计划';
+          const cross=affected.filter(p=>co && p._workCo!==co);
+          const group=node && T.groupFor({node,co,name:view.nodes[node].name},view);
+          let hires=0;
+          people.forEach((p,i)=>{
+            const push=cross.includes(p) && !T.account(p,{co:p._workCo},{co},el.生效时间.value,true).uid;
+            if (push) hires++;
+            f.querySelectorAll('[data-preview]')[i].textContent=!node?'—':!affected.includes(p)?'无变更':
+              group.error?'考勤组异常':push?'待推送':cross.includes(p)?'复用成员':'同主体';
+          });
+          submit.textContent=hires?'推送入职': '确认调动';
           preview.innerHTML=node?info({目标钉钉主体:co?O.shortName(view,co):'沿用原主体',
-            跨主体人数:affected.filter(p=>co && p._workCo!==co).length+' 人'})+
+            目标考勤组:group.error || group.name,跨主体人数:cross.length+' 人',待推送:hires+' 人'})+
             (affected.length===people.length?'':note('部门、岗位、级别及主体未变，本次跳过 '+people.filter(p=>!affected.includes(p)).map(p=>p.姓名).join('、'))):'';
         }
         function render(){
@@ -235,8 +215,7 @@
         const saved=await T.submit(plan);
         if (!saved) return false;
         done();toast(saved.sync==='已完成' ? p.姓名+'调动已完成' : '调动已提交 · ' + progress(saved));
-        if (T.cross(saved)) exitList(saved.id,done);
-        else if (saved.sync!=='已完成') detail(saved.id,done);
+        if (saved.sync!=='已完成') detail(saved.id,done);
       },{width:860,ok:'确认调动',init(f) {
         const el=f.elements, sel=el.目标部门, result=$('[data-draft]',f);
         const updateTree=OA.orgTree.parentPicker(f,target,'',()=>render());
@@ -269,11 +248,11 @@
           }
           const submit=$('button[type=submit]',f), cross=from.co && co && from.co!==co;
           submit.disabled=!draft;
-          submit.textContent=cross?'提交调动计划':'确认调动';
+          submit.textContent=cross && !draft?.member.uid?'推送入职':'确认调动';
           result.replaceChildren();
           if (cross) {
             const preview=draft || T.preview(p,at || O.now(),from,T.position(db,sel.value,el.目标岗位.value));
-            if (preview) OA.transferChecks.mount(result,preview);
+            if (preview) checks.preview(result,preview);
             else error ||= '原任职已变化，请核对员工档案';
           }
           if (!cross && draft && draft.to.node!==from.node) {
@@ -297,55 +276,84 @@
       }});
   }
   function confirmExit(selected,done) {
-    if (!selected.length) return;
-    O.reloadBatches();
+    if (!selected.length) return O.problem('请先勾选可移出的员工');
+    if (selected.some(r=>!r.demo)) O.reloadBatches();
     const orders=selected.map(item=>T.find(item.id));
-    if (orders.some(order=>!T.exitOpen(order))) {
+    if (orders.some(r=>!T.canExit(r))) {
       done();
-      return toast('移出名单已更新，请重新选择',true);
+      return O.problem('移出条件已变化，请同步后重新选择');
     }
-    const r=orders[0], ids=orders.map(x=>x.id);
-    const batch=r.batch && OA.handovers.find(r.batch);
-    const risks=Object.fromEntries(orders.map(x=>[x.id,T.exitIssues(x)]));
-    const flagged=orders.filter(x=>risks[x.id].length).length;
-    const warning=flagged?(orders.length===1?'有异常未处理，':flagged+' 人有异常未处理，'):'';
-    const target=orders.length===1?r.name:'所选 '+orders.length+' 人';
-    OA.confirm('确认移出',warning+'确认将'+target+'移出原主体吗？',async()=>{
-      const req={risks,version:batch?.version};
-      const saved=batch?await OA.handovers.refreshBatch(batch.id,'移出',ids,req):await T.act(r.id,'移出',req);
-      if (!saved) return false;
+    const versions=Object.fromEntries(orders.filter(r=>r.batch).map(r=>[r.batch,OA.handovers.find(r.batch).version]));
+    const companies=[...new Set(orders.map(r=>T.label(r.from)))].join('、');
+    const target=orders.slice(0,4).map(r=>r.name).join('、')+(orders.length>4?'等':'')+'（'+orders.length+'人）';
+    OA.confirm('确认移出','确认将'+target+'移出原钉钉主体「'+companies+'」？保留 OA 档案、新主体任职和历史记录。',async()=>{
+      const n=await T.processOrders(orders,'移出',versions);
       done();
-      const moved=saved.moveAfterExit && saved.event && !batch.event;
-      toast('已移出 '+orders.length+' 人'+(moved?'，'+saved.name+'已迁至「'+saved.to.name+'」':''));
+      if (n) toast('已移出 '+n+' 人'+(n<orders.length?'，其余人员请同步后复核':''),n<orders.length);
     },'确认移出');
   }
-  function effectiveTime(r) {
-    if (r.batch && OA.handovers.find(r.batch)?.moveAfterExit)
-      return {任职生效时间:T.applied(r)?stamp(r.at):'待新主体接收'};
-    return {[T.applied(r)?'生效时间':'计划生效']:stamp(r.at)};
+  const sourceOf=r=>r.batch?'组织迁移':r.bulk?'批量调动':'个人调动';
+  function completion(r) {
+    if (!r.departure && (T.cross(r) || !T.applied(r))) return {};
+    return {完成时间:stamp(r.departure?.at || r.at),操作人:r.exitRequest?.actor || r.log.at(-1)?.操作人 || '—'};
   }
-  function exitList(id,done=()=>{}) {
-    const r=T.find(id);
-    if (!T.exitOpen(r)) return detail(id,done);
-    dialog('原主体移出','<div data-exit-list></div>',null,{width:860,init(f){
-      f.closest('dialog').dataset.exitRef=id;
-      const body=$('[data-exit-list]',f), view={};
-      function render() {
-        const order=T.find(id);
-        if (!order) return;
-        body.innerHTML=info({调动员工:order.name+' · '+order.number,钉钉主体:T.label(order.from)+' → '+T.label(order.to),
-          部门变化:departmentChange(order),...effectiveTime(order)});
-        OA.transferChecks.roster(body,[order],view,()=>{done();render();});
+  function summary(name,number,state,fields,batch,related=[]) {
+    const values=Object.entries(fields).map(([key,value])=>{
+      const text=key==='来源' && batch?button(value,'link','data-batch-id="'+esc(batch.id)+'"'):esc(value || '—');
+      return '<dt>'+key+'</dt><dd>'+text+'</dd>';
+    });
+    if (related.length) values.push('<dt>关联调动</dt><dd>'+related.map(x=>
+      button((x.origin?'更正记录':'原调动')+' · '+stamp(x.created || x.at),'link','data-order="'+esc(x.id)+'"')).join(' ')+'</dd>');
+    return '<div class="tools"><h3>'+esc(name+' · '+number)+'</h3>'+checks.badge(state)+'</div>'+
+      '<h3>调动信息</h3><dl>'+values.join('')+'</dl>';
+  }
+  function history(rows) {
+    return '<details><summary>操作记录（'+rows.length+'）</summary>'+table('操作时间 操作人 操作内容',rows)+'</details>';
+  }
+  // 只在详情中提取关键动作，原始日志保留完整回执。
+  function milestones(r) {
+    const rows=[],cross=T.cross(r);
+    const add=(操作时间,操作内容,操作人='系统')=>rows.push({操作时间,操作人,操作内容});
+    for (const x of [...r.log].reverse()) {
+      const ok=String(x.结果).startsWith('已完成');
+      if (x.操作==='提交调动') add(x.时间,'发起调动',x.操作人);
+      else if (x.操作==='提交更正') add(x.时间,'发起更正',x.操作人);
+      else if (x.操作==='撤销计划') add(x.时间,'撤销调动',x.操作人);
+      else if (cross && x.操作==='推送待入职') add(x.时间,'推送入职成功');
+      else if (cross && x.操作==='目标企业成员' && ok) add(x.时间,r.member?.uid?'复用新主体账号':'新主体入职成功');
+      else if (cross && x.操作==='核对考勤组') add(x.时间,'加入考勤组成功');
+      else if (!cross && x.操作==='OA 任职' && ok) add(x.时间,'调动生效');
+    }
+    if (r.departure) add(stamp(r.departure.at),'移出原主体',r.exitRequest?.actor || '—');
+    return rows;
+  }
+  function legacyRow(r,ledger) {
+    const logs=ledger.filter(x=>x.时间===r.生效时间);
+    const item=row({...r,_logs:logs,状态:'已完成',来源:r.来源||'个人调动'});
+    // 历史任职只有通讯录回执，不能由任职生效推断考勤或审批已完成。
+    if (item.是否跨主体==='是') {
+      for (const x of logs) {
+        if (x.同步结果!=='模拟成功') continue;
+        if (x.任职编号===r.任职编号 && ['跨主体调入 · 加入通讯录','员工加入 · 回填钉钉 ID'].includes(x.操作)) item.新主体入职='已入职';
+        if (x.钉钉主体===r.原主体 && x.操作==='调出 · 移出通讯录') item.原主体移出='已移出';
       }
-      T.watch(body,render);
-      render();
-    }});
+    }
+    return item;
+  }
+  function legacyDetail(r) {
+    const logs=r._logs.map(x=>({
+      操作时间:x.时间,操作人:x.操作人 || '—',操作内容:x.操作+(x.同步结果==='模拟成功'?'':'（'+x.同步结果+'）')
+    }));
+    const content=summary(r.姓名,r.OA编号,r.状态,{调动部门:r.部门变化,钉钉主体:r.主体变化,岗位:r.岗位变化,
+      生效时间:r.生效时间,来源:r.来源});
+    dialog('调动详情','<div data-ticket>'+content+checks.progress(r)+(logs.length?history(logs):'')+'</div>',null,{width:860});
   }
   function handle(id,action,done) {
     const r=T.find(id);
     if (!r) return O.problem('未找到调动单');
     if (action==='发起更正') return start(r.person,done,r);
-    if (action==='移出') return exitList(id,done);
+    if (action==='移出') return confirmExit([r],done);
+    if (action==='同步' || action==='重试') return checks.sync([r],done,action==='重试');
     if (action==='撤销计划') OA.confirm(action,r.departure?'撤销任职切换计划？已移出的原主体成员不会自动恢复。':T.prompts[action],async()=>{
       if (!await T.act(id,action)) return false;
       done();toast('计划已撤销');
@@ -366,50 +374,28 @@
       f.closest('dialog').dataset.transferRef=id;
       const body=$('[data-ticket]',f);
       function render() {
-        const expanded=new Set([...body.querySelectorAll('details[open]')].map(el=>el.querySelector('summary').textContent.split(/[　（]/)[0]));
+        const expanded=!!$('details[open]',body);
         const r=T.find(id); if (!r) return;
-        const p=T.byId(r.person), related=T.orders(p).filter((x)=>x.id===r.origin || x.origin===id);
-        const all=r.checks.approvalAccess===false?[]:[...OA.records.approvals(),...review.otherApprovals()];
-        const proofs=(r.evidence || []).map((x)=>{
-          const live=all.find((s)=>s._staff===(x.applicant || r.person) && s.来源企业===x.co && s.审批单号===x.id);
-          const simulated=r.sourceDone && r.checks.slips.some(s=>s.id===x.id && s.state==='已办结');
-          return {来源企业:O.shortName(O.snapshot(),x.co),业务日期:x.day,审批单号:x.id,类型:x.type,
-            原任职:x.period,状态:simulated?'已办结（模拟）':live?.状态 || (x.sample?x.state:'无法核验'),live};
-        });
-        const alert=r.batch && OA.handovers.find(r.batch)?.batchDemo?'':T.auditSource(r);
-        const show=T.cross(r) && r.stage!=='已撤销' && r.checks.faults;
-        body.innerHTML='<div class="tools"><h3 class="push">' + esc(r.name + ' · ' + r.number) + '</h3>' +
-          status(progress(r)) + '<small class="muted">'+esc(r.id)+'</small></div>' +
-          info({调动部门:departmentChange(r),
-            钉钉主体:T.cross(r)?T.label(r.from)+' → '+T.label(r.to):T.label(r.to),
-            岗位:changeText([r.from.job,r.from.grade].filter(Boolean).join(' '),[r.to.job,r.to.grade].filter(Boolean).join(' ')),...effectiveTime(r),...(r.plannedAt?{原定时间:stamp(r.plannedAt)}:{}),调动原因:r.batch?OA.handovers.find(r.batch)?.why || '组织迁移':r.reason}) +
-          (r.batch ? '<div class="tools">关联组织迁移' + button(r.batch,'link','data-batch-id="' + esc(r.batch) + '"') + '</div>' : '') +
-          (r.error ? note(r.error) : '') + (related.length ? '<div class="tools">关联调动' + related.map((x)=>button(x.id,'link','data-order="'+esc(x.id)+'"')).join('') + '</div>' : '') +
-          (alert?'<p class="note danger">'+esc(alert)+'</p>':'')+
-          (show?'<div data-current></div>':'')+
-          (!T.cross(r) && r.group?.store?info({目标考勤组:r.group.name,调组状态:T.applied(r)?'已切换':r.group.error || r.stage}):'')+
-          (r.exitRequest?'<details><summary>原主体移出记录</summary>'+info({操作人:r.exitRequest.actor,移出时间:stamp(r.exitRequest.at),
-            ...(r.exitRequest.issues?.length?{移出时异常:r.exitRequest.issues.join('、')}:{}),
-            ...(r.exitRequest.lastDay?{最后工作日:r.exitRequest.lastDay,原因:r.exitRequest.reason,交接人:r.exitRequest.receiverName,备注:r.exitRequest.memo}:{})})+'</details>':'')+archive(r)+
-          (proofs.length ? '<details><summary>原企业审批凭证（'+proofs.length+'）</summary>' +
-            table('来源企业 业务日期 审批单号 类型 原任职 状态',proofs,
-              (x,k,i)=>k==='审批单号' && x.live? button(x[k],'link','data-slip="'+i+'"'):esc(x[k])) + '</details>' : '') +
-          '<details><summary>任职变更详情</summary>' + compare(r) + '</details>' +
-          '<details><summary>操作记录（' + r.log.length + '）</summary>' + table('时间 操作人 操作 结果',r.log) + '</details>';
-        if (show) {
-          const current=$('[data-current]',body);
-          OA.transferChecks.mount(current,r);
-        }
-        for (const el of body.querySelectorAll('details')) el.open=expanded.has(el.querySelector('summary').textContent.split(/[　（]/)[0]);
-        const controls=$('[data-ticket-actions]',f);
-        controls.innerHTML=(T.pending(r) && !r.batch ? act('撤销计划','danger') : '') +
-          (show && T.exitOpen(r) && ![...document.querySelectorAll('dialog[open]')].some(d=>d.dataset.exitRef===id || r.batch && d.dataset.transferRef===r.batch) ?
-            act('移出','primary') : T.canCorrect(p,r.id) ? act('发起更正','primary') : '');
-        body.querySelectorAll('[data-slip]').forEach((b)=>b.onclick=()=>OA.records.approvalDetail(proofs[b.dataset.slip].live));
+        const p=r.demo?null:T.byId(r.person);
+        const related=p?T.orders(p).filter(x=>x.id===r.origin || x.origin===id):[];
+        const batch=r.batch && OA.handovers.find(r.batch);
+        const state=checks.state(r);
+        const job=x=>[x.job,x.grade].filter(Boolean).join(' ');
+        const time=T.applied(r)?{生效时间:stamp(r.at)}:
+          T.pending(r) && r.at>O.now()?{计划生效:stamp(r.at)}:{生效时间:'—'};
+        body.innerHTML=summary(r.name,r.number,state.状态,{
+          调动部门:departmentChange(r),钉钉主体:T.cross(r)?changeText(T.label(r.from),T.label(r.to)):T.label(r.to),
+          岗位:changeText(job(r.from),job(r.to)),...time,调动原因:batch?.why || r.reason,来源:sourceOf(r),...completion(r)
+        },batch,related)+checks.progress(state,r)+history(milestones(r));
+        $('details',body).open=expanded;
+        const op=checks.action(r,state,'同步');
+        $('[data-ticket-actions]',f).innerHTML=(T.pending(r) && !r.batch ? act('撤销计划','danger') : '') +
+          (op?act(op,op==='移出'?'primary':'link'):p && T.canCorrect(p,r.id)?act('发起更正','primary'):'');
       }
       f.onclick=async(e)=>{
         const b=e.target.closest('button'); if (!b) return;
-        const {transfer,order,batchId}=b.dataset;
+        const {transfer,order,batchId,step}=b.dataset;
+        if (step) return checks.inspect(T.find(id),step);
         if (batchId) return OA.openModule('handovers',()=>OA.handoverUI.detail(batchId));
         if (order) return detail(order,()=>{done();render();});
         if (transfer) handle(id,transfer,()=>{done();render();});
@@ -420,36 +406,67 @@
   function row(r) {
     const cross=r.原主体!==r.转入主体;
     if (r.来源==='组织调整') r.来源='组织迁移';
-    const dept=r.原部门===r.转入部门 ? r.原部门 : changeText(r.原部门,r.转入部门);
-    return {...r,员工:r.姓名,部门变化:dept + (cross ? '（' + changeText(r.原主体,r.转入主体) + '）' : ''),
-      岗位变化:changeText(r.原岗位,r.转入岗位),是否跨主体:cross?'是':'否',_dept:dept};
+    const pair=(a,b)=>a===b?a:changeText(a,b);
+    return {...r,员工:r.姓名,部门变化:pair(r.原部门,r.转入部门),主体变化:pair(r.原主体,r.转入主体),
+      岗位变化:changeText(r.原岗位,r.转入岗位),是否跨主体:cross?'是':'否'};
   }
   function asRow(r) {
     const namesake=r.from.node!==r.to.node && r.from.name===r.to.name;
-    return row({_id:r.id,_exit:T.exitOpen(r),调动单号:r.id,组织迁移单号:r.batch,OA编号:r.number,姓名:r.name,生效时间:stamp(r.at),
-      原主体:T.label(r.from),转入主体:T.label(r.to),原部门:namesake?r.from.path:r.from.name,转入部门:namesake?r.to.path:r.to.name,原岗位:[r.from.job,r.from.grade].filter(Boolean).join(' '),转入岗位:[r.to.job,r.to.grade].filter(Boolean).join(' '),
-      来源:r.batch?'组织迁移':r.bulk?'批量调动':'个人调动',办理进度:progress(r),待处理:T.unfinished(r) && !r.departure && r.sync!=='待执行' || r.stage==='待复核'?'是':'否'});
+    return row({_id:r.id,_order:r,_sample:r.demo,调动单号:r.id,组织迁移单号:r.batch,OA编号:r.number,姓名:r.name,
+      生效时间:T.applied(r)?stamp(r.at):'',发起时间:stamp(r.created),完成时间:r.departure?stamp(r.departure.at):
+        !T.cross(r) && T.applied(r)?stamp(r.at):'',操作人:r.exitRequest?.actor || r.log.at(-1)?.操作人,
+      原主体:T.label(r.from),转入主体:T.label(r.to),原部门:namesake?r.from.path:r.from.name,转入部门:namesake?r.to.path:r.to.name,
+      原岗位:[r.from.job,r.from.grade].filter(Boolean).join(' '),转入岗位:[r.to.job,r.to.grade].filter(Boolean).join(' '),
+      来源:sourceOf(r),...checks.state(r)});
   }
-  function listConfig(legacyRows,legacyDetail) {
+  function listConfig(legacyRows) {
+    const options=O.corpOptions(O.snapshot(),true).map(x=>x[1]);
+    OA.choices.调动主体=options;
+    const eligible=r=>!!r._order && T.canExit(r._order);
+    const inspect=(r,c,el)=>checks.inspect(r._order,el.dataset.act);
     return {
       all(){
-        const orders=O.staff().flatMap(T.orders);
-        const known=new Set(orders.filter(T.applied).map((r)=>r.person+'-'+stamp(r.at)));
-        const past=legacyRows().filter((r)=>!known.has(r._id)).map((r)=>row({...r,办理进度:'历史记录',来源:r.来源||'个人调动',待处理:'否'}));
-        return [...orders.sort(T.newestFirst).map(asRow),...past];
+        const staff=O.staff(),orders=staff.flatMap(T.orders);
+        const known=new Set(orders.filter(T.applied).map(r=>r.person+'-'+stamp(r.at)));
+        const ledgers=new Map();
+        const past=legacyRows().filter(r=>!known.has(r._id)).map(r=>{
+          if (!ledgers.has(r._staff)) {
+            const person=staff.find(p=>p._id===r._staff);
+            ledgers.set(r._staff,person?OA.records.ledger(person):[]);
+          }
+          return legacyRow(r,ledgers.get(r._staff));
+        });
+        const [first,...samples]=OA.handovers.samples();
+        return [...first.members.map(m=>asRow(m.order)),...orders.sort(T.newestFirst).map(asRow),
+          ...samples.flatMap(b=>b.members.map(m=>asRow(m.order))),...past];
       },
-      columnKey:'员工调动新版',
-      filters:'关键词:text:姓名、OA编号或单号 生效时间:range 来源:个人调动|批量调动|组织迁移 是否跨主体:是|否 待处理:是|否',
-      alias:{关键词:(r)=>[r.调动单号,r.组织迁移单号,r.OA编号,r.姓名,r.原部门,r.转入部门].join(' ')},
-      cols:'员工 部门变化 岗位变化 生效时间 办理进度',
-      tools:'发起调动 钉钉调动审批 导出',
-      cell:(r,k)=>k==='办理进度'?status(r[k]):k==='员工'?esc(r.姓名)+'<small class="move-meta">'+esc(r.OA编号)+'</small>':
-        k==='部门变化'?esc(r._dept)+(r.是否跨主体==='是'?'<small class="move-meta">'+esc(changeText(r.原主体,r.转入主体))+'</small>':''):undefined,
-      ops:r=>r._exit?'移出 详情':'详情',
-      ready:(ctx)=>T.watch($('.listing',OA.page),ctx.render),
-      actions:{发起调动:(_,c)=>chooseEmployees(()=>c.run('重置')),移出:(r,c)=>exitList(r.调动单号,c.render),详情:(r,c)=>r.调动单号?detail(r.调动单号,c.render):legacyDetail(r),处理:(r,c)=>detail(r.调动单号,c.render),
-        钉钉调动审批:(_,c)=>OA.transferApprovals(c)},
+      columnKey:'员工调动办理',multi:true,selectable:eligible,
+      filters:'关键词:text:姓名、OA编号或单号 原主体:调动主体:全部 新主体:调动主体:全部 '+checks.phaseFilter+' 发起时间:range 来源:个人调动|批量调动|组织迁移:全部 是否跨主体:是|否:全部 生效时间:range',
+      alias:{新主体:'转入主体',关键词:r=>[r.调动单号,r.组织迁移单号,r.OA编号,r.姓名,r.原部门,r.转入部门].join(' ')},
+      cols:['员工','部门变化','主体变化',...checks.columns,'状态','岗位变化','来源','发起时间','生效时间','完成时间','操作人'],
+      tools:'发起调动 同步 批量移出 导出',
+      cell:(r,k)=>{
+        if (k==='员工') return esc(r.姓名)+'<small class="move-meta">'+esc(r.OA编号)+(r._sample?' · 示例':'')+'</small>';
+        if (checks.columns.includes(k)) return checks.cell(r,k,r._order?'data-act="'+k+'"':'');
+        if (k==='状态') return checks.badge(r[k]);
+        if (k==='生效时间' && !r[k] && r._order && T.pending(r._order) && r._order.at>O.now()) return '预约 '+esc(stamp(r._order.at));
+      },
+      ops:r=>[checks.action(r._order,r),'详情'].filter(Boolean).join(' '),
+      ready:c=>{
+        T.watch($('.listing',OA.page),c.render);
+        $('[data-act="批量移出"]',OA.page).disabled=!c.checked.size;
+      },
+      actions:{
+        发起调动:(_,c)=>chooseEmployees(()=>c.run('重置')),
+        新主体入职:inspect,考勤组:inspect,原主体审批:inspect,
+        同步:(_,c)=>checks.sync(c.data.map(x=>x._order)),
+        重试:r=>checks.sync([r._order],null,true),
+        移出:(r,c)=>confirmExit([r._order],c.render),
+        批量移出:(_,c)=>confirmExit(c.selected.map(r=>r._order),()=>c.reset()),
+        详情:(r,c)=>r.调动单号?detail(r.调动单号,c.render):legacyDetail(r),
+        处理:(r,c)=>detail(r.调动单号,c.render),
+      },
     };
   }
-  OA.transferUI={confirmExit,locked,sides,start,correct,detail,companyName,returnTo,listConfig,progress};
+  OA.transferUI={confirmExit,locked,sides,start,correct,detail,returnTo,listConfig,progress};
 })();

@@ -476,42 +476,6 @@
     OA.confirm(text,'确定'+(r._admin?'取消':'授予')+'「'+r.姓名+'」的超级管理员权限吗？',()=>
       c.save(r,{_admin:!r._admin},r._admin?'已取消超管':'已设置超管'));
   }
-  function moreActions(c) {
-    const grid=$('.listing .grid',page);
-    let left,top;
-    $$('[data-act="更多"]',grid).forEach((trigger,i)=>{
-      const r=c.rows[i], menu=document.createElement('div');
-      menu.className='acc-more-menu';
-      menu.popover='auto';
-      menu.innerHTML=(r._active?OA.action('调动'):'')+
-        OA.action(r._admin?'取消超管':'设置超管')+OA.action('删除','link danger');
-      trigger.closest('td').append(menu);
-      trigger.insertAdjacentHTML('beforeend',icon('down'));
-      trigger.popoverTargetElement=menu;
-      // 由原生弹层处理开合，菜单内各项仍复用当前账号行的操作。
-      trigger.onclick=e=>e.stopPropagation();
-      menu.onbeforetoggle=e=>{
-        if(e.newState!=='open')return;
-        left=grid.scrollLeft;
-        top=grid.scrollTop;
-        const rect=trigger.getBoundingClientRect();
-        const above=innerHeight-rect.bottom<menu.childElementCount*32+20;
-        Object.assign(menu.style,{
-          right:Math.max(8,Math.min(innerWidth-rect.right,innerWidth-120))+'px',
-          top:above?'auto':rect.bottom+5+'px',
-          bottom:above?innerHeight-rect.top+5+'px':'auto',
-        });
-      };
-      menu.onclick=e=>{
-        if (!e.target.closest('button')) return;
-        menu.hidePopover();
-        trigger.focus({preventScroll:true});
-      };
-    });
-    grid.addEventListener('scroll',()=>{
-      if (grid.scrollTop!==top || grid.scrollLeft!==left) $('.acc-more-menu:popover-open',grid)?.hidePopover();
-    });
-  }
   OA.register('账号管理',()=>{
     let db;
     return {
@@ -524,6 +488,8 @@
       minWidths:{序号:42,ID:46,姓名:56,手机号:90,主体:76,所属部门:78,所属角色:68,入职日期:84,钉钉ID:80,员工状态:66,状态:52},
       tools:'添加账号',switches:'状态',
       ops:'编辑 权限 更多',
+      more:r=>(r._active?OA.action('调动'):'')+
+        OA.action(r._admin?'取消超管':'设置超管')+OA.action('删除','link danger'),
       disabled:(r,a)=>r._admin && a==='权限',
       cell(r,k) {
         if (k==='手机号') return esc((r.手机号 || '—').replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'));
@@ -534,7 +500,7 @@
       },
       ready(c) {
         $('.split',page).classList.add('account-page');
-        filters(c,db); sidebar(c,db); moreActions(c);
+        filters(c,db); sidebar(c,db);
         OA.transfers.watch($('.listing',page),c.render);
       },
       actions:{

@@ -289,21 +289,22 @@
     }));
     // 模拟两个独立的企业成员标识，关联同一个 OA 人员。
     const fixtures = [
-      ['27', 'A', day(27), '08:53', '11:55', 'CC202601'],
-      ['27', 'B', day(27), '13:04', '18:12', 'CC202601'],
-      ['50', 'B', day(50), '08:58', '', 'CC202602'],
-      ['50', 'A', day(50), '', '18:03', 'CC202602'],
-      ['27', 'A', day(27, -1), '08:56', '18:05'],
-      ['27', 'B', '2024-06-10', '08:55', '18:01'],
-      ['27', 'A', '2023-06-12', '08:47', '18:28', '', 'DT-OLD-1027'],
+      ['27', 'A', day(27), '08:53', '11:55', '天河店考勤组', 'CC202601'],
+      ['27', 'B', day(27), '13:04', '18:12', '越秀店考勤组', 'CC202601'],
+      ['50', 'B', day(50), '08:58', '', '越秀店考勤组', 'CC202602'],
+      ['50', 'A', day(50), '', '18:03', '天河店考勤组', 'CC202602'],
+      ['27', 'A', day(27, -1), '08:56', '18:05', '天河店考勤组'],
+      ['27', 'B', '2024-06-10', '08:55', '18:01', '天河店考勤组'],
+      ['27', 'A', '2023-06-12', '08:47', '18:28', '番禺店考勤组', '', 'DT-OLD-1027'],
     ];
     return [
-      ...fixtures.map(([pid, co, day, from, to, no, uid], i) => ({
+      ...fixtures.map(([pid, co, day, from, to, group, no, uid], i) => ({
         _id: 'clock' + i,
         企业用户ID: uid,
         _staff: pid,
         _corp: co,
         日期: day,
+        考勤组: group,
         上班打卡时间: from,
         下班打卡时间: to,
         关联的审批单: no,
@@ -325,24 +326,28 @@
     const db = O.snapshot(),
       staff = O.staff(db);
     const peopleByKey = new Map(staff.map((p) => [p._id, p])), history = new Map();
+    function memberAt(p,co,when,checkout) {
+      if (!history.has(p._id)) history.set(p._id,memberships(p));
+      return identityAt(history.get(p._id),co,when,checkout);
+    }
     return dataset('打卡', samples())
       .all()
       .map((r) => {
-        const p = r._staff
-          ? peopleByKey.get(r._staff)
-          : staff.find((x) => x.OA编号 === r.OA编号 && r.OA编号);
+        let p = peopleByKey.get(r._staff) || (r.OA编号 && staff.find(x=>x.OA编号===r.OA编号));
         const co = r._corp || O.findCorp(db,r.来源主体)?.id || Object.keys(db.corp).find((k) =>
           (k === 'H' ? '钉钉总部' : '钉钉 ' + k) === r.来源主体);
         const when = punchTime(r);
+        const checkout=!r.上班打卡时间 && r.下班打卡时间?(r.考勤日期 || r.日期)+'T'+(r.计划上班 || '09:00'):'';
+        // 通讯录移出后仍按打卡当时的主体、企业用户 ID 和有效期查找原员工。
+        if (!p && !r._staff && !r.OA编号 && co && r.企业用户ID) {
+          const matches=staff.filter(x=>memberAt(x,co,when,checkout)===r.企业用户ID);
+          if (matches.length===1) p=matches[0];
+        }
         const snapshot = O.snapshot(when),
           source = snapshot.corp[co];
         const job = p && O.present(p, snapshot);
         let uid = r.企业用户ID;
-        if (p && co && uid == null) {
-          if (!history.has(p._id)) history.set(p._id,memberships(p));
-          uid=identityAt(history.get(p._id),co,when,!r.上班打卡时间 && r.下班打卡时间?
-            (r.考勤日期 || r.日期)+'T'+(r.计划上班 || '09:00'):'');
-        }
+        if (p && co && uid == null) uid=memberAt(p,co,when,checkout);
         return {
           ...r,
           _staff: p?._id,

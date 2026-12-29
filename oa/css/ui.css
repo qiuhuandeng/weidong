@@ -345,6 +345,20 @@ tr.checked td {
   color: var(--muted);
   text-align: center;
 }
+.listing .row-actions [data-act="更多"] { gap:2px }
+.listing .row-actions [data-act="更多"] svg { height:12px; width:12px }
+.listing .pin:has(:popover-open) [data-act="更多"] svg { transform:rotate(180deg) }
+.row-more-menu {
+  position:fixed; inset:auto; margin:0; width:max-content; min-width:112px; padding:4px 0;
+  border:1px solid var(--line); border-radius:5px; box-shadow:0 3px 14px #18223424;
+}
+.row-more-menu .link {
+  display:flex; width:100%; height:32px; justify-content:flex-start; padding-inline:16px;
+}
+.row-more-menu .link:not(.danger) { color:var(--text) }
+.row-more-menu .link:not(.danger):is(:hover,:focus-visible) { background:var(--light); color:var(--blue) }
+.row-more-menu .danger { border-top:1px solid var(--line); color:var(--red) }
+.row-more-menu .danger:is(:hover,:focus-visible) { background:#fef0f0 }
 .row-actions {
   flex-wrap: nowrap;
   justify-content: center;

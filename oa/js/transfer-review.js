@@ -1,9 +1,10 @@
 'use strict';
 (() => {
   const {org:O, records:R, worktime:W} = OA;
-  const terminal = (s) => ['已通过','已拒绝','已驳回','已撤销','已终止'].includes(s);
+  const terminal = (s) => ['已通过','已拒绝','已驳回','已撤销','已终止','已办结','审批完成'].includes(s);
   // 独立于假勤审批的流程。真实接入按企业和模板分页回查实例与任务。
-  const businessReceipts=()=>OA.read('org.processResults',{});
+  const demoReceipts={};
+  const businessReceipts=()=>({...OA.read('org.processResults',{}),...demoReceipts});
   function otherApprovals() {
     const feed=businessReceipts();
     const make=(id,co,no,type)=>({
@@ -25,7 +26,8 @@
   function receive(no) {
     const source=otherApprovals().find((x)=>x.审批单号===no);
     if (!source || terminal(source.状态)) return O.problem('审批结果已同步，请重新核验');
-    return OA.write('org.processResults',{...businessReceipts(),[no]:O.now().replace('T',' ')});
+    demoReceipts[no]=O.now().replace('T',' ');
+    return true;
   }
   // 每轮预览/复核只读一次同一批回执。组织调整与个人调动使用相同的源数据和判定。
   function context() {
@@ -55,28 +57,34 @@
     const offset=Math.min(seed%4,Math.max(0,pool.length-5));
     return {start,end,due:days.size,examples:pool.slice(offset,offset+5)};
   }
-  function inspect(employee, at, from, to, db, grants, snapshot) {
-    const person=employee._id;
-    const {stamp,now,data,approvals} = snapshot;
-    const cardAccess = !grants.some((g)=>/原企业.*(排班|打卡)/.test(g));
-    const approvalAccess = !grants.includes('原企业缺少审批查询权限');
-    const relevant=R.periods(employee).find((item)=>item.id===from.period);
-    const periodStart=relevant?.from.slice(0,10);
+  function approvalRows(employee,from,approvals,approvalAccess,relevant,team) {
+    const person=employee._id, periodStart=relevant?.from.slice(0,10);
     const rows = approvals.filter((a)=>{
       if (!approvalAccess || a.来源企业!==from.co || a._staff!==person && a._approver!==person) return false;
-      if (a._period && a._period!==from.period || a._staff===person && a.企业用户ID && a.企业用户ID!==from.uid) return false;
+      if (a._staff===person && (a._period && a._period!==from.period || a.企业用户ID && a.企业用户ID!==from.uid)) return false;
       // 已终结的旧任职申请不重复计入新一段任职。缺失终态时仍提示核对。
       const day=a.结束日期 || a.日期;
       return !day || !terminal(a.状态) || !periodStart || day>=periodStart && (!relevant.to || day<=relevant.to.slice(0,10));
     });
     const slips = rows.map((a)=>({
       id:a.审批单号, co:a.来源企业, applicant:a._staff, role:a._staff===person?'本人发起':'本人审批',
+      initiated:a.发起时间 || a.提交时间,
+      approver:a.当前审批人 || a.审批人 || (a._approver===person?employee.姓名:team.find(p=>p._id===a._approver)?.姓名),
       type:a.类型, state:a.状态, day:a.日期 || a.开始日期, until:(a.结束日期 || a.日期 || '')+'T'+(a.结束时间 || '23:59'),
       start:a.开始时间,end:a.结束时间,legs:a._legs,correction:a.补卡时间,direction:a.补卡方向,
       resultAt:a.审批完成时间, version:a.回执版本, period:from.period, uid:from.uid,
     }));
     const waiting = slips.filter((s)=>s.role==='本人发起' && !terminal(s.state));
     const tasks = slips.filter((s)=>s.role==='本人审批' && !terminal(s.state)).map((s)=>s.id);
+    return {rows,slips,waiting,tasks};
+  }
+  function inspect(employee, at, from, to, db, grants, snapshot) {
+    const person=employee._id;
+    const {stamp,now,data,approvals} = snapshot;
+    const cardAccess = !grants.some((g)=>/原企业.*(排班|打卡)/.test(g));
+    const approvalAccess = !grants.includes('原企业缺少审批查询权限');
+    const relevant=R.periods(employee).find((item)=>item.id===from.period);
+    const {rows,slips,waiting,tasks}=approvalRows(employee,from,approvals,approvalAccess,relevant,snapshot.team);
     const spanning = slips.filter((s)=>s.role==='本人发起' && s.state==='已通过' && ['出差','出差免打卡','请假','加班','外出'].includes(s.type) && s.until>=at && s.until>=now);
     const shifts=[],cards=[],faults=[];
     for (const row of data) {
@@ -240,5 +248,5 @@
     if (!c.available) return '待核验账号';
     return '';
   }
-  OA.transferReview={otherApprovals,receive,context,inspect,attendance,capture,sourceBlocker,blocker};
+  OA.transferReview={otherApprovals,receive,context,approvalRows,inspect,attendance,capture,sourceBlocker,blocker};
 })();

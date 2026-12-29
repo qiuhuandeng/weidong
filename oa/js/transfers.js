@@ -14,14 +14,15 @@
     const d=new Date(Date.parse(at)+60000);
     return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
   }
-  const find = (id) => Object.values(read('rows.员工档案', {})).flatMap((p) => p?._transfers || []).find((r) => r.id === id)
+  const employeeOrders=()=>Object.values(O.staffPatches()).flatMap(p=>p?._transfers || []);
+  const find = (id) => (!id?.startsWith('TD-DEMO-') && employeeOrders().find((r) => r.id === id))
     || OA.handovers?.order(id);
   const stamp = (at) => at?.replace('T', ' ') || '—';
   const kind = (r) => r.batch ? '组织调整' :
     r.from.node === r.to.node && cross(r) ? '跨主体调动' : r.from.node === r.to.node ? '调岗' :
     r.from.job === r.to.job ? '调部门' : '调部门并调岗';
   const cross = (r) => r.from.co !== r.to.co;
-  const label = (x) => O.shortName(O.snapshot(),x.co);
+  const label = (x) => x.demo?x.corp:O.shortName(O.snapshot(),x.co);
   // 岗位全集团共享，调动时允许保留本人原岗位。
   const jobList = (db,node,current) => OA.positions.names(current);
   // 模拟通讯录的核验回执，与打卡、出差记录相互独立。
@@ -83,6 +84,7 @@
       ...(from?.co!==to?.co ? ['通讯录读取','通讯录维护','考勤排班','打卡读取','审批查询'].filter((cap)=> !source?.cap.includes(cap)).map((cap)=>'原企业缺少'+cap+'权限') : []),
     ];
     const closed = !local && read('pay.monthly',{}).bills?.['JS-' + day.slice(0,7).replace('-','') + '-' + p?.OA编号]?.closed;
+    if (local && from.co!==to.co && !allowed(source,'审批查询')) grants.push('原企业缺少审批查询权限');
     const results=review.inspect(p,at,from,to,db,grants,snapshot);
     return {...results,grants,available:local || available,closed:!!closed,manages,handoff:results.handoff || manages.length>0};
   }
@@ -205,29 +207,31 @@
       !g && (groups[key] || Object.values(groups).some(x=>x.co===pos.co && x.考勤组名称===name))?'请核对考勤组关联':'';
     return {id:g?._id || key,name,store:store.id,co:pos.co,error,create:(!g || !!g.retired) && O.corp(db,db.nodes[store.id])!==pos.co};
   }
-  // 演示单遇到缺失、停用或重名的关联组，按门店生成本单的模拟考勤组。
-  function demoGroup(pos,db=O.snapshot()) {
-    const group=groupFor(pos,db);
-    if (!group.error) return group;
-    return {...groupFor(pos,db,{}),create:true};
-  }
+  const received=r=>complete(r,1) && !!r.to.uid && !!r.group?.joined && !!r.group.id && !r.group.error;
   function prepare(r, action = '', sampleStage = '') {
     const isCross=cross(r), c=r.checks, wasApplied=applied(r);
     r.checkedAt=now();
     const before=r.archive?.versions.length, version=isCross && review.capture(r);
     const newEvidence=before && before!==version;
-    const target=O.snapshot().corp[r.to.co], mode=r.member.mode;
-    const hr=O.migrationRules(target), member=r.member;
+    const target=!r.local && O.snapshot().corp[r.to.co], mode=r.member.mode;
+    const hr=!r.local && O.migrationRules(target), member=r.member;
     const newHire=isCross && !member.uid && !r.to.uid;
-    // 本地原型用单内回执表示钉钉侧的到岗和加入，OA 不提供代确认操作。
-    if (r.local && newHire && !member.confirmed) {
+    // 原型用两次独立的钉钉回执演示 HR 确认和员工加入。重复渲染不推进入职。
+    if (r.local && newHire && !member.confirmed && (mode!=='首次写入失败' || member.retried || action==='重试同步')) {
       if (!member.tmpUserId) {
         member.tmpUserId='TMP-'+r.id;
         record(r,'推送待入职',label(r.to)+' · '+member.tmpUserId);
       }
-      member.onboarded=sampleStage!=='待确认到岗';
-      member.confirmed=member.onboarded && sampleStage!=='待员工加入';
-      record(r,'同步入职状态',member.confirmed?'钉钉已确认到岗，员工已加入新主体':sampleStage);
+      if (sampleStage) {
+        member.onboarded=sampleStage!=='待确认到岗';
+        member.confirmed=member.onboarded && sampleStage!=='待员工加入';
+      } else if (action==='重新检查' || action==='重试同步') {
+        if (member.onboarded) member.confirmed=true;
+        else member.onboarded=true;
+        record(r,'同步入职状态',member.confirmed?'员工已加入新主体':'HR 已确认入职，等待员工加入');
+      }
+      if (member.confirmed) delete member.nextReceipt;
+      else if (!r.demo) member.nextReceipt=Date.now()+20000;
     }
     if (!r.local && (!allowed(target,'通讯录维护') || !allowed(target,'通讯录读取') || target.corpId!==r.to.corpId))
       step(r,1,'待补权限','请核对目标企业通讯录权限和企业标识');
@@ -245,17 +249,33 @@
       if (newHire && !member.onboarded) step(r,1,'待确认入职','已推送智能人事待入职，等待 HR 确认到岗');
       else if (newHire && !member.confirmed) step(r,1,'待确认','HR 已确认到岗，等待员工加入并激活');
       else {
-        r.to.uid=targetUid(member,r.to.co,r.number);
+        r.to.uid ||= targetUid(member,r.to.co,r.number);
         step(r,1,'已完成',label(r.to)+' · '+(isCross ? member.uid?'复用成员':'已加入并激活':'沿用原成员')+' · '+r.to.name+' · '+r.to.uid);
       }
     }
-    const group=r.local ? r.group || demoGroup(r.to) : groupFor(r.to);
-    const error=r.local?'':group.error || (!hr.groups && group.store?'目标企业未开通考勤组管理权限':'');
+    const group=r.demo?r.group:groupFor(r.to);
+    const error=sampleStage==='入组失败'?'考勤组同步失败，请重试':r.demo?'':group.error || (!r.local && !hr.groups && group.store?'目标企业未开通考勤组管理权限':'');
     if (isCross && (error || r.group?.id && r.group.id!==group.id)) delete r.punch;
     r.group={...group,error,joined:!error && complete(r,1) && sampleStage!=='待加入考勤组'};
     if (r.group.joined && !r.groupAt) {
       r.groupAt=now();
       record(r,'核对考勤组',group.name+' · '+group.id);
+    }
+    if (isCross && r.local) {
+      const ready=received(r), approvals=approvalSummary([r]);
+      const blocked=approvals.missing?'查询异常':approvals.total?'待审批完结':'';
+      step(r,2,ready?'已完成':!r.to.uid?'待执行':error?'加入失败':'待加入',error || (ready?group.name:'等待加入考勤组'));
+      step(r,4,'已完成','保留原 OA 账号');
+      step(r,5,blocked || '已完成',approvals.text || blocked || '原主体审批已完结');
+      if (ready && !blocked) {
+        r.verified={at:now(),source:{corpId:r.from.corpId,userId:r.from.uid,period:r.from.period,version},
+          target:{corpId:r.to.corpId,userId:r.to.uid,node:r.to.node}};
+      } else delete r.verified;
+      r.stage=wasApplied?'已生效':ready?'待生效':'待准备';
+      r.sync=!complete(r,1)?r.steps[1].status:!ready?r.steps[2].status:!wasApplied?'待生效':blocked || '待移出';
+      if (!wasApplied) step(r,0,'待执行',ready?'等待计划时间':'入职及加入考勤组后切换任职');
+      step(r,3,wasApplied && ready && !blocked?'待移出':'暂缓移出',r.sync);
+      return ready;
     }
     if (!isCross) {
       if (error && r.to.node!==r.from.node) {
@@ -350,6 +370,7 @@
         missing=true;
         continue;
       }
+      if (r.missingApprovals?.length) missing=true;
       const tasks=c.tasks.map(id=>c.slips?.find(s=>s.id===id) || {id,role:'本人审批'});
       for (const slip of [...c.waiting,...tasks]) {
         const key=slip.id?JSON.stringify([slip.co || r.from.co,slip.id]):slip;
@@ -371,52 +392,60 @@
   function exitChecks(r,approvals) {
     if (!r) return {调动记录:['未找到调动记录']};
     if (r.departure) return {移出状态:['已移出原主体']};
-    const results={任职生效:[],新主体入职:[],考勤组:[],原主体审批:[]}, c=r.checks || {};
-    if (!applied(r)) results.任职生效.push(r.at>now()?'未到生效时间（'+stamp(r.at)+'）':
+    const results={任职生效:[],新主体入职:[],考勤组:[],原主体审批:[]};
+    if (!applied(r) || r.at>now()) results.任职生效.push(r.at>now()?'未到生效时间（'+stamp(r.at)+'）':
       r.stage==='待生效' && r.batch?'等待整批切换':'任职未切换');
     if (r.steps?.[1]?.status!=='已完成' || !r.to.uid) results.新主体入职.push(r.member?.onboarded?'员工尚未加入新主体':'新主体尚未确认到岗');
     if (!r.group?.joined || !r.group.id || r.group.error) results.考勤组.push('未加入新主体考勤组');
     approvals ||= approvalSummary([r]);
     if (approvals.missing) results.原主体审批.push('原主体审批状态未同步');
     else if (approvals.total) results.原主体审批.push('原主体未办结审批（'+approvals.text+'）');
-    if (!Object.values(results).some(items=>items.length) && (!r.verified || !c.policy || !['待移出','待正常打卡'].includes(r.sync)))
+    if (!r.from.uid || !r.from.corpId || !r.to.corpId) results.原主体交接=['请核对原成员身份和主体标识'];
+    else if (!r.local && !Object.values(results).some(items=>items.length) &&
+      (!r.verified || !['待移出','待正常打卡','移出失败'].includes(r.sync)))
       results.原主体交接=[r.sync || '原主体交接待核实'];
     return results;
   }
   const exitIssues=r=>Object.values(exitChecks(r)).flat();
-  const canExit=r=>exitIssues(r).length===0;
+  const canExit=r=>r?.demo ? r.sync==='待移出' : exitOpen(r) && exitIssues(r).length===0;
   const exitOpen=r=>!!r && cross(r) && !r.departure && unfinished(r) && r.stage!=='待复核';
-  // 仅对本次明确确认的人员及异常生效。每份调动单只保存本人的异常。
-  function submitExit(r,request) {
-    if (!exitOpen(r)) return O.problem('移出名单已更新，请重新确认');
-    const issues=exitIssues(r);
-    if (JSON.stringify(issues)!==JSON.stringify(request?.risks?.[r.id]))
-      return O.problem('检查结果已更新，请返回名单重新确认');
+  // 确认时从原主体重新读取两类待办，名单打开以后新增的审批同样阻止移出。
+  function exitFeed() {
+    return {db:O.snapshot(),team:O.staff(),approvals:[...O.approvals(),...review.otherApprovals()]};
+  }
+  function submitExit(r,request,feed) {
+    if (!canExit(r) || !request?.ids?.includes(r.id)) return O.problem('尚未满足移出条件，请同步后重新核对');
+    if (!r.demo) {
+      feed ||= exitFeed();
+      const p=feed.team.find(x=>x._id===r.person);
+      const source=feed.db.corp[r.from.co];
+      const group=groupFor(r.to,feed.db);
+      if (!p || p.OA编号!==r.number || !allowed(source,'审批查询') || source.corpId!==r.from.corpId ||
+          feed.db.corp[r.to.co]?.corpId!==r.to.corpId || group.error || r.group.id!==group.id)
+        return O.problem('主体、员工或考勤组信息有变化，请重新同步');
+      const {waiting,tasks}=review.approvalRows(p,r.from,feed.approvals,true,null,feed.team);
+      if (waiting.length || tasks.length) return O.problem(r.name+'仍有未办结审批，请同步后核对');
+    }
     // 只模拟移出原主体。线下交接不在此办理，也不改变入职、打卡和原审批结果。
     const at=now();
-    r.exitRequest={co:r.from.co,issues,at,actor:O.auditAction().actor};
+    r.exitRequest={co:r.from.co,issues:[],at,actor:O.auditAction().actor};
     if (r.archive) r.archive.sealed ||= at;
     r.departure={corpId:r.from.corpId,userId:r.from.uid,period:r.from.period,order:r.id,
       method:'移出原主体（演示）',at,eventId:'LOCAL-'+r.id};
     r.sync='已完成';
     step(r,3,'已完成','已移出原主体');
-    if (issues.length) record(r,'移出时异常',issues.join('、'));
     return true;
   }
   function activate(r, action='') {
     r.stage = '已生效';
     step(r,0,'已完成',kind(r) + ' · ' + r.to.name + ' · ' + r.to.job);
     if (r.departure) { r.sync='已完成'; return; }
-    // 本地回执只证明打卡和已同步的事项，不覆盖仍在审批的单据。
-    if (r.local && cross(r) && !action) {
-      if (r.group?.joined && complete(r,2) && !r.punch)
-        r.punch={at:now(),uid:r.to.uid,corpId:r.to.corpId,group:r.group.id,source:'新主体打卡回执（演示）'};
-      if (r.group?.joined && !r.checks.waiting.length && !r.checks.tasks.length) {
-        receiveClearance(r);
-        prepare(r);
-        r.stage='已生效';
-      }
-      record(r,'同步钉钉状态','已更新入职、考勤组、打卡和审批状态');
+    if (r.local && cross(r)) {
+      if (!received(r)) { r.stage='待准备'; return; }
+      if (r.verified) r.archive.sealed ||= now();
+      r.sync=r.verified?'待移出':r.steps[5].status;
+      step(r,3,r.verified?'待移出':'暂缓移出',r.sync);
+      return;
     }
     if (cross(r) && complete(r,5) && r.verified) {
       r.archive.sealed ||= now();
@@ -438,7 +467,7 @@
       r.punch={at:now(),uid:r.to.uid,corpId:r.to.corpId,group:r.group.id,source:'人工核验 · '+request.exception,actor:O.auditAction().actor};
       record(r,'特殊打卡核验',request.exception);
     }
-    if (wasApplied && (action==='模拟正常打卡' || r.local && action==='重新检查') && r.group?.joined && complete(r,2) && !r.punch)
+    if (wasApplied && action==='模拟正常打卡' && r.group?.joined && complete(r,2) && !r.punch)
       r.punch={at:now(),uid:r.to.uid,corpId:r.to.corpId,group:r.group.id,source:'新主体打卡回执（演示）'};
     if (wasApplied) {
       if (ready) activate(r,action);
@@ -449,6 +478,7 @@
   function actions(r) {
     if (!r.id || !unfinished(r) || r.stage==='待复核') return [];
     const options=['重新检查'];
+    if (r.local) return r.steps[1]?.status==='同步失败'?[...options,'重试同步']:options;
     if (!cross(r) || !r.checks.policy) return options;
     const c=r.checks, need=required(r);
     const ask=(k,ok)=>{if (need[k] && !proof(r,k) && ok) options.push(proofNames[k]);};
@@ -464,7 +494,7 @@
     ask('leave',c.approvalAccess && !c.balance?.frozen && !c.waiting.some((s)=>s.type==='请假'));
     ask('backup',!review.sourceBlocker(c) && (!need.shift || proof(r,'shift')) && (!need.scope || proof(r,'scope')));
     if (applied(r) && r.group?.joined && complete(r,2) && !r.punch) options.push('模拟正常打卡','特殊打卡核验');
-    if (exitOpen(r)) options.push('移出');
+    if (canExit(r)) options.push('移出');
     if (applied(r) && r.verified && r.sync==='移出失败' && r.exitRequest) options.push('重新核对离职');
     return options;
   }
@@ -478,12 +508,21 @@
     if (c.balance) c.balance.frozen=0;
     r.sourceDone=now();
   }
-  function checkReceipts(r,action,snapshot=review.context()) {
+  function checkReceipts(r,action,snapshot) {
+    if (r.demo) {
+      if (r.batch==='ZZ-DEMO-MULTI' && applied(r) && action==='重新检查') {
+        receiveClearance(r);
+        record(r,'同步原主体','已收到审批和考勤核对结果（本地演示）');
+      }
+      return true;
+    }
+    snapshot ||= review.context();
     const at=applied(r) || r.at>=now()?r.at:now();
-    if (r.local && applied(r) && action==='重新检查') {
-      receiveClearance(r);
-      record(r,'同步原主体','已收到审批和考勤核对结果（本地演示）');
-    } else if (!r.sourceDone) r.checks=checks(r.person,at,r.from,r.to,snapshot,r.local);
+    // 原主体待办从查询中消失时，等明确回执再解除拦截。
+    const pendingIds=new Set([...(r.missingApprovals || []),...(r.checks.waiting || []).map(s=>s.id),...(r.checks.tasks || [])]);
+    r.checks=checks(r.person,at,r.from,r.to,snapshot,r.local);
+    r.missingApprovals=[...pendingIds].filter(id=>!r.checks.slips.some(s=>s.id===id));
+    delete r.sourceDone;
     if (snapshot && applied(r) && r.group?.joined && r.to.uid && !r.checks.grants.length) {
       // 只采纳切换后新任职本人的有效卡点。排班、审批补卡、旧任职的出差卡不能证明首班可打卡。
       const points=snapshot.data.filter(row=>row._staff===r.person).flatMap(row=>row._slots)
@@ -538,13 +577,14 @@
       _log: [{ 操作模块: '任职', 操作内容: kind(r) + ' ' + r.id, 操作时间: stamp(now()), 操作人: OA.people[0] }, ...(p._log || [])],
     };
   }
-  // 调动单独立编号，与本次岗位变更一次落盘，避免只写入单据或只修改员工。
+  // 调动单独立编号，与本次岗位变更一起保留到刷新页面为止。
   function employeeChange(p, r, patch = {}) {
     const other = (p._transfers || []).filter((x) => x.id !== r.id);
     return { ...patch, _transfers: [r, ...other], 入职时间: p.入职时间, _demoDay: O.demoDays()(p._id) };
   }
   function persist(p,r,patch) {
-    return dataset('员工档案', []).change([p],employeeChange(p,r,patch));
+    O.previewStaff(p._id,employeeChange(p,r,patch));
+    return true;
   }
   function withdraw(r, replacement) {
     r.stage='已撤销';
@@ -583,7 +623,7 @@
     const patch=ready && r.at<=now()?apply(r,p):{};
     return {p,r,patch};
   }
-  // 同次选择的员工分别生成调动单，一次保存全部员工和任职变更。
+  // 同次选择的员工分别生成调动单，全部预览通过后再更新本次演示。
   function submitMany(previews) {
     O.reloadBatches();
     const changes=new Map(), submittedAt=Date.now();
@@ -594,10 +634,7 @@
       if (previews.length>1) entry.r.bulk=true;
       changes.set(entry.p,entry);
     }
-    if (!dataset('员工档案',[]).change([...changes.keys()],p=>{
-      const {r,patch}=changes.get(p);
-      return employeeChange(p,r,patch);
-    })) return false;
+    for (const {p,r,patch} of changes.values()) persist(p,r,patch);
     schedule();
     return [...changes.values()].map(entry=>entry.r);
   }
@@ -609,20 +646,30 @@
     return !orders(p).find((r) => r.id === id)?.batch && orders(p).find(applied)?.id === id && !orders(p).some(unfinished) && p._active &&
       orders(p).find((r) => r.id === id)?.hire === p.入职时间;
   }
+  const resumeReady=r=>r.stage==='待准备' && r.local!==false && cross(r) && received(r);
   function processDue() {
     let changed = false;
-    for (const r of Object.values(read('rows.员工档案', {})).flatMap((p) => p?._transfers || [])) {
-      if (r.stage !== '待生效' || r.at > now()) continue;
+    for (const r of employeeOrders()) {
+      const resume=resumeReady(r);
+      if (r.at>now() || r.stage!=='待生效' && !resume) continue;
+      if (cross(r) && received(r) && r.local==null) r.local=true;
       const current = r.local ? null : inspect(args(r), r.id);
       const p = current?.p || byId(r.person);
       if (!p) continue;
       let patch = {};
-      if (current && (current.error || !same(r, current.order))) {
+      if (current && (current.error || !same(r, current.order)) ||
+          !p._active || p.OA编号!==r.number || r.hire && p.入职时间!==r.hire) {
         r.stage = '待复核';
-        r.error = current.error || '原任职或目标组织、主体已变化，请撤销原计划后重新发起';
+        r.error = current?.error || '原任职或目标组织、主体已变化，请撤销原计划后重新发起';
         step(r, 0, '待复核', r.error);
       } else {
         if (current) r.checks = current.order.checks;
+        else if (cross(r)) checkReceipts(r,'');
+        if (resume && r.at<now()) {
+          r.plannedAt=r.at;
+          r.at=now();
+          r.to.period=R.periodId(p,r.at);
+        }
         if (prepare(r)) patch = apply(r, p);
       }
       changed = persist(p, r, patch) || changed;
@@ -636,7 +683,7 @@
     const to={...r.to,period:cross(r)?R.periodId(p,at):r.to.period};
     return {order:{...r,at,to}};
   }
-  function act(id, action,request) {
+  function act(id, action,request,snapshot) {
     const r = find(id);
     if (!r) return O.problem('调动单已变化，请刷新');
     if (r.batch) return OA.handovers.progress(r.batch, r.id, action,request);
@@ -651,7 +698,7 @@
       }
       withdraw(r);
     } else if (action && actions(r).includes(action)) {
-      if (!checkReceipts(r,action)) return false;
+      if (!checkReceipts(r,action,snapshot)) return false;
       record(r,action,'核对未完成步骤');
       if (applied(r)) sync(r,action,request);
       else {
@@ -679,11 +726,55 @@
     return r;
   }
 
+  // 两个列表共用同一批次写入路径。同一迁移单的人员只提交一次。
+  async function processOrders(orders,action,versions={}) {
+    const batches=new Map(), singles=[];
+    for (const r of orders) {
+      if (!r.batch) singles.push(r);
+      else {
+        if (!batches.has(r.batch)) batches.set(r.batch,[]);
+        batches.get(r.batch).push(r.id);
+      }
+    }
+    const removing=action==='移出';
+    const snapshot=singles.length && !removing ? review.context() : undefined;
+    let count=0;
+    for (const r of singles) {
+      if (act(r.id,action,{ids:[r.id]},snapshot)) count++;
+    }
+    for (const [id,ids] of batches) {
+      if (await OA.handovers.refreshBatch(id,action,ids,{ids,version:versions[id]})) count+=ids.length;
+    }
+    refresh();
+    return count;
+  }
+  // 只轮询本次原型新推送的待入职单。示例名单、审批办结与原主体移出不由定时器推进。
+  let receiptTimer, syncing=false;
+  function scheduleReceipts() {
+    clearTimeout(receiptTimer);
+    if (syncing || document.hidden || !OA.handovers) return;
+    const rows=employeeOrders();
+    for (const b of O.batches()) if (b.stage==='待准备' || b.stage==='待生效') {
+      for (const m of b.members) if (m.order) rows.push(m.order);
+    }
+    const pending=rows.filter(r=>r.local && r.stage==='待准备' && r.member?.nextReceipt && !r.departure);
+    if (!pending.length) return;
+    const next=Math.min(...pending.map(r=>r.member.nextReceipt));
+    receiptTimer=setTimeout(async()=>{
+      const due=pending.filter(r=>r.member.nextReceipt<=Date.now() &&
+        find(r.id)?.member?.nextReceipt===r.member.nextReceipt);
+      if (!due.length) return scheduleReceipts();
+      syncing=true;
+      try { await processOrders(due,'重新检查'); }
+      finally { syncing=false; scheduleReceipts(); }
+    },Math.max(1000,next-Date.now()));
+  }
   let timer;
   function schedule() {
+    scheduleReceipts();
     clearTimeout(timer);
-    const next = Object.values(read('rows.员工档案', {})).flatMap((p) => p?._transfers || [])
-      .filter(r=>r.stage==='待生效').map(r=>Date.parse(r.at)).sort((a,b)=>a-b)[0];
+    const next = employeeOrders()
+      .filter(r=>r.stage==='待生效' || r.at>now() && resumeReady(r)).map(r=>Date.parse(r.at)).sort((a,b)=>a-b)[0];
     if (next) timer=setTimeout(processDue,Math.min(2147483647,Math.max(300,next-Date.now()+50)));
   }
   function watch(el, fn) {
@@ -692,11 +783,12 @@
     el.onTransferRefresh = fn;
   }
   function refresh() {
+    scheduleReceipts();
     for (const el of document.querySelectorAll('[data-transfer-watch]'))
       if (el.isConnected) el.onTransferRefresh();
   }
-  OA.transfers = { orders, byId, find, applied, pending, unfinished, canCorrect, correctDepartment, preview, inspect, submit, submitMany, newestFirst, act, actions, prompts, required, proofNames, kind, stamp, watch, demo,
-    approvalSummary,exitChecks,exitIssues,exitOpen,submitExit,groupFor,demoGroup,canExit,sameMinute,nextMinute,withdraw,ticket, position, checks, auditSource, departure, activate, sync, record, refresh, prepare, checkReceipts, reason, cross, label, jobList, account, sourceIdentity, targetUid };
+  OA.transfers = { processOrders, scheduleReceipts, orders, byId, find, applied, pending, unfinished, canCorrect, correctDepartment, preview, inspect, submit, submitMany, newestFirst, act, actions, prompts, required, proofNames, kind, stamp, watch, demo,
+    approvalSummary,received,exitFeed,exitChecks,exitIssues,exitOpen,submitExit,groupFor,canExit,sameMinute,nextMinute,withdraw,ticket, position, checks, auditSource, departure, activate, sync, record, refresh, prepare, checkReceipts, reason, cross, label, jobList, account, sourceIdentity, targetUid };
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('rows.员工档案') || e.key?.endsWith('org.processResults')) {
       schedule();

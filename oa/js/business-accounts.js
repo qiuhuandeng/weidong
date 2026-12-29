@@ -59,9 +59,11 @@
     ['市场专员、产品助理、前端工程师、招聘主管','员工'],['美容助理','服务老师','现场咨询助理']
   ].map(([OA岗位,业务角色,微动岗位],i)=>({_id:String(i+1),OA岗位,业务角色,微动岗位,
     ...(微动岗位?{账号类型:typeStore,数据权限:'所属门店'}:OA岗位==='区总'?{数据权限:'所属部门及下级'}:{})}));
-  const templateStore=dataset('业务账号助手',templateRows);
+  const templateKey='业务账号助手';
+  const templateStore=dataset(templateKey,templateRows);
   function templates(){
-    return templateStore.all().map(raw=>{
+    const patches=OA.read('rows.'+templateKey,{});
+    return templateStore.all().flatMap(raw=>{
       const r={...defaults,_id:raw._id,OA岗位:raw.OA岗位,账号类型:raw.账号类型||normal,
         业务角色:raw.业务角色,微动岗位:raw.微动岗位,数据权限:raw.数据权限||defaults.数据权限,
         target:raw.target,状态:raw.状态||defaults.状态};
@@ -74,14 +76,20 @@
       }
       // 旧部门专用模板保留为禁用，避免将局部权限直接授予全国同岗员工。
       if((raw._version||0)<4&&raw.node&&raw.node!=='G001') r.状态='禁用';
-      return r;
+      // 旧多岗位模板按岗独立读写，保留原记录，编辑或删除某一岗不影响其他岗。
+      const jobs=[...new Set(parts(r.OA岗位))];
+      if(jobs.length<=1) return [{...r,OA岗位:jobs[0]||''}];
+      return jobs.flatMap(job=>{
+        const _id='job:'+r._id+':'+job;
+        return patches[_id]===null?[]:[{...r,_id,OA岗位:job,...patches[_id]}];
+      });
     }).sort((a,b)=>Number(b.账号类型===typeStore)-Number(a.账号类型===typeStore));
   }
   function saveTemplate(c,r,v){
+    if(parts(v.OA岗位).length!==1) return O.problem('请选择一个 OA 岗位');
     if(v.状态==='启用'){
-      const overlap=templates().find(x=>x._id!==r?._id&&x.状态==='启用'&&
-        parts(x.OA岗位).some(job=>parts(v.OA岗位).includes(job)));
-      if(overlap) return O.problem('该岗位已有启用的模板，请编辑原模板或先禁用');
+      const overlap=templates().find(x=>x._id!==r?._id&&x.状态==='启用'&&x.OA岗位===v.OA岗位);
+      if(overlap) return O.problem('该岗位已有启用的配置，请编辑原配置或先禁用');
     }
     return c.save(r,{...v,_version:4,更新时间:date(),操作人:people[0]});
   }
@@ -96,16 +104,16 @@
     const a=r||defaults;
     const targets=departments().filter(x=>x.关联状态==='已关联').map(x=>[x.node,x.微动部门]);
     const section=(title,body)=>'<section><h3>'+title+'</h3>'+O.form(body)+'</section>';
-    dialog(r?'编辑账号模板':'新增账号模板',
-      section('适用岗位',fields('!OA岗位:@+岗位',a))+
+    dialog(r?'编辑账号助手':'新增账号助手',
+      section('适用岗位',fields('!OA岗位:@岗位',a))+
       section('开通微动账号',fields('!账号类型:~普通用户|门店用户 关联门店:view',{...a,关联门店:'按员工所在部门自动匹配'})+
         O.select('微动岗位',jobList().map(x=>[x,x]),a.微动岗位)+
         fields('!业务角色:@+业务角色 !数据权限:本人|所属门店|所属部门|所属部门及下级|指定部门',a)+
         O.select('指定部门',targets,a.target))+
-      '<section class="acc-preview"><h3>模板预览</h3><p aria-live="polite"></p></section>',
+      '<section class="acc-preview"><h3>配置预览</h3><p aria-live="polite"></p></section>',
       v=>{
-        const jobs=parts(v.OA岗位),roleNames=parts(v.业务角色);
-        if(!jobs.length||jobs.some(j=>!OA.positions.names().includes(j))) return O.problem('请重新选择有效的 OA 岗位');
+        const roleNames=parts(v.业务角色);
+        if(!OA.positions.names().includes(v.OA岗位)) return O.problem('请重新选择有效的 OA 岗位');
         if(!roleNames.length||roleNames.some(s=>!roleList().includes(s))) return O.problem('请重新选择有效的业务角色');
         const {指定部门,...data}=v;
         return saveTemplate(c,r,{...data,状态:a.状态,target:指定部门||'',微动岗位:v.微动岗位||''});
@@ -127,11 +135,11 @@
           const missing=[!job&&'OA岗位',store&&!e.微动岗位.value&&'微动岗位',!role&&'业务角色',
             scope==='指定部门'&&!e.指定部门.value&&'指定部门'].filter(Boolean);
           if(!job&&!role){
-            preview.textContent='请选择'+missing.join('、')+'。保存模板后，HR 可在「员工档案 → 数字资产」中为匹配的员工开通微动账号。';
+            preview.textContent='请选择'+missing.join('、')+'。保存配置后，HR 可在「员工档案 → 数字资产」中为匹配的员工开通微动账号。';
             return;
           }
           const setup=store?'自动关联员工所在门店'+(e.微动岗位.value?'，微动岗位为「'+e.微动岗位.value+'」':'')+'。':'';
-          const result=(a.状态==='禁用'?'此模板已禁用，以下为启用后的效果。':'')+'在员工档案中点击「开通」后，'+(job||'所选岗位员工')+'将获得微动'+e.账号类型.value+'账号。'+setup+
+          const result=(a.状态==='禁用'?'此配置已禁用，以下为启用后的效果。':'')+'在员工档案中点击「开通」后，'+(job||'所选岗位员工')+'将获得微动'+e.账号类型.value+'账号。'+setup+
             (role?'授予「'+role+'」角色，':'')+'可查看'+range+'的数据。';
           preview.textContent=result+(missing.length?' 请选择'+missing.join('、')+'。':'');
         }
@@ -142,26 +150,26 @@
         refresh();
       }});
   }
-  register('账号模板',{store:'业务账号助手',all:()=>templates(),
+  register('账号助手',{store:templateKey,all:()=>templates(),
     filters:'OA岗位:岗位 账号类型:普通用户|门店用户:全部 状态:启用|禁用:全部',
     cols:'序号 OA岗位 账号类型 微动岗位 业务角色 数据权限 状态',
-    hint:'<p class="note">在「员工档案 → 数字资产」点击「开通」时，按 OA 岗位匹配模板。</p>',
+    hint:'<p class="note">在「员工档案 → 数字资产」点击「开通」时，按 OA 岗位匹配账号配置。</p>',
     tools:'新增',switches:'状态',ops:'编辑 删除',
     cell:(r,k)=>k==='数据权限'&&r.target?esc(departments().find(x=>x.node===r.target)?.微动部门||'未关联'):undefined,
     actions:{新增:editTemplate,编辑:editTemplate,
       切换:(r,c)=>{
         const next=r.状态==='启用'?'禁用':'启用';
-        confirm(next+'账号模板',next+'「'+r.OA岗位+'」的模板？变更对全集团同岗员工生效，保留现有账号并重新匹配权限。',
+        confirm(next+'账号助手',next+'「'+r.OA岗位+'」的配置？变更对全集团同岗员工生效，保留现有账号并重新匹配权限。',
           ()=>saveTemplate(c,r,{...r,状态:next}),next);
       },
-      删除:(r,c)=>confirm('删除账号模板','删除「'+r.OA岗位+'」的模板？现有账号保留，权限将重新匹配。',()=>c.save(r,null),'删除')
+      删除:(r,c)=>confirm('删除账号助手','删除「'+r.OA岗位+'」的配置？现有账号保留，权限将重新匹配。',()=>c.save(r,null),'删除')
     }
   });
 
   // 账号只跟 OA 编号绑定。门店和权限从生效任职实时解析，旧主体的成员移出不处理账号。
   function grant(p,db=O.snapshot()){
-    const matches=templates().filter(r=>r.状态==='启用'&&parts(r.OA岗位).includes(p.岗位));
-    if(matches.length!==1) return {error:matches.length?'该岗位有多个启用模板，请在「账号模板」中检查。':'当前岗位没有适用的账号模板。'};
+    const matches=templates().filter(r=>r.状态==='启用'&&r.OA岗位===p.岗位);
+    if(matches.length!==1) return {error:matches.length?'该岗位有多条启用的配置，请在「账号助手」中检查。':'当前岗位暂无适用配置，请在「账号助手」中设置。'};
     const template=matches[0],store=template.账号类型===typeStore;
     const links=departments(db).filter(x=>x.关联状态==='已关联');
     const find=id=>links.find(x=>x.node===id);
@@ -169,7 +177,7 @@
     if(!dest) return {error:'请先在「部门关联」中关联'+p.部门+'对应的微动'+(store?'门店':'部门')+'。'};
     const available=roleList();
     const roleNames=parts(template.业务角色).filter(name=>available.includes(name));
-    if(!roleNames.length || store&&!jobList().includes(template.微动岗位)) return {error:'业务角色或岗位已失效，请更新账号模板。'};
+    if(!roleNames.length || store&&!jobList().includes(template.微动岗位)) return {error:'业务角色或岗位已失效，请在「账号助手」中更新配置。'};
     const scope=template.数据权限;
     const target=scope==='指定部门'?find(template.target):scope==='所属门店'?dest:find(p._node);
     if(scope!=='本人'&&!target) return {error:'数据权限对应的部门未关联，请先检查「部门关联」。'};
@@ -177,7 +185,7 @@
       账号类型:template.账号类型,微动部门:dest.微动部门,
       ...(store?{微动岗位:template.微动岗位}:{}),
       业务角色:roleNames.join('、'),数据权限:scope==='本人'?'本人':target.微动部门+(scope==='所属部门及下级'?'及下级':''),
-      匹配模板:template.OA岗位
+      匹配岗位:template.OA岗位
     }};
   }
   const crm=a=>['微动','微动 CRM','微动CRM','微动老师岗位'].includes(a.业务系统名称);
@@ -192,10 +200,18 @@
     return {OA编号:p.OA编号,业务系统名称:'微动 CRM',业务系统账号:'WD-'+p.OA编号,状态:state,创建时间:day,操作人:people[0]};
   }
   const linked=p=>O.accountRows().filter(a=>a._staff===p.OA编号);
+  const bindingConflict=(p,bound)=>bound.length>1||bound.some(a=>a.OA编号&&a.OA编号!==p.OA编号);
+  // 列表只读账号状态，进入数字资产或确认开通时再匹配当前任职权限。
+  function crmStatus(p){
+    const bound=accounts(p).filter(crm);
+    if(!bound.length) return '未开通';
+    if(bindingConflict(p,bound)) return '关联异常';
+    return bound[0].状态==='启用'?'已启用':'已禁用';
+  }
   function context(p){
     const oa=linked(p),list=accounts(p), bound=list.filter(crm);
     const status=!p._active?(p.状态==='待入职'?'待入职':'禁用'):!oa.length?'未关联':oa.length!==1?'关联异常':oa[0].状态;
-    const conflict=bound.length>1||bound.some(a=>a.OA编号&&a.OA编号!==p.OA编号);
+    const conflict=bindingConflict(p,bound);
     const access=conflict?{error:'微动账号关联冲突，请核对原账号，系统不会解绑或覆盖。'}:grant(p);
     const error=status==='未关联'?'请先在「系统 → 账号管理」中添加账号并关联该员工。':
       status!=='启用'?'OA 账号'+status+'，无法访问微动 CRM。':access.error;
@@ -265,5 +281,5 @@
     for(const a of linked(p)) if(a.状态==='启用') updates.push(['账号管理',a._id,{状态:'禁用',_left:true}]);
     return {_accounts:accounts(p).map(x=>crm(x)?{...x,状态:'禁用'}:x)};
   }
-  OA.businessAccounts={assets,operate,hire,departure,context};
+  OA.businessAccounts={assets,operate,hire,departure,context,crmStatus};
 })();
