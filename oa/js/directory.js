@@ -80,7 +80,7 @@
     return [...rows.values()].sort((a,b)=>a.sort-b.sort || a.id.localeCompare(b.id));
   }
   function bindingTrees(db,co,node,remote=companyTree(db,co)) {
-    const local=O.nodes(db).filter(x=>inScope(db,x,node)).map(x=>({...x,parent:x.id===node?'':O.syncParent(x)}));
+    const local=O.nodes(db).filter(x=>O.inBranch(db,x,node)).map(x=>({...x,parent:x.id===node?'':O.syncParent(x)}));
     return {db,co,node,local,remote};
   }
   function compareBinding(db,co,node,choice,includeDisabled=false) {
@@ -95,7 +95,7 @@
     const resume=!current && paused.length>0 && paused.length===previous.ids.length &&
       paused.some(r=>r.node===node);
     if (resume) choice=previous.choice;
-    const local=O.nodes(db).filter(x=>(includeDisabled || x.enabled) && inScope(db,x,node)).map(x=>({
+    const local=O.nodes(db).filter(x=>(includeDisabled || x.enabled) && O.inBranch(db,x,node)).map(x=>({
       id:x.id,name:x.name,parent:x.id===node?'':O.syncParent(x),sort:x.sort || 0,code:x.code,...(!x.enabled?{enabled:false}:{}),
     })).sort((a,b)=>O.path(db,db.nodes[a.id]).length-O.path(db,db.nodes[b.id]).length);
     const foreign=new Map(), byNode=new Map();
@@ -155,7 +155,7 @@
     const anchor=own?.id || nextId(s,co);
     const reserved=new Set(remote.filter(r=>r.scope && !localIds.has(r.scope)).map(r=>r.id));
     const available=remote.filter(r=>!reserved.has(r.id) && r.id!=='1' && r.id!==anchor &&
-      (!own || r.scope===node));
+      (!r.scope || r.scope===node));
     const existing=new Map(available.filter(r=>r.node).map(r=>[r.node,r.id]));
     const row=(id,deptId,parentId,name,sort,kind,ref='')=>link.rows.push({
       node:id,co,corpId,scope:node,deptId,parentId,name,sort:sort || 0,kind,
@@ -186,24 +186,8 @@
         patches.push(['nodes',id,patch]);
         row(id,r.id,ids.has(r.parent)?r.parent:anchor,r.name,r.sort,old?'更新 OA 组织':'新增 OA 组织');
       }
-      // 有人员、负责人、门店档案或计划引用的旧组织留在 OA，不反推到钉钉。
-      const keep=new Set();
-      const protect=id=>{
-        for (const x of O.path(db,db.nodes[id],true).reverse()) {
-          if (used.has(x.id) || !localIds.has(x.id)) break;
-          keep.add(x.id);
-        }
-      };
-      for (const p of O.staff(db)) protect(p._node);
-      for (const m of Object.values(db.manager)) protect(m.node);
-      for (const b of O.batches()) if (!b.event && b.stage!=='已撤销') {
-        protect(b.store);protect(b.target);
-      }
-      for (const x of local) if (O.linkedStore(x.id) || !x.enabled) protect(x.id);
-      for (const x of local) if (!used.has(x.id)) {
-        if (!keep.has(x.id)) patches.push(['nodes',x.id,null]);
-        else if (x.enabled) link.held.push(x);
-      }
+      // 未映射的 OA 组织可能承接独立绑定的下级、账号或招聘数据，保留原节点。
+      for (const x of local) if (!used.has(x.id) && x.enabled) link.held.push(x);
     }
     return {type:'绑定组织',node,link,reason:'绑定钉钉主体「'+O.shortName(db,co)+'」 · '+direction,patches};
   }
@@ -263,26 +247,19 @@
   }
   // 配置同步范围只写映射和组织事件，不创建调整批次，也不接替员工调动计划。
   function branchStaff(db,node) {
-    return O.staff(db).filter(p=>p._active && O.within(db,db.nodes[p._node],node));
+    return O.staff(db).filter(p=>p._active && O.inBranch(db,db.nodes[p._node],node));
   }
-  // 原型允许重复选择。重叠的映射随本次确认一起替换，仍保持每条路径只有一个绑定点。
-  function replacedBindings(db,node) {
-    const n=db.nodes[node];
-    const {parent,below}=O.binding(db,n);
-    return parent?[parent]:n.通讯录?[n]:below;
+  function awaitingPush(db,node,co) {
+    return branchStaff(db,node).filter(p=>p._workCo===co && !(p._dingHire?.co===co && p._dingHire.sent) &&
+      !OA.records.memberships(p).some(x=>x.co===co && x.from<=db.at && (!x.to || x.to>db.at) && x.uid && x.uid!=='待加入'));
   }
-  const bindingVersion=()=>version(O.snapshot(),load());
-  function configure(co,node,expected,change,done) {
-    const db=O.snapshot(), n=db.nodes[node], previous=load(), s=structuredClone(previous);
-    if (!n || version(db,previous)!==expected ||
-      (change ? !n.enabled || !db.corp[co]?.enabled || change.node!==node || change.link.co!==co : n.通讯录!==co))
-      return O.problem('组织或同步范围已变化，请重新打开核对');
-    if (change && ![IN,OUT].includes(change.link.direction)) return O.problem('请选择同步方向');
+  function configure(co,node,change,done) {
+    const db=O.snapshot(), n=db.nodes[node], s=load();
     const type=change?change.type:'解除绑定', at=O.now();
-    const released=change?replacedBindings(db,node):[n];
-    const patches=released.map(r=>['nodes',r.id,{通讯录:'',dingDept:''}]);
-    for (const old of released) {
-      const source=old.通讯录, inScope=x=>x.co===source && x.scope===old.id;
+    const patches=[];
+    if (n.通讯录) {
+      if (!change) patches.push(['nodes',node,{通讯录:'',dingDept:''}]);
+      const source=n.通讯录, inScope=x=>x.co===source && x.scope===node;
       const paused=s.rows.filter(x=>x.active && inScope(x));
       for (const x of paused) {
         x.active=false;
@@ -290,36 +267,33 @@
       }
       // 旧分支未回写的消息随历史保存，不能在新映射上继续执行。
       const pending=s.inbox.filter(inScope);
-      (s.paused ||= []).push({co:source,node:old.id,at,pending,choice:target(old),ids:paused.map(x=>x.deptId)});
+      (s.paused ||= []).push({co:source,node,at,pending,choice:target(n),ids:paused.map(x=>x.deptId)});
       s.inbox=s.inbox.filter(x=>!inScope(x));
-      if (!change || source!==co || old.id!==node) log(s,source,BOTH,'解除绑定',[{scope:old.id,node:old.id,name:old.name,deptId:lookup(old.id,previous)?.deptId,
+      if (!change || source!==co) log(s,source,BOTH,'解除绑定',[{scope:node,node,name:n.name,deptId:paused.find(x=>x.node===node)?.deptId,
         kind:'解除绑定',action:'停止同步',result:'成功',reason:'保留两端部门、成员及历史数据'}]);
     }
     if (change) {
       patches.push(...change.patches);
       // 仅接替本次映射的旧回执，其他分支（含已解绑分支）保持原样。
       const mapped=new Set(change.link.rows.map(r=>r.deptId));
-      const replaced=new Set(released.filter(old=>inScope(db,old,node)).map(old=>old.id));
-      replaced.add(node);
-      for (const prior of s.paused || []) if (prior.co===co && replaced.has(prior.node)) prior.superseded=true;
+      for (const prior of s.paused || []) if (prior.co===co && prior.node===node) prior.superseded=true;
       // 只移除已被本次同步接收的旧消息。
       for (const prior of s.paused || []) if (prior.co===co && !prior.superseded)
         prior.pending=prior.pending.filter(r=>!mapped.has(r.deptId));
       activateBinding(s,{change});
     }
-    // 绑定只变更部门同步范围。即使更换主体也不生成调动、离职或新任职。
-    const affected=O.binding(db,n).parent?.id || node;
-    for (const p of O.staff(db).filter(p=>p._active && inScope(db,db.nodes[p._node],affected))) {
-      const mapped=change && inScope(db,db.nodes[p._node],node)?co:'';
+    // 切换同步范围不改变员工任职，员工换主体由调动或迁移演示。
+    const mapped=change?co:O.binding(db,n).parent?.通讯录 || '';
+    for (const p of branchStaff(db,node)) {
       if (p._workCo && p._workCo!==mapped)
         patches.push(['retained',p._id,{co:p._workCo,node:p._node,hire:p.入职时间,mapped,at}]);
       else if (db.retained[p._id]) patches.push(['retained',p._id,null]);
     }
-    const item={type,node,label:n.name,at,origin:'OA 主体管理',reason:change?.reason || type,patches};
-    if (!write(key,s)) return false;
-    if (O.commit(item,done)) return true;
-    if (!write(key,previous)) O.problem('恢复目录失败，请检查本地存储');
-    return false;
+    O.previewBinding({type,node,label:n.name,at,origin:'OA 主体管理',reason:change?.reason || type,patches});
+    previewDirectory(s);
+    done();
+    OA.toast(change?'已绑定':'已解绑');
+    return true;
   }
   function checkBinding(db) {
     for (const c of Object.values(db.corp)) {
@@ -334,8 +308,19 @@
     }
   }
   // rows 保存上次成功映射，inbox 表示钉钉相对该版本的变化。检查差异不写任一端。
+  // 绑定与迁移演示只在内存中展示目标映射，刷新时和模拟任职一起还原。
+  let projected;
+  function previewDirectory(directory=load()) {
+    projected=directory;
+    sync(true);
+  }
+  function saveDirectory(data) {
+    if (!projected) return write(key,data);
+    projected=structuredClone(data);
+    return true;
+  }
   function load() {
-    const s = read(key,{rows:[],inbox:[],logs:[]});
+    const s = projected?structuredClone(projected):read(key,{rows:[],inbox:[],logs:[]});
     s.failures ||= {};
     return s;
   }
@@ -376,7 +361,7 @@
         } else {
           const conflict = msg.base && msg.base !== signature(db,n);
           const moving = msg.parent !== n.parent && n.id !== scope;
-          const affected = moving ? O.staff(db).filter((p) => p._active && O.within(db,db.nodes[p._node],n.id)).length : 0;
+          const affected = moving ? branchStaff(db,n.id).length : 0;
           // 涉及在岗人员的上级变动必须显式选择同步方向，不能由事件订阅直接覆盖。
           add(co,n.id,conflict ? '双方修改' : moving ? '上级变更' : '钉钉修改',
             conflict || affected ? 'conflict' : 'in',n,r,msg,affected ? '涉及 ' + affected + ' 名正式员工，请核对上级' : '');
@@ -530,7 +515,7 @@
       const detail = {id:d.id,node:d.node,scope:d.scope,name:d.name,parent:d.parent,kind:d.kind,local:d.local,
         remote:d.remote,deptId:d.deptId,result:'暂不处理',reason:d.reason || '等待人工核对',action:'暂不处理'};
       if (permitted) {
-        const db = trigger==='自动'?O.directorySnapshot():O.snapshot();
+        const db = O.snapshot();
         const error = deliver(db,s,d,mode,detail);
         detail.action = mode === 'in' ? IN : OUT;
         detail.result = error ? '失败' : '成功';
@@ -560,7 +545,7 @@
     return {success,failed,skipped,applied};
   }
   function persist(s,previous) {
-    if (write(key,s)) return true;
+    if (saveDirectory(s)) return true;
     // 收件和 OA 回写必须一起成功。模拟存储容量不足时保留原事件和待办。
     if (previous && !write('org.events',previous)) O.problem('本地恢复失败，请核对操作日志');
     return false;
@@ -647,7 +632,7 @@
       s.inbox.push(msg);
     s.seen ||= {};
     s.seen[co] = [...(s.seen[co] || []).slice(-199),eventId];
-    if (!write(key,s) || !sync()) return false;
+    if (!saveDirectory(s) || !sync()) return false;
     OA.transfers?.refresh();
     return true;
   }
@@ -707,9 +692,9 @@
   }
   // 撤回旧预建部门与建立新部门共用同一份目录副本，任何一步失败都不写入。
   function changeBatch(changes) {
-    const s=load(), undo=()=>write(key,original), original=structuredClone(s);
+    const s=load(), undo=()=>saveDirectory(original), original=structuredClone(s);
     for (const b of changes) if (!updateDirectory(s,b)) return false;
-    return write(key,s) && {undo};
+    return saveDirectory(s) && {undo};
   }
   function updateDirectory(s,b) {
     const list=b.departments;
@@ -797,8 +782,8 @@
     }
     return true;
   }
-  function sync() {
-    const db = O.directorySnapshot(), s = load(), serialized = JSON.stringify(s), initial = !s.schema;
+  function sync(migration=false) {
+    const db = O.snapshot(), s = load(), serialized = JSON.stringify(s), initial = !s.schema;
     if (initial) migrate(s);
     // 仅在钉钉的演示部门仍在模拟目录和原绑定单中。解绑后停止旧分支的拉取，避免重绑时重复占用。
     s.inbox=s.inbox.filter(m=>{
@@ -811,6 +796,10 @@
       const n = db.nodes[r.node], choice = n?.通讯录 && target(n) !== 'auto' ? target(n) : '';
       if (n?.enabled && O.corp(db,n) === r.co && (r.fixed ? r.deptId : '') === choice) continue;
       r.active = false;
+      if (migration) {
+        r.previousMessages=s.inbox.filter(x=>match(x,r));
+        s.inbox=s.inbox.filter(x=>!match(x,r));
+      }
       delete s.failures[itemKey(r.co,r.node)];
       log(s,r.co,OUT,'自动',[{name:r.name,node:r.node,scope:r.scope,deptId:r.deptId,kind:'暂停映射',
         action:'保留钉钉部门',result:'成功',reason:'已保留历史映射'}]);
@@ -818,12 +807,12 @@
     const list = differences(db,s).filter((d) => {
       if (s.failures[d.id]?.stamp === fingerprint(d) || d.msg?.missed) return false;
       if (d.flow==='out' && s.held?.[d.id]===signature(db,db.nodes[d.node])) return false;
-      return d.flow === 'out' || d.flow === 'in' && enabled(db.corp[d.co],'事件订阅');
+      return d.flow === 'out' || !migration && d.flow === 'in' && enabled(db.corp[d.co],'事件订阅');
     });
     const before = list.some((x) => x.flow === 'in') ? read('org.events',[]) : null;
     if (list.length) run(s,list,BOTH,'自动');
     if (initial) examples(s,db);
     return serialized === JSON.stringify(s) || persist(s,before);
   }
-  OA.deptSync = {bindingTrees,companyTree,compareBinding,prepareBinding,bindingSummary,branchStaff,replacedBindings,bindingVersion,configure,departmentPlan,changeBatch,BOTH,OUT,IN,lookup,state,load,sync,receive,overview,plan,apply,targets,target,departmentName,checkBinding};
+  OA.deptSync = {previewDirectory,bindingTrees,companyTree,compareBinding,prepareBinding,bindingSummary,branchStaff,awaitingPush,configure,departmentPlan,changeBatch,BOTH,OUT,IN,lookup,state,load,sync,receive,overview,plan,apply,targets,target,departmentName,checkBinding};
 })();

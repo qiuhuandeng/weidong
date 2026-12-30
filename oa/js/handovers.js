@@ -35,16 +35,17 @@
     if (!root) return {error:'该组织已不存在，请重新核对'};
     // 只限制 OA 发起的组织调整，部门回传和历史映射单仍按各自的同步规则核对。
     const blocked=adjustmentBlock(root);
-    if (!change.ding && !change.link && blocked) return {error:blocked};
+    if (!change.rebind && !change.ding && !change.link && blocked) return {error:blocked};
     // 演示允许重复发起，按当前组织和任职生成独立计划。
     const timeline = [...O.events(),{...change,bindingRule:1}].sort((a,b) => a.at.localeCompare(b.at));
     const local = !change.link && !change.ding;
     const invalid = !local && O.checkPlan(timeline,at,true);
     if (invalid) return {error:invalid};
     const next = O.snapshot(at,timeline), dest = next.nodes[node];
-    if (local && (!db.nodes[dest.parent] || O.within(db,db.nodes[dest.parent],node)))
+    if (local && !change.rebind && (!db.nodes[dest.parent] || O.within(db,db.nodes[dest.parent],node)))
       return {error:'上级不能是当前组织或其下级'};
-    const scope = O.nodes(db).filter((n) => O.within(db,n,node)).map((n) => n.id);
+    const scope = O.nodes(db).filter(n=>change.rebind ? O.inBranch(db,n,node) :
+      O.within(db,n,node) && (!local || O.inBranch(db,n,node))).map(n=>n.id);
     const inside = (id) => scope.includes(id);
     const members = [], issues = [], ids = new Map(), staff = O.staff(db);
     const visitors = O.visits(db).filter((v) => inside(v.node) && !inside(staff.find((p) => p._id===v.person)?._node));
@@ -91,10 +92,11 @@
         to.period = R.periodId(p,at);
         const member=T.account(p,from,to,at,local);
         if (member.mode==='身份冲突') m.issue='目标企业成员已关联其他档案';
-        const checks = T.checks(p._id,at,from,to,snapshot ||= OA.transferReview.context(),local);
-        if (!local && checks.closed) m.issue = '生效薪期已封账';
+        const review=change.rebind ? T.bindingExample(to) :
+          {checks:T.checks(p._id,at,from,to,snapshot ||= OA.transferReview.context(),local)};
+        if (!local && review.checks.closed) m.issue = '生效薪期已封账';
         m.mode = member.mode;
-        m.input = {local,person:m.person,at,name:m.name,number:m.number,hire:m.hire,from,to,member,checks,reason:b.why};
+        m.input = {local,person:m.person,at,name:m.name,number:m.number,hire:m.hire,from,to,member,...review,reason:b.why};
       }
       if (m.issue) issues.push(m.name + ' · ' + m.issue);
     }
@@ -231,7 +233,8 @@
     b.at=at;
     b.event={...fresh.change,at,relocations:fresh.relocations,id:b.id,type:'组织调整',
       eventOrder:O.nextEventOrder(at),created:now(),audit:audit(b,auto)};
-    log(b,'调整生效',(b.from.path || b.from.name)+' → '+(b.to.path || b.to.name),b.event.audit);
+    if (b.change?.rebind) log(b,'换绑生效',b.from.corp+' → '+b.to.corp,b.event.audit);
+    else log(b,'调整生效',(b.from.path || b.from.name)+' → '+(b.to.path || b.to.name),b.event.audit);
   }
   // 旧版 OA 迁移单曾等待整批生效。只接续未执行的人员迁移，保留目录绑定和钉钉回传各自的规则。
   function individualPlan(b) {
@@ -269,7 +272,7 @@
     }
     if (!b.event && orders.length && orders.every(r=>T.applied(r) && T.received(r) && r.departure)) {
       const at=orders.map(r=>r.departure.at).sort().at(-1);
-      if (!b.sample) {
+      if (!b.sample && !b.change?.rebind) {
         const db=O.snapshot(at);
         if (!db.nodes[b.store] || !db.nodes[b.target] || O.within(db,db.nodes[b.target],b.store)) {
           b.stage='待复核';
@@ -288,7 +291,7 @@
     const current = b.local ? {b} : plan({...structural(b),at},b.id);
     const fresh = current.b;
     const db=b.local && O.snapshot(at);
-    const changed = b.local ? (!db.nodes[b.target] || O.within(db,db.nodes[b.target],b.store)) && '请选择有效上级组织' :
+    const changed = b.local ? !b.change?.rebind && (!db.nodes[b.target] || O.within(db,db.nodes[b.target],b.store)) && '请选择有效上级组织' :
       current.error || fresh.issues[0] ||
       (JSON.stringify(fresh.departments)!==JSON.stringify(b.departments || []) && '原部门或新部门映射已变化，请核对后重新调整') ||
       (b.signature !== fresh.signature && (at === b.at || !sameRoster(b,fresh)));
@@ -399,7 +402,7 @@
     if (!b.sample && removing && (request?.version!==b.version || !selected?.length ||
       selected.some(key=>!b.members.some(m=>m.order?.id===key)))) return problem('移出范围已变化，请重新检查名单');
     if (individualPlan(b) && !b.moveAfterExit) useIndividualPlan(b);
-    const snapshot=b.sample?null:removing?T.exitFeed():OA.transferReview.context();
+    const snapshot=b.sample || b.change?.rebind?null:removing?T.exitFeed():OA.transferReview.context();
     let count=0;
     for (const m of b.members) {
       const r=m.order;

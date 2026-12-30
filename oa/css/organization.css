@@ -81,7 +81,8 @@
 .org-line button:hover svg {
   color: var(--blue);
 }
-.org-line > .org-tag {
+.org-line > .org-tag,
+.org-line > [data-org='node'] + small.muted {
   flex: none;
   margin-left: 8px;
 }

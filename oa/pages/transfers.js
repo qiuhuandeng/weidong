@@ -67,11 +67,12 @@
         draw();
       }});
   }
-  function startMany(people,done) {
+  function startMany(people,done,source,showProgress) {
     const initial=O.now(), db=O.snapshot(initial);
     let immediate=true, affected=[];
     const gradeChoices=new Map();
-    dialog('批量员工调动','<h3>调动员工 · '+people.length+' 人</h3><div class="move-grid">'+
+    dialog(source?'迁移员工':'批量员工调动','<div class="tools employee-query"><h3>'+esc(source?.name || '调动员工')+' · '+people.length+' 人</h3>'+
+      (showProgress?button('查看迁移进度','link','data-progress'):'')+'</div><div class="move-grid">'+
       table('姓名 OA编号 当前部门 当前岗位 钉钉主体 目标级别 目标岗位标准 推送校验',people,(p,k)=>
         k==='目标级别'?'<select data-target-grade aria-label="'+esc(p.姓名+'目标级别')+'"></select>':
         k==='推送校验'?'<span data-preview></span>':k==='目标岗位标准'?'<span data-rate></span>':esc(
@@ -83,18 +84,21 @@
         const at=immediate?O.now():v.生效时间, plans=[];
         for (const p of affected) {
           const job=v.目标岗位 || p.岗位;
-          const {order,error}=T.inspect({person:p._id,node:v.目标部门,job,grade:gradeChoices.get(p._id),at,reason:v.调动原因});
+          const {order,error}=T.inspect({person:p._id,node:v.目标部门,job,grade:gradeChoices.get(p._id),at,reason:v.调动原因,bindingDemo:!!source});
           if (error) return O.problem(p.姓名+' · '+error);
           plans.push(order);
         }
         if (!await OA.transferChecks.confirmPlan(plans,f)) return false;
-        if (!T.submitMany(plans)) return false;
-        done();
+        const submitted=T.submitMany(plans);
+        if (!submitted) return false;
+        done(submitted);
         const sent=plans.filter(x=>T.cross(x) && !x.member.uid).length;
         toast(sent?'已推送 '+sent+' 人至新主体待入职':'已提交 '+plans.length+' 人的调动计划');
       },{width:1120,ok:'提交调动计划',init(f){
         const el=f.elements, jobs=el.目标岗位, preview=$('[data-draft]',f);
-        const reload=OA.orgTree.parentPicker(f,db,'',render);
+        if (source) el.调动原因.value='解除部门绑定前迁移员工';
+        if (showProgress) $('[data-progress]',f).onclick=showProgress;
+        const reload=OA.orgTree.parentPicker(f,db,source?.id || '',render);
         function summarize(){
           const view=O.snapshot(el.生效时间.value || O.now()), node=el.目标部门.value;
           const co=O.corp(view,view.nodes[node]);
@@ -125,7 +129,7 @@
               group.error?'考勤组异常':push?'待推送':cross.includes(p)?'复用成员':'同主体';
           });
           submit.textContent=hires?'推送入职': '确认调动';
-          preview.innerHTML=node?info({目标钉钉主体:co?O.shortName(view,co):'沿用原主体',
+          preview.innerHTML=node?info({目标钉钉主体:co?O.shortName(view,co):'未绑定，暂沿用原主体',
             目标考勤组:group.error || group.name,跨主体人数:cross.length+' 人',待推送:hires+' 人'})+
             (affected.length===people.length?'':note('部门、岗位、级别及主体未变，本次跳过 '+people.filter(p=>!affected.includes(p)).map(p=>p.姓名).join('、'))):'';
         }
@@ -261,6 +265,10 @@
           }
           if (draft) {
             result.insertAdjacentHTML('afterbegin',note('岗位标准　'+OA.positions.describe(standard)+'　　调动后保留个人定薪'));
+          }
+          if (sel.value && !O.corp(db,db.nodes[sel.value])) {
+            el.目标钉钉主体.value='未绑定';
+            result.insertAdjacentHTML('afterbegin',note('目标部门未绑定钉钉主体，演示时暂沿用原主体。'));
           }
           if (error) result.insertAdjacentHTML('afterbegin','<p class="note danger">'+esc(error)+'</p>');
         }
@@ -466,5 +474,5 @@
       },
     };
   }
-  OA.transferUI={confirmExit,locked,sides,start,correct,detail,returnTo,listConfig,progress};
+  OA.transferUI={confirmExit,locked,sides,start,startMany,correct,detail,returnTo,listConfig,progress};
 })();

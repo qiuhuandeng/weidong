@@ -70,6 +70,11 @@
       store: O.storeOf(db,n)?.name || '—',
     };
   }
+  // 主体管理的两条演示路径使用已办结的审批示例，入职、入组和移出仍按步骤展示。
+  function bindingExample(to) {
+    return {demo:true,group:groupFor(to),checks:{approvalAccess:true,cardAccess:true,available:true,
+      grants:[],faults:[],cards:[],slips:[],tasks:[],waiting:[],manages:[]}};
+  }
   function checks(person, at, from, to, snapshot=review.context(),local=false) {
     const day=at.slice(0,10), db=O.snapshot(at), p=byId(person);
     const manages = Object.values(db.manager).filter((m) => m.person === person && O.active(m,day))
@@ -136,7 +141,8 @@
       return { conflict: true, sample:member.mode==='身份冲突', error: '目标企业成员与另一份档案关联，已停止调动。请由员工关系核验OA编号及企业用户 ID' };
     const order = {
       person, at, name: p.姓名, number: p.OA编号, reason: input.reason, origin: input.origin || '',
-      local, from, to, member, checks: checks(person, at, from, to,undefined,local), hire: p.入职时间,
+      local, from, to, member, hire: p.入职时间,
+      ...(input.bindingDemo && local ? bindingExample(to) : {checks:checks(person,at,from,to,undefined,local)}),
     };
     const groupError=!local && to.co===from.co && to.node!==from.node && groupFor(to).error;
     if (groupError) return {error:groupError};
@@ -788,7 +794,7 @@
       if (el.isConnected) el.onTransferRefresh();
   }
   OA.transfers = { processOrders, scheduleReceipts, orders, byId, find, applied, pending, unfinished, canCorrect, correctDepartment, preview, inspect, submit, submitMany, newestFirst, act, actions, prompts, required, proofNames, kind, stamp, watch, demo,
-    approvalSummary,received,exitFeed,exitChecks,exitIssues,exitOpen,submitExit,groupFor,canExit,sameMinute,nextMinute,withdraw,ticket, position, checks, auditSource, departure, activate, sync, record, refresh, prepare, checkReceipts, reason, cross, label, jobList, account, sourceIdentity, targetUid };
+    approvalSummary,received,exitFeed,exitChecks,exitIssues,exitOpen,submitExit,groupFor,bindingExample,canExit,sameMinute,nextMinute,withdraw,ticket, position, checks, auditSource, departure, activate, sync, record, refresh, prepare, checkReceipts, reason, cross, label, jobList, account, sourceIdentity, targetUid };
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('rows.员工档案') || e.key?.endsWith('org.processResults')) {
       schedule();

@@ -139,7 +139,7 @@
     let node, previousDay=day.value;
     const matchSalary=bindSalaryForm(f,templates,()=>node?.id);
     function update() {
-      const db=org.snapshot((day.value || date())+'T00:00');
+      const db=org.hireSnapshot(day.value);
       node=db.nodes[f.elements.任职组织 ? orgField.value : org.initialId(orgField.value,org.snapshot())];
       const co=node?.enabled && org.corp(db,node), company=db.corp[co];
       if(!start.value || start.value===previousDay || start.value<day.value) start.value=day.value;
@@ -302,19 +302,9 @@
     patch._salary=[item];
     return true;
   }
-  function pushIssue(company){
-    if (!company?.enabled || !company.corpId) return '待推送，请检查部门绑定的钉钉主体。';
-    if (!org.migrationRules(company).preentry) return '待推送，请补充智能人事待入职授权。';
-    return '';
-  }
-  // 待入职回执只标识本次推送，员工同意加入前没有企业用户 ID。
+  const pushIssue=org.pushIssue;
   function hirePush(db,node,v){
-    const co=org.corp(db,node), company=db.corp[co], error=pushIssue(company);
-    return {钉钉ID:'',岗位级别:v.岗位职级 || '',_dingHire:{
-      id:org.id(),co,corpId:company?.corpId,钉钉主体:company?.name,部门:node.name,
-      岗位:v.岗位,岗位职级:v.岗位职级||'不分级',入职时间:v.入职时间,
-      error,sent:error?'':org.now()
-    }};
+    return {钉钉ID:'',岗位级别:v.岗位职级 || '',_dingHire:org.hireRequest(db,node,v)};
   }
   function rejoin(person, save) {
     const db = org.snapshot(), templates=salaryTemplates();
@@ -332,7 +322,7 @@
         const latest = org.staff().find((x) => x._id === person._id);
         if (!latest || latest.状态 !== '离职' || latest.离职时间 !== person.离职时间)
           return org.problem('原任职已变化，请重新打开档案核对');
-        const hireDb=org.snapshot(v.入职时间+'T00:00'), node=hireDb.nodes[v.任职组织];
+        const hireDb=org.hireSnapshot(v.入职时间), node=hireDb.nodes[v.任职组织];
         if (!node?.enabled) return org.problem('入职时该组织尚未启用');
         const candidate = linkedCandidate(person);
         const updates = candidate ? [['人才库',candidate._id,hireResult(candidate,person._id,v)]] : [];
@@ -1200,7 +1190,7 @@
       '确认入职',
       '<div class="form double">'+fields((r.姓名?'姓名:text':'!姓名')+' '+(r.手机号?'手机号:tel':'!手机号:tel')+
         ' !入职日期:date !计划转正日期:date !部门:@部门',
-        {...r,入职日期:today,计划转正日期:r.计划转正日期||plannedRegularDate(today)})+hireCompany+
+        {...r,部门:OA.recruitment.department(org.snapshot(),r._hireNode,r.部门),入职日期:today,计划转正日期:r.计划转正日期||plannedRegularDate(today)})+hireCompany+
       '<div class="full hire-match" data-match aria-live="polite" hidden></div></div>'+salaryForm({hiring:true,job:r.岗位||''}),
       (v, f, d) => {
         v.姓名??=r.姓名;
@@ -1229,7 +1219,7 @@
         if (v.计划转正日期 < v.入职时间) return org.problem('计划转正日期不能早于入职日期');
         v._home = org.initialId(v.部门, org.snapshot());
         if (!v._home) return org.problem('部门未匹配或存在重名，请重新选择带编码的部门');
-        const hireDb = org.snapshot(v.入职时间 + 'T00:00'), node = hireDb.nodes[v._home];
+        const hireDb = org.hireSnapshot(v.入职时间), node = hireDb.nodes[v._home];
         if (!node?.enabled) return org.problem('入职时该组织尚未启用，请核对部门和入职日期');
         v.部门 = node.name;
         const key = existing?._id || 'nnew' + r._id;

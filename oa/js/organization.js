@@ -209,7 +209,9 @@
       if (rows[id]===null) continue;
       const current=structuredClone(patch);
       // 再次入职或收到新的回执后，旧的模拟回传不能覆盖当前身份。
-      if (current._dingHire && (rows[id]?._dingHire?.id!==current._dingHire.id || rows[id]?.钉钉ID)) {
+      const request=current._dingHire;
+      const original=request?.batchPush?request.previousId:request?.id;
+      if (request && (rows[id]?._dingHire?.id!==original || rows[id]?.钉钉ID)) {
         delete current._dingHire;
         delete current.钉钉ID;
       }
@@ -221,8 +223,10 @@
     transferEdits.set(id,{...transferEdits.get(id),...structuredClone(patch)});
   }
   function previewBatch(b) {
+    const applied=b.event && !migrationEdits.get(b.id)?.event;
     migrationEdits.set(b.id,b);
     reloadBatches();
+    if (applied) OA.deptSync?.previewDirectory();
   }
   let batches, storeEvents, staffOrders, assignments, anchors;
   function reloadBatches() {
@@ -264,8 +268,14 @@
   window.addEventListener('storage', (e) => {
     if (e.key?.endsWith('org.handovers')) reloadBatches();
   });
+  // 主体接入和绑定仅在本次演示生效，不进入正式组织计划校验和本地存储。
+  const bindingEdits=[];
+  function previewBinding(item) {
+    const at=item.at || now();
+    bindingEdits.push({...item,at,id:'ORG-'+id(),bindingRule:1,created:now(),eventOrder:nextEventOrder(at)});
+  }
   function events(rows = read(key, []), migrations = storeEvents) {
-    const list = [systemEvent, ...rows, ...migrations.slice().reverse()];
+    const list = [systemEvent, ...rows, ...bindingEdits, ...migrations.slice().reverse()];
     if (bindingSince)
       list.push({
         id: 'ORG-BINDING', at: bindingSince, created: bindingSince, actor: '系统', type: '统一主体继承规则',
@@ -339,6 +349,25 @@
   const cname = (db, k) => db.corp[k]?.name || '未配置';
   const shortName = (db,k) => db.corp[k]?.label || db.corp[k]?.name || '未绑定';
   const coName = (db, n, k) => cname(db, corp(db, n, k));
+  // 部门映射跟随通讯录路径，遇到下级独立绑定就停止继承。
+  function inBranch(db,n,root) {
+    for (const x of path(db,n,true).reverse()) {
+      if (x.id===root) return true;
+      if (x.通讯录) break;
+    }
+    return false;
+  }
+  const hireSnapshot=day=>snapshot(!day || day===date()?now():day+'T00:00');
+  function pushIssue(company) {
+    if (!company?.enabled || !company.corpId) return '待推送，请检查部门绑定的钉钉主体。';
+    if (!migrationRules(company).preentry) return '待推送，请补充智能人事待入职授权。';
+    return '';
+  }
+  function hireRequest(db,node,v) {
+    const co=corp(db,node), company=db.corp[co], error=pushIssue(company);
+    return {id:id(),co,corpId:company?.corpId,钉钉主体:company?.name,部门:node.name,
+      岗位:v.岗位,岗位职级:v.岗位职级 || v.岗位级别 || '不分级',入职时间:v.入职时间,error,sent:error?'':now()};
+  }
   function binding(db, n) {
     const parent = source(db, db.nodes[syncParent(n)], '通讯录');
     const below = nodes(db).filter((x) => x.id !== n.id && x.通讯录 && path(db,x,true).some(a=>a.id===n.id));
@@ -644,9 +673,6 @@
       if (!bindingSince || at >= bindingSince) {
         for (const n of nodes(db)) {
           if (n.syncParent && path(db,n,true)[0]?.id!=='G001') return '请选择有效的通讯录上级';
-          if (!n.通讯录) continue;
-          const parent = source(db, db.nodes[syncParent(n)], '通讯录');
-          if (parent) return parent.name + '与下级' + n.name + '不能同时绑定钉钉主体（' + db.day + '）';
         }
       }
       const error = OA.deptSync?.checkBinding(db) || (full && validate(db));
@@ -852,10 +878,7 @@
   }
   OA.org = {
     batches: () => batches, reloadBatches, orders, saveLinked, nextEventOrder,
-    staffPatches,previewStaff,previewBatch,
-    // 目录自动回写只依据已保存的组织变更，避免把演示节点写回钉钉目录。
-    directorySnapshot:()=>migrationEdits.size
-      ? snapshot(now(),events(undefined,OA.batchStore.all().map(b=>b.event).filter(Boolean))) : snapshot(),
+    staffPatches,previewStaff,previewBatch,previewBinding,inBranch,hireSnapshot,pushIssue,hireRequest,
     recruitmentAreas,
     departmentChoices,
 

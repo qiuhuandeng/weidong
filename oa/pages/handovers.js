@@ -98,7 +98,12 @@
     const {b}=result, cross=b.members.some(m=>m.excluded || changesCompany(m));
     if (b.members.some(m=>m.input && !m.input.member.uid)) submit.textContent='推送入职';
     if (b.issues.length) area.innerHTML='<p class="note danger">'+esc(b.issues.join('；'))+'</p>';
-    if (cross) {
+    if (change.rebind) {
+      const rows=b.members.filter(changesCompany);
+      area.innerHTML+='<h3>随迁员工（'+rows.length+'）</h3>'+(rows.length?
+        '<div class="move-grid">'+table('姓名 OA编号 部门 岗位',rows,(m,k)=>esc(({姓名:m.name,OA编号:m.number,部门:m.dept,岗位:m.job})[k]))+'</div>':
+        '<p class="note">无需迁移员工，确认后立即换绑。</p>');
+    } else if (cross) {
       if (b.groups.length>1) area.insertAdjacentHTML('beforeend',info({目标考勤组:b.groups.map(g=>g.name+(g.error?'（'+g.error+'）':g.create?'（自动创建）':'')).join('、')}));
       previewRoster(area,b,area.view,refresh);
     }
@@ -112,7 +117,7 @@
     if (!saved) return false;
     done(b.store);
     const sent=saved.members.filter(m=>m.order?.member.tmpUserId).length;
-    OA.toast(saved.stage==='已完成'?'组织迁移已完成':sent?'已推送 '+sent+' 人至新主体待入职':'已生成迁移单');
+    OA.toast(saved.stage==='已完成'?(saved.change.rebind?'已换绑':'组织迁移已完成'):sent?'已推送 '+sent+' 人至新主体待入职':'已生成迁移单');
     if (saved.stage==='已完成' || !f.isConnected) return true;
     const view={};
     const drawer=f.closest('dialog');
@@ -138,7 +143,8 @@
       f.closest('dialog').setAttribute('aria-label',title);
       $('.dhead h2',f).textContent=title;
       const error=b.departmentError || (b.stage==='待复核'?b.issues?.join('；'):'');
-      const message=['已撤销','待复核'].includes(b.stage)?'':b.moveAfterExit?(b.event?b.stage==='待准备'?'组织已变更，仍有员工待新主体接收。':'':
+      const message=['已撤销','待复核'].includes(b.stage)?'':b.change?.rebind?
+        (b.event?'已换绑至「'+b.to.corp+'」，OA 组织层级不变。':'当前仍绑定「'+b.from.corp+'」。全部随迁员工移出后，自动换绑至「'+b.to.corp+'」。'):b.moveAfterExit?(b.event?b.stage==='待准备'?'组织已变更，仍有员工待新主体接收。':'':
         '新主体入职并加入考勤组后，员工可在新主体打卡。全部随迁员工移出原主体后，组织将自动迁至「'+b.to.name+'」。'):b.sample && b.stage==='待准备'?b.sample.join('、')+'。点击「同步」查看接收结果。':b.stage==='待生效'?'接收已就绪，等待计划时间统一切换。':b.stage==='待准备'?
         '新主体接收完成后统一切换任职。':b.event && b.stage!=='已完成'?'已切换任职，未移出人员仍保留原主体成员身份。':'';
       root.innerHTML=header(b)+(error?'<p class="note danger">'+esc(error)+'</p>':'')+
@@ -187,27 +193,24 @@
       },
     });
   }
-  // 编辑组织与发起迁移使用同一套目标层级和主体继承规则。
+  // 迁移只调整上级。直接绑定仍由主体管理维护，未直接绑定的组织从新上级继承。
+  function moveCompany(db,n,up) {
+    return n.通讯录 || (up?.id!==n.parent && O.corp(db,up)) || O.corp(db,n);
+  }
   function movePatches(db,n,parent,name,extras=[]) {
-    const inherited=O.corp(db,db.nodes[parent]);
     const patch={name,parent};
     for (const k in patch) if (patch[k]===n[k]) delete patch[k];
     const patches=[['nodes',n.id,patch]];
-    if (inherited && (parent!==n.parent || n.syncParent)) {
-      for (const x of O.nodes(db)) {
-        if (!(x.通讯录 || x.syncParent) || !O.within(db,x,n.id)) continue;
-        const clear={通讯录:'',dingDept:'',syncParent:''};
-        if (x.id===n.id) Object.assign(patch,clear);
-        else patches.push(['nodes',x.id,clear]);
+    if (parent!==n.parent && !n.通讯录) {
+      const inherited=O.corp(db,db.nodes[parent]);
+      if (!inherited && O.corp(db,n)) patch.syncParent=O.syncParent(n);
+      if (inherited && n.syncParent) patch.syncParent='';
+      // 已单独调整 OA 上级的分支仍沿用原绑定来源，不新增直接绑定。
+      if (inherited && inherited!==O.corp(db,n)) for (const x of O.nodes(db)) {
+        if (!x.syncParent || x.通讯录 || O.within(db,x,n.id) || !O.inBranch(db,db.nodes[x.syncParent],n.id)) continue;
+        const owner=O.source(db,x,'通讯录');
+        if (owner) patches.push(['nodes',x.id,{syncParent:owner.id}]);
       }
-      // 已单独调整 OA 上级的分支不在本次随迁名单内，原上级迁走时保留其原主体。
-      for (const x of O.nodes(db)) {
-        if (!x.syncParent || x.通讯录 || O.within(db,x,n.id) || !O.within(db,db.nodes[x.syncParent],n.id)) continue;
-        const co=O.corp(db,x);
-        if (co && co!==inherited) patches.push(['nodes',x.id,{通讯录:co,syncParent:O.path(db,x)[0].id}]);
-      }
-    } else if (!inherited && parent!==n.parent && !n.通讯录 && O.corp(db,n)) {
-      patch.syncParent=O.syncParent(n);
     }
     return Object.keys(patch).length?patches.concat(extras):[];
   }
@@ -222,8 +225,7 @@
     if (blocked) return problem(blocked);
     const node=n.id, parent=db.nodes[n.parent];
     const mapped=corp(db,n), dept=D.lookup(node);
-    const branch=O.binding(db,n);
-    const retained=!mapped && !branch.below.length?[...new Set(D.branchStaff(db,node).map(p=>p._workCo).filter(Boolean))]:[];
+    const retained=!mapped?[...new Set(D.branchStaff(db,node).map(p=>p._workCo).filter(Boolean))]:[];
     const source=mapped || (retained.length===1?retained[0]:'');
     const existing=dept && dept.co===source ? dept.name+'（ID '+dept.deptId+'）' : mapped?'待同步':'未绑定';
     const store=O.storeOf(db,n);
@@ -237,7 +239,6 @@
       '<div data-assignment></div>';
     let draft;
     const selectedParent=(f)=>f.elements.上级组织.value;
-    const destination=(view,up)=>corp(view,up) || view.nodes[node]?.通讯录 || '';
     dialog('迁移组织',sides(before,after,'迁移前','迁移后')+
       '<p class="note" data-sync-hint hidden></p>'+
       '<div class="form transfer-form migration-reason">'+fields('!变更原因',{变更原因:'组织迁移'})+'</div>'+
@@ -257,7 +258,7 @@
           const blocked=OA.handovers.adjustmentBlock(old);
           if (blocked) return show(null,blocked);
           const name=el.组织名称.value.trim();
-          const inherited=corp(view,up), company=destination(view,up);
+          const company=moveCompany(view,old,up);
           const below=!company && O.binding(view,old).below.length;
           assignment.innerHTML=locked('钉钉主体',below?'下级分别绑定':O.shortName(view,company),
             '目标钉钉主体',company?cname(view,company):'')+
@@ -269,11 +270,11 @@
           if (el.目标钉钉部门) {
             const path=D.lookup(parentId)?.name || up?.name || '';
             const value=!company?'未绑定':company!==mapped?'新建 · '+path+' / '+name:
-              old.dingDept && !inherited?existing:name+(dept?.deptId?'（ID '+dept.deptId+'）':'');
+              old.dingDept?existing:name+(dept?.deptId?'（ID '+dept.deptId+'）':'');
             el.目标钉钉部门.value=value;
             el.目标钉钉部门.title=value;
           }
-          hint.textContent=inherited && old.通讯录?'迁移生效后，本级解除直接绑定，改为继承上级的「'+O.shortName(view,inherited)+'」。':
+          hint.textContent=old.通讯录 && parentId!==old.parent?'保留本级直接绑定。如需更换主体，请在「主体管理」中操作。':
             retained.length?'当前已停止部门同步，员工仍保留原企业任职。':'';
           hint.hidden=!hint.textContent;
           if (!name) return show(null,'请填写组织名称');
@@ -319,5 +320,5 @@
       ready:c=>T.watch($('.listing',OA.page),c.render),
     };
   }
-  OA.handoverUI={start,movePatches,preview,submit,detail,listConfig};
+  OA.handoverUI={start,moveCompany,movePatches,preview,submit,detail,listConfig};
 })();

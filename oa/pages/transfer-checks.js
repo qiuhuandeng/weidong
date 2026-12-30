@@ -177,7 +177,8 @@
   }
   async function confirmPlan(plan,form) {
     const orders=crossOrders(plan), group=!!plan.members, multiple=Array.isArray(plan);
-    if (!orders.length && !plan.departments?.length) return true;
+    const rebind=plan.change?.rebind;
+    if (!orders.length && (rebind || !plan.departments?.length)) return true;
     const first=multiple?plan[0]:plan;
     const renamed=group && plan.trace?.newName && plan.trace.newName!==plan.name;
     const scope=orders.length===1?orders[0].name+'（1 人）':orders.length+' 人';
@@ -198,11 +199,11 @@
       '<strong>'+esc(companies('to'))+'</strong></div>'+
       '<div class="plan-confirm">'+field(group?'迁移组织':'调动员工',target)+
       (group?field('涉及员工',scope):field('目标部门',first.to.name))+
-      (group && plan.local?field('新上级组织',plan.to.name):field('生效时间',T.stamp(first.at)))+'</div>'+
+      (group && plan.local?field(rebind?'上级组织（不变）':'新上级组织',plan.to.name):field('生效时间',T.stamp(first.at)))+'</div>'+
       (retained.length?'<p class="ding-guide">原主体留任　'+retained.map(m=>esc(m.name+' → '+m.to.name)).join('、')+'</p>':'')+
       (link || !orders.length?'<p class="ding-guide">'+esc(destination)+'</p>':'')+
       (link && !orders.length?'<p class="ding-guide">'+esc(OA.deptSync.bindingSummary(link))+'</p>':'')+
-      '<p class="ding-guide">'+guide+(plan.moveAfterExit?'全部随迁员工移出原主体后，组织自动变更。':'')+'</p>';
+      '<p class="ding-guide">'+guide+(rebind?'全部随迁员工移出原主体后自动换绑，OA 组织层级不变。':plan.moveAfterExit?'全部随迁员工移出原主体后，组织自动变更。':'')+'</p>';
     return new Promise((resolve)=>{
       let confirmed=false;
       const modal=OA.dialog(push?'确认推送入职':group?'确认跨主体迁移':'确认跨主体调动',text,()=>{confirmed=true;},{

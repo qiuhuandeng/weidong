@@ -173,35 +173,101 @@
     return '<div class="hstack link-path"><span class="muted">绑定组织</span>'+
       '<span title="'+path+'"><bdi dir="ltr">'+path+'</bdi></span>'+(editable?button('重新选择','link','data-reselect'):'')+'</div>';
   }
+  function staffTable(rows) {
+    return table('姓名 OA编号 部门 岗位',rows,(p,k)=>esc(p[k] || '—'));
+  }
+  function staffLink(rows) {
+    return rows.length?button('查看员工（'+rows.length+'）','link','data-staff'):'';
+  }
+  function staffAction(container,rows) {
+    const link=$('[data-staff]',container);
+    if (link) link.onclick=()=>dialog('在职员工',staffTable(rows),null,{width:640});
+  }
+  function bindingHint(container,db,n,done) {
+    const owner=O.source(db,n,'通讯录'), employees=D.branchStaff(db,n.id);
+    const text=!owner?'本分支未绑定钉钉主体。':owner.id===n.id?
+      '已绑定「'+O.shortName(db,n.通讯录)+'」，如需更换主体，请在绑定详情中换绑。':
+      '当前继承「'+owner.name+'」的「'+O.shortName(db,owner.通讯录)+'」，请在绑定来源处管理。';
+    container.innerHTML='<p class="note">'+esc(text)+'</p><div class="hstack">'+staffLink(employees)+
+      (owner?button('查看绑定','link','data-bound'):'')+'</div>';
+    staffAction(container,employees);
+    if (owner) $('[data-bound]',container).onclick=()=>branchTree(owner.通讯录,owner.id,done);
+  }
+  function unbind(root,done) {
+    const db=snapshot(), {id,通讯录:co}=root;
+    const hasStaff=D.branchStaff(db,id).length || O.staff(db).some(p=>O.orders(p).some(r=>
+      OA.transfers.unfinished(r) && [r.from,r.to].some(side=>side?.node && O.inBranch(db,db.nodes[side.node],id))));
+    const {parent,below}=O.binding(db,root);
+    const msg='解除「'+root.name+'」与「'+O.shortName(db,co)+'」的绑定？'+
+      (parent?'解除后恢复继承「'+O.shortName(db,parent.通讯录)+'」。':'解除后本分支停止同步。')+
+      (below.length?'下级独立绑定不受影响。':'')+'账号和历史数据保留。';
+    const hint=hasStaff?'<p class="note">解绑不会自动迁移员工。如需调整员工归属，可稍后在「调动管理」办理。</p>':'';
+    dialog('确认解除绑定','<p>'+esc(msg)+'</p>'+hint,()=>D.configure(co,id,null,done),{
+      modal:true,width:460,ok:'确认解绑'
+    });
+  }
+  function rebind(db,root,done) {
+    const choices=O.corpOptions(db,true).filter(([co])=>co!==root.通讯录);
+    const form=O.form(OA.transferUI.locked('绑定组织',label(db,root))+
+      OA.transferUI.locked('原主体',O.shortName(db,root.通讯录))+
+      O.select('新主体',choices,'','请选择新主体'));
+    let draft;
+    dialog('换绑主体',form+'<p class="note">保留 OA 组织层级和下级独立绑定。全部随迁员工移出原主体后，自动切换绑定。</p>'+
+      '<div data-impact></div>',(_,f)=>OA.handoverUI.submit(draft,{变更原因:'主体换绑'},done,f),{
+      width:720,ok:'确认换绑',init(f){
+        const target=f.elements.新主体;
+        const update=()=>{
+          draft=OA.handoverUI.preview(f,target.value?{
+            type:'主体换绑',rebind:true,origin:'OA 主体管理',node:root.id,label:root.name,at:O.now(),reason:'主体换绑',
+            patches:[['nodes',root.id,{通讯录:target.value,dingDept:'',syncParent:''}]]
+          }:null);
+          if (!draft || !draft.members.some(m=>m.input && !m.input.member.uid)) $('[type=submit]',f).textContent='确认换绑';
+        };
+        target.onchange=update;
+        update();
+      }
+    });
+  }
+  function inviteStaff(node,co) {
+    const db=snapshot(), rows=D.awaitingPush(db,node,co);
+    if (!rows.length) return;
+    dialog('推送钉钉入职','<p>以下 '+rows.length+' 名在职员工尚未加入「'+esc(O.shortName(db,co))+'」，是否批量推送待入职？</p>'+
+      staffTable(rows)+'<p class="note">仅模拟推送，不重复创建员工档案或账号。稍后也可从员工档案办理。</p>',()=>{
+      for (const p of rows) {
+        const request=O.hireRequest(db,db.nodes[p._node],p);
+        O.previewStaff(p._id,{_dingHire:{...request,batchPush:true,previousId:p._dingHire?.id}});
+      }
+      toast('已模拟推送 '+rows.length+' 人，可在员工档案同步钉钉 ID');
+    },{modal:true,width:600,ok:'批量推送',cancel:'稍后'});
+  }
   function branchTree(co,id,done) {
     const db=snapshot(), root=db.nodes[id];
     if (!root || root.通讯录!==co) return problem('绑定关系已变更，请刷新后查看');
-    const expected=D.bindingVersion();
     const body=companyLine(db,co)+pathLine(db,root)+'<div data-compare></div>';
-    dialog('绑定详情',body,null,{width:860,footer:button('解绑','unbind','data-directory="解绑"'),init(f,drawer){
+    const pending=O.batches().find(b=>b.store===id && b.change?.rebind && !b.event && b.stage!=='已撤销');
+    const footer=button('解绑','unbind','data-directory="解绑"')+
+      button(pending?'继续换绑':'换绑','primary','data-directory="换绑"');
+    dialog('绑定详情',body,null,{width:860,footer,init(f,drawer){
       $('.dfoot [data-back]',f).remove();
-      compareTrees($('[data-compare]',f),D.bindingTrees(db,co,id));
+      compareTrees($('[data-compare]',f),D.compareBinding(db,co,id));
       const saved=()=>{drawer.close();done();};
-      $('[data-directory="解绑"]',f).onclick=()=>{
-        if (expected!==D.bindingVersion()) return problem('绑定范围已变化，请重新打开核对');
-        const count=D.branchStaff(snapshot(),id).length;
-        const msg='解除「'+root.name+'」与「'+O.shortName(db,co)+'」的绑定？\n本组织及下级将停止同步，保留两端组织和历史数据。'+
-          (count?'\n'+count+' 名在职员工仍归属原企业，任职和钉钉账号不变。':'');
-        OA.confirm('确认解除绑定',msg,()=>D.configure(co,id,expected,null,saved),'确认解绑');
+      $('[data-directory="解绑"]',f).onclick=()=>unbind(root,saved);
+      $('[data-directory="换绑"]',f).onclick=()=>{
+        if (pending) {saved();OA.handoverUI.detail(pending.id);}
+        else rebind(db,root,saved);
       };
     }});
   }
   function bindingForm(co,done) {
     const db=snapshot(), company=db.corp[co];
     if (!company?.enabled) return problem('企业已停用或不存在，请刷新后查看');
-    const expected=D.bindingVersion();
     const body=companyLine(db,co)+
       '<section class="org-parent link-select" data-picker data-local>'+
       '<div class="tools link-head"><strong>选择 OA 组织</strong><span class="push"></span><span class="muted">下级组织自动继承</span></div>'+
       '<input type="hidden" name="OA组织"><label class="link-search">'+OA.icon('search')+
       '<input type="search" aria-label="搜索 OA 组织" placeholder="搜索组织名称或编码"></label>'+
       '<div class="org-options" aria-label="选择 OA 组织"></div></section>'+
-      '<div data-selection hidden><div data-path></div><div data-compare></div></div>';
+      '<div data-selection hidden><div data-path></div><div data-binding-hint></div><div data-compare></div></div>';
     const footer='<div class="muted" data-picker-tip>选中组织后，对比 OA 和钉钉架构</div>'+
       '<div class="binding-actions" role="group" aria-label="选择绑定方式" hidden>'+
       button('以 OA 为准绑定','primary','data-bind-oa')+
@@ -252,21 +318,19 @@
       function confirmBinding(view,direction) {
         const org=OA.orgTree.parentTitle(db,db.nodes[view.node]), corp=O.shortName(db,co);
         const change=D.prepareBinding(view,direction);
-        const released=D.replacedBindings(db,view.node)
-          .filter(n=>n.id!==view.node || n.通讯录!==co);
         const action=direction===D.OUT?'以 OA 为准，同步至钉钉':'以钉钉为准，同步至 OA';
-        const impact=released.length ? '<div class="binding-impact"><strong>将替换 '+released.length+' 处原绑定</strong>'+
-          '<ul>'+released.map(n=>'<li>'+badge(db,n.通讯录)+esc(OA.orgTree.parentTitle(db,n))+
-            (O.within(db,db.nodes[view.node],n.id) && n.id!==view.node?'（其余分支将停止继承）':'')+'</li>').join('')+'</ul></div>':'';
+        const count=O.binding(db,db.nodes[view.node]).below.length;
+        const impact=count?'<p>保留 '+count+' 处下级独立绑定及其员工归属。</p>':'';
         OA.dialog('确认绑定并同步？','<div class="binding-confirm"><strong>'+esc(org)+' → '+esc(corp)+'</strong>'+
           '<p>'+action+'。</p>'+bindingChanges(view,change)+impact+
-          '<p class="note">员工任职和钉钉账号保持不变。</p></div>',()=>
-          D.configure(co,view.node,expected,change,()=>{drawer.close();done();}),
+          '<p class="note">仅同步组织。未加入该主体的在职员工可在绑定后选择推送入职。</p></div>',()=>
+          D.configure(co,view.node,change,()=>{drawer.close();done();inviteStaff(view.node,co);}),
           {modal:true,width:508,ok:'确认绑定'});
       }
       selectAgain();
       OA.orgTree.parentPicker(f,db,'',()=>{
         const id=f.elements.OA组织.value, n=db.nodes[id];
+        bindingHint($('[data-binding-hint]',f),db,n,()=>{drawer.close();done();});
         scroll=list.scrollTop;
         const view=D.bindingTrees(db,co,id,remote ||= D.companyTree(db,co));
         $('[data-path]',f).innerHTML=pathLine(db,n,true);
@@ -275,6 +339,7 @@
         $('[data-bind-ding]',actions).onclick=()=>confirmBinding(view,D.IN);
         compareTrees(compare,view);
         stage(true);
+        actions.hidden=!!O.corp(db,n);
         $('[data-reselect]',f).focus({preventScroll:true});
       });
     }});

@@ -328,15 +328,16 @@
   }
   function offer(a,c){
     const today=date();
-    let db=O.snapshot(today+'T00:00');
+    let db=O.hireSnapshot(today);
     const content=O.form(fields('姓名:view !预计入职日期:date',{姓名:a.姓名,预计入职日期:today})+
-      O.select('钉钉主体',[])+
+      O.select('钉钉主体',[],'','按录用部门带出',false)+
       '<div class="field"><span class="label required">录用部门：</span><div class="control" data-hire-dept></div></div>'+
       fields('!录用岗位:岗位 录用备注:area',{录用岗位:a.面试岗位}))+
-      '<p class="note">提交后进入「入职管理」的待入职名单，由 HR 确认入职。</p>';
+      '<p class="note" data-hire-issue hidden></p><p class="note">提交后进入「入职管理」的待入职名单，由 HR 确认入职。</p>';
     dialog('入职登记',content,v=>{
         const current=appBy(a._id);
         if(current._receipt)return O.problem('已办理录用，请在入职管理查看进度');
+        db=O.hireSnapshot(v.预计入职日期);
         const patch={...v,...audit(a,'录用登记'),录用部门:R.department(db,v.录用部门),...R.hireTarget(db,v.录用部门),录用日期:date(),_stage:'待入职'};
         const ticket=R.offer({...current,...patch},id());
         const t=model().byPerson.get(a._candidate);
@@ -345,22 +346,30 @@
       },{init(f){
         const {钉钉主体:company,预计入职日期:day}=f.elements;
         function departments(node){
+          const tip=$('[data-hire-issue]',f);
           const nodes=O.nodes(db).filter(n=>n.enabled);
-          const allowed=nodes.filter(n=>company.value&&O.corp(db,n)===company.value);
+          const allowed=nodes.filter(n=>!company.value || O.corp(db,n)===company.value);
           const ids=new Set(allowed.map(n=>n.id));
           const visible=new Set(allowed.flatMap(n=>O.path(db,n).map(p=>p.id)));
           const items=nodes.filter(n=>visible.has(n.id)).map(n=>({
             id:n.id,parent:n.parent,name:R.department(db,n.id),code:n.code,title:O.label(db,n),selectable:ids.has(n.id)
           }));
           OA.choicePicker($('[data-hire-dept]',f),'录用部门',items,ids.has(node)?node:'',{
-            multi:false,tree:true,required:true,placeholder:company.value?'请选择部门':'请先选择钉钉主体'
+            multi:false,tree:true,required:true,placeholder:'请选择部门'
           });
-          f.elements.录用部门.readOnly=!company.value;
+          function showTarget(){
+            const id=f.elements.录用部门.value;
+            if (id) company.value=R.hireTarget(db,id)._hireCo;
+            tip.hidden=!id || !!company.value;
+            tip.textContent=tip.hidden?'':'该部门未绑定钉钉主体，可先登记，稍后再办理钉钉入职。';
+          }
+          f.elements.录用部门.onchange=showTarget;
+          showTarget();
         }
         function update(node){
-          db=O.snapshot((day.value||today)+'T00:00');
-          const co=R.hireTarget(db,node)._hireCo||company.value;
-          company.replaceChildren(new Option('请选择钉钉主体',''),
+          db=O.hireSnapshot(day.value);
+          const co=node?R.hireTarget(db,node)._hireCo:company.value;
+          company.replaceChildren(new Option('按录用部门带出',''),
             ...O.corpOptions(db).map(([key,name])=>new Option(name,key,false,key===co)));
           departments(node);
         }

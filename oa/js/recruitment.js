@@ -81,15 +81,15 @@
   });
   function hireTarget(db,nodeId){
     const node=db.nodes[nodeId],co=node?.enabled?O.corp(db,node):'';
-    return {_hireCo:co,钉钉主体:db.corp[co]?.name||''};
+    return {_hireNode:nodeId,_hireCo:co,钉钉主体:db.corp[co]?.name||''};
   }
   function plannedTarget(dept,day){
-    const db=O.snapshot((day||date())+'T00:00');
+    const db=O.hireSnapshot(day);
     return hireTarget(db,O.initialId(dept,db));
   }
   function offer(app,id){
     return {_id:id,_candidate:app._candidate,_application:app._id,姓名:app.姓名,手机号:app.手机号,部门:app.录用部门||app.招聘部门,
-      _hireCo:app._hireCo,钉钉主体:app.钉钉主体,
+      _hireNode:app._hireNode,_hireCo:app._hireCo,钉钉主体:app.钉钉主体,
       岗位:app.录用岗位||app.面试岗位,录用日期:app.录用日期,预计入职日期:app.预计入职日期,招聘者:app.招聘者,招聘需求:app._need,
       四要素验证:'未验证',入职登记表:'未填写',实人认证:'未认证',状态:'待入职',备注:app.录用备注||''};
   }
