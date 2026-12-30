@@ -82,3 +82,13 @@
 .acc-template section + section { border-top:1px solid var(--line); margin-top:20px; padding-top:20px }
 .acc-template .acc-preview { background:#f6f8fb; padding:16px; border-radius:5px }
 .acc-template .acc-preview p { margin:0; line-height:1.85; overflow-wrap:anywhere }
+
+/* 角色编辑沿用账号权限树，角色名称始终显示在页签上方。 */
+.role-editor .dbody { padding:20px }
+.role-editor .form { --label:78px }
+.role-editor .dbody > .tabs { margin:10px -12px 0 }
+.role-editor .acc-scope .field { width:356px }
+.role-editor .acc-scope .field:has([data-choice="部门"],[data-choice="分类"]) { width:410px }
+.role-editor .control:has(textarea) { position:relative }
+.role-editor textarea { min-height:124px; padding-bottom:24px }
+.role-editor .role-count { position:absolute; right:14px; bottom:6px; font-size:12px; pointer-events:none }

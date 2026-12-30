@@ -603,26 +603,40 @@
     views(
       '薪酬方案',
       {
-        方案适用员工: () => salaryFilters({
+        算薪员工: () => salaryFilters({
           tools: '刷新',
           filters:'关键词:text:姓名或OA编号 部门:@+部门 钉钉主体:@+主体 岗位:@+岗位 薪酬方案:@+薪酬方案 员工状态:@+员工状态',
           alias:{关键词:r=>r.姓名+' '+r.OA编号,员工状态:'状态'},
-          cols: '序号 OA编号 姓名 手机 状态 部门 钉钉主体 职位 入职时间 转正时间 离职时间 薪资标准 薪酬方案 计薪规则包',
-          cell:(r,k)=>k==='钉钉主体'?companyCell(r):undefined,
-          ops:'查看月结',
+          cols: '序号 姓名 手机 状态 主体 部门 职位 入职时间 转正时间 离职时间 薪资标准 薪酬方案',
+          cell(r,k){
+            if(k==='主体') return r.主体 ? '<span class="org-tag" data-brand="'+OA.esc(r._workCo)+'" title="'+
+              OA.esc(r.钉钉主体)+'">'+OA.esc(r.主体)+'</span>' : '';
+            if(k==='状态') return OA.esc(r.状态);
+            if(['入职时间','转正时间','离职时间'].includes(k)) return OA.esc((r[k] || '').slice(0,10));
+            if(k==='薪酬方案') return OA.esc(r[k]);
+          },
+          ops:'重新计算',
+          ready(){
+            for(const btn of $$('.row-actions [data-act="重新计算"]',page)) btn.className='btn primary';
+          },
           all:()=>{
-            const db=O.snapshot(),people=new Map(O.staff(db).map(p=>[p._id,p])),plans=P.plans(),rules=packs();
-            return payrollRows().map(r=>{
-              const p=people.get(r._staff);
-              const periods=OA.records.periods(p),now=OA.org.now(),s=OA.records.at(periods,now);
+            const db=O.snapshot(),plans=P.plans(),rules=packs(),now=O.now();
+            return O.staff(db).map(p=>{
+              const periods=OA.records.periods(p),s=OA.records.at(periods,now);
               const band=s&&OA.records.at(OA.records.salaryBands(p,periods,s),now);
-              const {plan,rule,restricted}=P.salaryMatch(plans,rules,p,db.day,db);
-              return {...r,薪资标准:band?.rate??'待定薪',_paths:p.组织路径,钉钉主体:p._active?p.在岗主体:'',
-                薪酬方案:p._active && !restricted?plan?.方案名称:'',计薪规则包:p._active?rule?.名称:''};
+              const {plan,restricted}=P.salaryMatch(plans,rules,p,db.day,db);
+              return {...p,手机:String(p.手机号 || '').replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'),
+                职位:p.岗位,_paths:p.组织路径,钉钉主体:p._active?p.在岗主体:'',
+                主体:p._active && p._workCo?O.shortName(db,p._workCo):'',
+                薪资标准:band?.rate??0,薪酬方案:p._active && !restricted?plan?.方案名称 || '':''};
             });
           },
-          actions:{查看月结:r=>navigate('薪酬核算',{month:month(),keyword:r.OA编号})},
-
+          actions:{
+            重新计算(r,c){
+              c.render();
+              OA.settlementUI.detail(month(),r._id,'结算明细',true);
+            }
+          },
         }),
         薪酬方案: () => ({
           store: '薪酬方案配置',

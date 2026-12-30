@@ -244,7 +244,7 @@ const OA = (() => {
   $('#profile').onclick = () => $('#profile').hidePopover();
   // 组织对比与调动检查的界面、数据和样式使用同一入口版本。
   const checkVersion = new URL(document.currentScript.src).search;
-  const orgFiles = new Set(['js/business-accounts.js','js/recruitment.js','css/recruit.css','pages/performance-inputs.js','css/performance.css','js/policy.js','css/policy.css','pages/attendance.js','pages/leave.js','pages/pay-forms.js','pages/performance.js','js/positions.js','pages/jobs.js','css/jobs.css','js/list.js','css/ui.css','css/account.css','pages/account.js','pages/system.js','pages/contracts.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
+  const orgFiles = new Set(['js/business-accounts.js','js/recruitment.js','css/recruit.css','pages/performance-inputs.js','css/performance.css','js/policy.js','css/policy.css','pages/attendance.js','pages/leave.js','pages/pay-forms.js','pages/performance.js','js/positions.js','pages/jobs.js','css/jobs.css','js/list.js','css/ui.css','css/account.css','js/permissions.js','pages/account.js','pages/system.js','pages/contracts.js','css/records.css','js/records.js','js/transfer-review.js','js/transfers.js','pages/transfer-checks.js','pages/transfers.js','pages/handovers.js',
     'css/organization.css','js/organization.js','js/directory.js','js/org-tree.js','js/handovers.js','pages/directory.js','pages/organization.js','pages/recruit.js',
     'js/pay-ui.js','js/payroll.js','pages/pay-flow.js','js/ui.js','js/worktime.js','pages/worktime.js','js/settlement.js','pages/pay.js','pages/settlement.js','pages/sheets.js','js/support.js','pages/weid-scheduling.js','pages/people.js']);
   function load(src) {
@@ -345,7 +345,9 @@ const OA = (() => {
       if (r.file) paths.push('pages/' + r.file + '.js');
       if (['原始打卡','每日考勤汇总','异常考勤统计','排班管理','排班','排班详情'].includes(r.name)) paths.push('js/support.js');
       if (r.name==='考勤组') paths.push('js/support.js','pages/weid-scheduling.js');
-      if (r.name === '账号管理') paths.push('css/account.css','pages/account.js');
+      if (['角色管理','账号管理'].includes(r.name))
+        paths.push('css/organization.css','js/org-tree.js','css/account.css','js/permissions.js');
+      if (r.name === '账号管理') paths.push('pages/account.js');
       if (r.name === '新增计薪规则' || r.name === '薪酬方案') paths.push('pages/pay-forms.js');
       await Promise.all(paths.map(load));
       if (step!==seq) return;

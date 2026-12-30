@@ -4,8 +4,6 @@
     $,
     $$,
     esc,
-    icon,
-    toast,
     read,
     write,
     page,
@@ -13,19 +11,14 @@
     split,
     choices,
     button,
-    tabBar,
     fields,
-    field,
     values,
     table,
     dialog,
     edit,
-    confirm,
     register,
-    toggle,
   } = OA;
   const routes = Object.values(OA.routes).slice(1);
-  const state = '!状态:~启用|禁用';
   function treeCell(k) {
     return (r, col, c) => {
       if (k !== col) return;
@@ -48,84 +41,36 @@
   };
   const visible = (r, c) => !r._parent || c.open?.has(r._parent) || Object.values(c.q).some(Boolean);
   function permission(r, c) {
-    const tabs = split('页面功能权限 数据权限 表单权限 基础设置');
-    const draft = { ...r?._permissions };
-    const tree = OA.groups
-      .slice(1)
-      .map(
-        ([name]) =>
-          '<details><summary>' +
-          name +
-          '</summary>' +
-          routes
-            .filter((x) => x.group === name)
-            .map((x) => button(x.name, 'link', 'data-node="' + x.name + '"'))
-            .join('') +
-          '</details>'
-      )
-      .join('');
+    const tabs = ['页面功能权限', '数据权限', '表单权限', '基础设置'];
+    const settings = { ...r?._permissions?.基础设置, ...r };
+    let collect;
     dialog(
       r ? '编辑角色' : '新增角色',
-      '<div class="form">' +
-        fields('!角色名称', r || {}) +
-        '</div><br><div class="split"><div class="tree"><div class="hstack"><input placeholder="查找" style="width:112px;margin:0">' +
-        button('定位', '', 'data-find') +
-        '</div>' +
-        tree +
-        '</div><div>' +
-        tabBar(tabs, tabs[0], 'perm') +
-        '<h3 data-label></h3><div class="form" data-right></div></div></div>',
-      (v, f) => {
-        collect(f);
-        return c.save(r, {
-          ID: r?.ID || 1001 + c.data.length,
-          角色名称: v.角色名称,
-          备注: draft.基础设置?.备注 || r?.备注 || '',
-          状态: draft.基础设置?.状态 || r?.状态 || '启用',
-          _permissions: draft,
-        });
-      },
+      '<div class="form">' + fields('!角色名称', settings) + '</div>' + OA.permissions.panels(tabs),
+      (v) => c.save(r, {
+        ID: r?.ID || 1001 + c.data.length,
+        角色名称: v.角色名称,
+        首页: v.首页,
+        备注: v.备注,
+        状态: r?.状态 || '启用',
+        _access: collect(),
+      }),
       {
-        width: 1120,
-        init(f) {
-          f._node = routes[0].name;
-          f._tab = tabs[0];
-          function show(n, t) {
-            collect(f);
-            f._node = n;
-            f._tab = t;
-            const key = t === '基础设置' ? t : OA.permissionKey(n) + t;
-            $$('[data-node]', f).forEach((b) => {
-              b.classList.toggle('active', b.dataset.node === n);
-              if (b.dataset.node === n) b.parentNode.open = true;
-            });
-            $$('[data-perm]', f).forEach((b) => b.setAttribute('aria-selected', b.dataset.perm === t));
-            $('[data-label]', f).textContent = t === '基础设置' ? t : n;
-            const specs = [
-              '查看:check 新增:check 编辑:check 删除:check 导入:check 导出:check',
-              '数据范围:~全部|本部门|本人|自定义 指定部门:@+部门',
-              '基本信息:check 工作信息:check 薪资信息:check 劳动合同:check',
-              '备注:area ' + state,
-            ][tabs.indexOf(t)];
-            $('[data-right]', f).innerHTML = fields(specs, draft[key] || r || {});
-            f._key = key;
-          }
-          $$('[data-node]', f).forEach((b) => (b.onclick = () => show(b.dataset.node, f._tab)));
-          $$('[data-perm]', f).forEach((b) => (b.onclick = () => show(f._node, b.dataset.perm)));
-          $('[data-find]', f).onclick = () => {
-            const b = $$('[data-node]', f).find((b) => b.textContent.includes($('.tree input', f).value));
-            if (b) b.click();
-            else toast('未找到匹配的菜单', true);
-          };
-          show(f._node, f._tab);
+        width: 640,
+        init(f, d) {
+          d.classList.add('acc-permissions', 'role-editor');
+          collect = OA.permissions.mount(f, r);
+          const panel = $('[aria-label="基础设置"]', f);
+          panel.innerHTML = '<div class="form">' + fields('首页:text:请输入首页跳转标识 备注:area', settings) + '</div>';
+          const note = f.elements.备注, count = document.createElement('span');
+          note.maxLength = 500;
+          count.className = 'muted role-count';
+          note.after(count);
+          note.oninput = () => { count.textContent = note.value.length + ' / 500'; };
+          note.oninput();
         },
       }
     );
-    function collect(f) {
-      if (!f._key) return;
-      const { 角色名称, 所属角色, ...v } = values(f);
-      draft[f._key] = v;
-    }
   }
   function menu(r, c, b) {
     const child = b.dataset.act === '新增子菜单',
@@ -198,7 +143,7 @@
   register('角色管理', () => ({
     filters: '角色名称',
     search: '查看',
-    tools: '新增角色',
+    tools: '新增',
     cols: '序号 ID 角色名称 备注 状态',
     ops: '编辑 删除',
     switches: '状态',
@@ -208,7 +153,7 @@
       备注: i === 0 ? '系统管理员' : '',
       状态: '启用',
     })),
-    actions: { 新增角色: (r, c) => permission(r, c), 编辑: (r, c) => permission(r, c) },
+    actions: { 新增: permission, 编辑: permission },
   }));
   handlers.人员信息字段 = (page = OA.page) => {
     const data = read('required', { 姓名: '是', 手机号: '是', 银行卡号: '是', 身份证: '是' });
