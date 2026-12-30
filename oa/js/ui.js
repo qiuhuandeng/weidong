@@ -309,6 +309,7 @@
       }
       if (result!==false && d.open) d.close();
     };
+    mountSinglePickers(form);
     d.showModal();
     init?.(form, d);
     fit(d);
@@ -328,6 +329,259 @@
     );
   const confirm = (title, msg, save, ok = '确定') =>
     dialog(title, '<p class="prompt">' + esc(msg) + '</p>', save, { width: 424, modal: true, ok });
+  // 筛选与表单共用选项、级联和定位逻辑，只有列表多选收起为首项和余数。
+  function departmentItems(){
+    const db=OA.org.snapshot(), labels=OA.org.departmentChoices(db);
+    const id=n=>labels.has(n.name)?n.name:n.name+'（'+n.code+'）';
+    return OA.org.nodes(db).filter(n=>n.enabled).map(n=>({
+      id:id(n),name:id(n),code:n.code,title:labels.get(id(n)),parent:db.nodes[n.parent] && id(db.nodes[n.parent])
+    }));
+  }
+  function mountSinglePickers(root) {
+    for(const b of $$('.picker [data-pick="人员"],.picker [data-pick="岗位"],.picker [data-pick="部门"],.picker [data-pick="部门树"]',root)){
+      const host=b.closest('.picker'), field=$('input',host), key=b.dataset.pick;
+      const tree=key==='部门树';
+      let items;
+      if(key==='部门'||tree)items=departmentItems();
+      else if(key==='人员'){
+        items=OA.directory().map(p=>({id:p.name,name:p.name,code:'P'+p.id,title:p.name+' · '+p.dept}));
+      }else items=split(choices[key]).map(name=>({id:name,name}));
+      choicePicker(host,field.name,items,field.value,{multi:false,tree,clearable:true,required:field.required,placeholder:tree?'请选择部门':field.placeholder});
+    }
+  }
+  function choicePicker(host,name,items,initial,opts={}) {
+    const multi=opts.multi!==false, selected=new Set((multi?String(initial || '').split('、'):[initial]).filter(Boolean));
+    const tree=!multi && opts.tree;
+    const compact=!tree && (!multi || !!host.closest('.filters'));
+    const byId=new Map(items.map(n=>[n.id,n])), children=new Map();
+    for (const n of items) {
+      const parent=byId.has(n.parent)?n.parent:'';
+      if (!children.has(parent)) children.set(parent,[]);
+      children.get(parent).push(n);
+    }
+    const finder='<input type="search" autocomplete="off" aria-label="搜索'+esc(name)+'" placeholder="搜索'+esc(name)+'">';
+    host.innerHTML='<div class="acc-choice'+(compact?' acc-filter':'')+'"><input type="hidden" name="'+esc(name)+'">'+
+      '<div class="acc-values"></div>'+(compact?finder:'')+
+      (compact||tree?button('','icon acc-clear','aria-label="清空'+esc(name)+'"','close'):'')+
+      '<button type="button" class="acc-trigger" aria-expanded="false" aria-label="'+esc(name)+'">'+icon('down')+'</button>'+
+      '<div popover="'+(multi?'auto':'manual')+'" class="acc-pop" aria-label="'+esc(name)+'选项">'+
+      (compact?'':finder)+'<div class="acc-levels"></div></div></div>';
+    const box=$('.acc-choice',host), trigger=$('.acc-trigger',box), value=$('input[type=hidden]',box),
+      display=$('.acc-values',box), pop=$('.acc-pop',box), search=$('input[type=search]',box), levels=$('.acc-levels',pop);
+    let path=[], observer, pressedOpen=false;
+    const clear=$('.acc-clear',box);
+    function syncSingle(opened=pop.matches(':popover-open')){
+      const item=byId.get(value.value), text=item?.name || value.value;
+      selected.clear();
+      if(value.value) selected.add(value.value);
+      if(tree){
+        display.textContent=text || opts.placeholder || '请选择';
+        display.title=item?.title || text;
+        display.classList.toggle('acc-placeholder',!text);
+        if(!opened)search.value='';
+      }else{
+        search.value=opened?'':text;
+        search.placeholder=(opened && text) || opts.placeholder || '请选择';
+        search.title=item?.title || text;
+      }
+      search.disabled=trigger.disabled=value.disabled || value.readOnly;
+      clear.hidden=!opts.clearable || !text || search.disabled;
+      search.setAttribute('aria-expanded',String(opened));
+    }
+    function paint() {
+      value.value=[...selected].join('、');
+      if(!multi)return syncSingle();
+      const keys=[...selected];
+      if(compact){
+        trigger.hidden=!!keys.length;
+        $('.acc-clear',box).hidden=!keys.length;
+        search.placeholder=keys.length?'':opts.placeholder || '全部';
+        display.hidden=!keys.length;
+      }
+      display.innerHTML=selected.size?(compact?keys.slice(0,1):keys).map(k=>{
+        const n=byId.get(k), text=n?.name || k;
+        return '<span class="acc-value" title="'+esc(n?.title || text)+'"><span>'+esc(text)+'</span>'+
+          (multi?button('','icon','aria-label="移除'+esc(text)+'" data-remove="'+esc(k)+'"','close'):'')+'</span>';
+      }).join(''):'<span class="acc-placeholder">'+esc(opts.placeholder || '请选择')+'</span>';
+      if(compact && keys.length>1){
+        const rest=keys.slice(1).map(k=>byId.get(k)?.name || k).join('、');
+        display.insertAdjacentHTML('beforeend','<span class="acc-count" title="'+esc(rest)+'">+ '+(keys.length-1)+'</span>');
+      }
+    }
+    function place() {
+      const r=box.getBoundingClientRect();
+      const below=innerHeight-r.bottom, above=r.top, up=below<300 && above>below;
+      const columns=tree?3:Math.min(3,levels.childElementCount);
+      const width=compact && levels.childElementCount===1?r.width:
+        Math.min(innerWidth-24,Math.max(r.width,columns*216+2));
+      const left=Math.max(12,Math.min(r.left,innerWidth-width-12)), gap=compact?10:5;
+      pop.classList.toggle('opens-up',up);
+      pop.style.setProperty('--tip',r.left+r.width/2-left+'px');
+      levels.style.setProperty('--columns',Math.min(levels.childElementCount,Math.max(1,Math.floor((width-2)/207))));
+      Object.assign(pop.style,{width:width+'px',left:left+'px',
+        top:up?'auto':r.bottom+gap+'px',bottom:up?innerHeight-r.top+gap+'px':'auto',
+        maxHeight:Math.max(100,(up?above:below)-16)+'px'});
+    }
+    function draw(reset=false) {
+      const word=search.value.trim().toLowerCase();
+      const matches=items.filter(n=>n.selectable!==false && [n.name,n.code,n.title,n.suffix].some(x=>x?.toLowerCase().includes(word)));
+      const groups=word?[matches]:['',...path].map(k=>children.get(k)||[]);
+      const previous=reset?[]:$$('.acc-level',levels).map(el=>el.scrollTop);
+      levels.innerHTML=groups.map((group,i)=>'<div class="acc-level">'+(group.map(n=>{
+        const k=esc(n.id), expand=!word && children.has(n.id), checked=selected.has(n.id);
+        const text=n.name+(n.suffix || '')+(word && byId.has(n.parent)?' · '+byId.get(n.parent).name:'');
+        if(compact) {
+          const branch='data-expand="'+k+'" data-level="'+i+'" aria-expanded="'+(path[i]===n.id)+'"';
+          const choice=n.selectable===false?branch:'data-value="'+k+'" aria-pressed="'+checked+'"';
+          return '<div class="acc-option'+(path[i]===n.id?' current':'')+'" title="'+esc(n.title || n.name)+'">'+
+            '<button type="button" '+choice+'><span>'+esc(text)+'</span></button>'+
+            (expand?'<button type="button" class="acc-branch" '+branch+' aria-label="展开'+esc(n.name)+'">'+icon('down')+'</button>':'')+'</div>';
+        }
+        return '<div class="acc-option'+(path[i]===n.id?' current':'')+'" title="'+esc(n.title || n.name)+'">'+
+          (n.selectable===false?'<span class="acc-spacer"></span>':'<input type="'+(multi?'checkbox':'radio')+'" aria-label="'+esc(n.name)+'" data-value="'+k+'" '+(checked?'checked':'')+'>')+
+          '<button type="button" '+(expand?'data-expand="'+k+'" data-level="'+i+'" aria-expanded="'+(path[i]===n.id)+'"':'data-value="'+k+'"')+
+          '><span>'+esc(text)+'</span>'+(expand?icon('down'):'')+'</button></div>';
+      }).join('') || '<div class="acc-empty">'+(word?'未找到匹配项':'暂无可选项')+'</div>')+'</div>').join('');
+      $$('.acc-level',levels).forEach((el,i)=>{el.scrollTop=previous[i] || 0;});
+      place();
+      levels.scrollLeft=levels.scrollWidth;
+    }
+    function change(k) {
+      const before=value.value;
+      if (!multi || k==null) selected.clear();
+      if (k!=null) {
+        if (selected.has(k)) selected.delete(k); else selected.add(k);
+      }
+      if(compact) search.value='';
+      paint();
+      if (pop.matches(':popover-open')) {
+        if (!multi) {
+          pop.hidePopover();
+          (tree?trigger:search).focus({preventScroll:true});
+          if(!tree)search.select();
+        }
+        else {draw();search.focus({preventScroll:true});}
+      }
+      opts.onChange?.([...selected]);
+      if(!multi && before!==value.value)value.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    function open(keepText=false) {
+      if (pop.matches(':popover-open')) return pop.hidePopover();
+      path=[];
+      for(let n=byId.get([...selected][0]);n && byId.has(n.parent);n=byId.get(n.parent)) path.unshift(n.parent);
+      if(tree){
+        // 首次打开即展示层级，只有点击单选圆点或末级名称才提交。
+        if(children.has(value.value) && value.value)path.push(value.value);
+        while(path.length<2){
+          const next=children.get(path.at(-1)||'')?.find(n=>children.has(n.id));
+          if(!next)break;
+          path.push(next.id);
+        }
+      }
+      if(!keepText) search.value='';
+      const typed=search.value;
+      pop.showPopover({source:compact?search:trigger});
+      if(!multi)search.value=typed;
+      draw(true);
+      search.focus({preventScroll:true});
+      if(!multi && !keepText)$(tree?'input:checked':'[aria-pressed=true]',levels)?.scrollIntoView({block:'nearest'});
+    }
+    // 原生弹层会在 click 之前自动收起，点击触发器第二次时不能立刻重开。
+    box.onpointerdown=e=>{pressedOpen=pop.matches(':popover-open');};
+    box.onclick=e=>{
+      if (e.composedPath().includes(pop) || search.disabled) return;
+      if(!multi && e.target===search && pop.matches(':popover-open'))return;
+      const remove=e.target.closest('[data-remove]');
+      if (e.target.closest('.acc-clear')) change(null);
+      else if (remove) change(remove.dataset.remove);
+      else if(e.detail && pressedOpen) pop.hidePopover();
+      else open();
+    };
+    pop.onbeforetoggle=e=>{
+      const opened=e.newState==='open';
+      trigger.setAttribute('aria-expanded',String(opened));
+      if(!multi)syncSingle(opened);
+      else if(compact && !opened) search.value='';
+      observer?.abort();
+      if (!opened) return;
+      observer=new AbortController();
+      const signal=observer.signal;
+      // 在输入框内移动光标不应触发原生弹层的外部点击收起。
+      if(!multi){
+        const outside=e=>{if(!e.composedPath().includes(box))pop.hidePopover();};
+        document.addEventListener('pointerdown',outside,{signal,capture:true});
+        document.addEventListener('focusin',outside,{signal,capture:true});
+        box.closest('dialog')?.addEventListener('close',()=>pop.hidePopover(),{signal});
+      }
+      window.addEventListener('resize',place,{signal});
+      box.closest('.drawer')?.addEventListener('animationend',place,{signal,once:true});
+      document.addEventListener('scroll',e=>{
+        if (!pop.contains(e.target) && box.isConnected) place();
+      },{capture:true,signal});
+      box.closest('dialog')?.addEventListener('close',()=>observer.abort(),{signal});
+    };
+    search.oninput=()=>{
+      if(compact && !pop.matches(':popover-open')) return open(true);
+      if(!tree)path=[];
+      draw(true);
+    };
+    search.onkeydown=e=>{
+      if(e.isComposing) return;
+      if(compact && e.key==='ArrowDown' && !pop.matches(':popover-open')){
+        e.preventDefault();open();return;
+      }
+      if(!pop.matches(':popover-open')) return;
+      if(!multi && e.key==='Escape'){e.preventDefault();pop.hidePopover();if(tree)trigger.focus();return;}
+      if(!multi && e.key==='Tab'){pop.hidePopover();return;}
+      if(!multi && ['ArrowDown','ArrowUp','Enter'].includes(e.key)){
+        e.preventDefault();
+        const hits=$$(tree?'input[data-value]':'button[data-value]',levels);
+        const active=hits.findIndex(b=>b.classList.contains('highlight'));
+        if(e.key==='Enter'){
+          if(active>=0 || hits.length===1)change(hits[Math.max(0,active)].dataset.value);
+          return;
+        }
+        if(!hits.length)return;
+        const next=e.key==='ArrowDown'?(active+1)%hits.length:active<=0?hits.length-1:active-1;
+        hits[active]?.classList.remove('highlight');
+        hits[next].classList.add('highlight');
+        hits[next].scrollIntoView({block:'nearest'});
+        return;
+      }
+      if(e.key==='Enter' || e.key==='ArrowDown') {
+        e.preventDefault();
+        const hits=$$(compact?'button[data-value]':'input[data-value]',levels);
+        if(e.key==='Enter' && hits.length===1) change(hits[0].dataset.value);
+        else if(hits.length) hits[0].focus();
+      }
+    };
+    levels.onclick=e=>{
+      const el=e.target.closest('[data-expand],[data-value]');
+      if(!el)return;
+      if(el.dataset.expand) {
+        path=path.slice(0,+el.dataset.level);
+        path.push(el.dataset.expand);
+        draw();
+        $$('.acc-level',levels).at(-1).scrollTop=0;
+        if(!multi)search.focus({preventScroll:true});
+      } else change(el.dataset.value);
+    };
+    if(!multi){
+      box.classList.add('is-single');
+      box.classList.toggle('acc-tree',!!tree);
+      display.hidden=!tree;
+      value.required=!!opts.required;
+      search.setAttribute('role','combobox');
+      search.setAttribute('aria-autocomplete','list');
+      search.onfocus=()=>{if(!pop.matches(':popover-open'))search.select();};
+      search.onchange=e=>e.stopPropagation();
+      if(!tree)trigger.tabIndex=-1;
+    }
+    paint();
+    // 关联需求等业务会直接回填或锁定表单的原始值。
+    if(!multi)new MutationObserver(()=>syncSingle()).observe(value,{attributes:true,attributeFilter:['value','disabled','readonly']});
+  }
+
   function picker(title, list, value, save, multiple = true, labels) {
     const selected = new Set(
       String(value || '')
@@ -389,6 +643,26 @@
         },
       }
     );
+  }
+  function batchPeople(items,done) {
+    dialog('批量选择','<div class="form">'+
+      fields('批量输入:~ID|名称',{批量输入:'名称'})+
+      '<textarea name="关键词" required rows="8" maxlength="500" placeholder="按所选方式输入员工姓名或 OA 编号，每行一人，最多 100 人"></textarea>'+
+      '<small class="muted" data-limit></small></div>',v=>{
+        const lines=[...new Set(v.关键词.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
+        if(lines.length>100) return OA.org.problem('最多支持100个关键字');
+        const matches=lines.map(x=>{
+          if(v.批量输入==='ID')return items.find(p=>p.id===x || 'P'+p.id===x.toUpperCase());
+          const names=items.filter(p=>p.name===x || p.original===x);
+          return names.length===1?names[0]:null;
+        });
+        if(matches.some(x=>!x))return OA.org.problem('未匹配或姓名重复，请核对 OA 编号：'+lines.filter((_,i)=>!matches[i]).join('、'));
+        done(matches);
+      },{init(form){
+        const el=$('textarea',form);
+        el.oninput=()=>$('[data-limit]',form).textContent=el.value.length+' / 500';
+        el.oninput();
+      }});
   }
   function scopePicker(input) {
     const chosen = new Set(input.value.split('、').filter(Boolean));
@@ -466,44 +740,10 @@
               selected();
             }
           };
-          $('[data-batch]', f).onclick = () =>
-            dialog(
-              '批量选择',
-              '<div class="form">' +
-                fields('批量输入:~ID|名称', { 批量输入: '名称' }) +
-                '<textarea name="关键词" required rows="8" maxlength="500" placeholder="请输入关键字，最多支持100个，请使用换行符进行分割"></textarea><small class="muted" data-limit></small></div>',
-              (v) => {
-                const lines = [
-                  ...new Set(
-                    v.关键词
-                      .split(/\r?\n/)
-                      .map((x) => x.trim())
-                      .filter(Boolean)
-                  ),
-                ];
-                if (lines.length > 100) {
-                  toast('最多支持100个关键字', true);
-                  return false;
-                }
-                const names = lines.map((x) => {
-                  const exact = items.find((p) => p[v.批量输入 === 'ID' ? 'id' : 'name'] === x);
-                  return (exact || (v.批量输入 === '名称' && items.find((p) => p.original === x)))?.name;
-                });
-                if (names.some((x) => !x)) {
-                  toast('未匹配到人员：' + lines.filter((_, i) => !names[i]).join('、'), true);
-                  return false;
-                }
-                names.forEach((n) => chosen.add(n));
-                selected();
-              },
-              {
-                init(form) {
-                  const el = $('textarea', form);
-                  el.oninput = () => ($('[data-limit]', form).textContent = el.value.length + ' / 500');
-                  el.oninput();
-                },
-              }
-            );
+          $('[data-batch]', f).onclick = () => batchPeople(items, matches=>{
+            matches.forEach(p=>chosen.add(p.name));
+            selected();
+          });
           draw();
         },
       }
@@ -604,6 +844,10 @@
     edit,
     confirm,
     picker,
+    choicePicker,
+    departmentItems,
+    mountSinglePickers,
+    batchPeople,
     download,
   });
 })();

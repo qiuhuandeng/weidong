@@ -15,6 +15,8 @@
 .rc-head h3,.rc-bar h3 { color:var(--title); margin:0; }
 .rc-head h3 { font-size:17px; margin-bottom:6px; }
 .rc-section { padding-top:18px; }
+.rc-files { display:flex; flex-wrap:wrap; gap:6px 16px; padding-left:calc(var(--label) + 8px); }
+.rc-files > span { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
 .rc-detail .tabs { border-bottom:1px solid var(--line); }
 .rc-stats { display:flex; padding:14px 18px; margin:12px 0; color:#67768d; background:#f5f8fc; border-radius:7px; }
 .rc-stats>div { flex:1; }

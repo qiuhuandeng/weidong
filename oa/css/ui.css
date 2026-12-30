@@ -1055,3 +1055,101 @@ dd {
 .form .capacity > input {
   flex: 0 1 86px;
 }
+
+/* 选择主体和级联部门 */
+.acc-choice {
+  display:flex; align-items:center; gap:4px; min-width:0; width:100%; min-height:32px;
+  padding:3px 7px 3px 9px; border:1px solid var(--border); border-radius:4px; cursor:pointer;
+}
+.acc-choice:focus-within, .acc-choice:has(:popover-open) { border-color:var(--blue) }
+.acc-values { display:flex; flex:1; flex-wrap:wrap; gap:4px; min-width:0; overflow-wrap:anywhere }
+.acc-placeholder { color:#a8abb2 }
+.acc-trigger { color:var(--muted); width:20px; height:24px }
+.acc-trigger svg, .acc-option svg { width:13px; height:13px; flex:none }
+.acc-trigger[aria-expanded=true] svg { transform:rotate(180deg) }
+.acc-choice:not(.is-single) .acc-value {
+  display:inline-flex; align-items:center; gap:4px; padding:1px 5px;
+  background:#f2f4f7; border-radius:3px; min-width:0; font-size:12px; line-height:20px;
+}
+.acc-value .icon, .acc-value .icon svg { width:14px; height:14px }
+.acc-pop {
+  position:fixed; inset:auto; margin:0; padding:0; background:#fff; color:var(--text); border:1px solid var(--line);
+  border-radius:4px; box-shadow:0 3px 14px #18223424; cursor:default; overflow:hidden;
+}
+.acc-pop:popover-open { display:flex; flex-direction:column }
+.acc-pop input[type=search] { width:calc(100% - 16px); margin:8px; height:28px; flex:none; font-size:13px }
+.acc-levels { display:flex; overflow-x:auto; min-height:0; scrollbar-width:thin }
+.acc-level { flex:0 0 calc(100% / var(--columns)); overflow:auto; padding-block:4px; max-height:240px; scrollbar-width:thin; overscroll-behavior:contain }
+.acc-level + .acc-level { border-left:1px solid var(--line) }
+.acc-option { display:flex; align-items:center; padding-left:12px; gap:8px; font-size:13px }
+.acc-option.current, .acc-option:hover { background:#f5f7fa }
+.acc-option:has(:checked) { color:var(--blue); background:var(--light) }
+.acc-option button { flex:1; min-width:0; min-height:34px; justify-content:space-between; padding-right:10px; text-align:left }
+.acc-option button span { overflow:hidden; text-overflow:ellipsis }
+.acc-option svg { transform:rotate(-90deg) }
+.acc-empty { color:var(--muted); text-align:center; padding:20px 0 }
+.acc-spacer { width:14px }
+
+/* 多选筛选保持单行，表单内的多选仍完整展示。 */
+.acc-filter {
+  height:var(--mini); min-height:0; padding:2px 8px 2px 4px; gap:5px;
+  font-size:12px; background:#fff;
+}
+.account-page .acc-filter { height:32px }
+.acc-filter .acc-values { flex:0 1 auto; max-width:calc(100% - 44px); flex-wrap:nowrap; gap:6px }
+.acc-filter:not(.is-single) .acc-value, .acc-filter .acc-count {
+  display:inline-flex; align-items:center; justify-content:center; height:21px;
+  border-radius:4px; color:var(--muted); background:#f0f2f5; padding:0 7px; gap:5px;
+}
+.acc-filter .acc-value > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.acc-filter .acc-count { flex:none; white-space:nowrap }
+.acc-filter .acc-value .icon, .acc-filter .acc-clear { flex:none; color:#a0a6ae }
+.acc-filter .acc-clear { border:1px solid currentColor; border-radius:50%; width:13px; height:13px; padding:0 }
+.acc-filter .acc-clear svg { width:10px; height:10px }
+.acc-filter .icon:hover { color:#606266 }
+.acc-filter input[type=search] {
+  flex:1; min-width:0; width:0; height:100%; background:transparent; padding:0;
+  border:none; outline:none; box-shadow:none; cursor:pointer;
+}
+.acc-filter .acc-values[hidden] + input { padding-left:6px }
+.acc-filter input::-webkit-search-cancel-button { display:none }
+.acc-filter .acc-pop { overflow:visible; padding:5px 0; box-shadow:0 2px 12px #0000001a }
+.acc-filter .acc-pop::before {
+  content:""; position:absolute; left:var(--tip); top:0; width:8px; height:8px;
+  border:1px solid var(--line); border-width:1px 0 0 1px; background:white; transform:translate(-50%,-55%) rotate(45deg);
+}
+.acc-filter .acc-pop.opens-up::before { top:100%; transform:translate(-50%,-45%) rotate(225deg) }
+.acc-filter .acc-level { padding:0; max-height:272px }
+.acc-filter .acc-option { padding:0; gap:0 }
+.acc-filter .acc-option button { padding:0 17px; font-size:13px }
+.acc-filter .acc-option:has(.acc-branch) button:first-child { padding-right:0 }
+.acc-filter .acc-option .acc-branch { flex:0 0 32px; padding:0; justify-content:center }
+.acc-filter .acc-option .acc-branch:hover { color:var(--blue) }
+.acc-filter .acc-option [aria-pressed=true] { color:var(--blue); font-weight:600 }
+.acc-filter .acc-option [aria-pressed=true]::after {
+  content:""; width:5px; height:10px; flex:none; margin:-3px 2px 0;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+/* 可搜索单选直接在控件中输入，面板只显示候选项。 */
+.acc-choice.is-single { padding:0 8px 0 11px; gap:4px; }
+.acc-choice.is-single input[type=search] { padding:0; font-size:inherit; text-overflow:ellipsis; }
+.acc-choice.is-single:has(:popover-open) input[type=search] { cursor:text; }
+.acc-choice.is-single:has(input[type=search]:disabled) { background:#f5f7fa; cursor:not-allowed; }
+.acc-choice.is-single .acc-option button { min-height:31px; }
+.acc-choice.is-single .acc-option [aria-pressed=true]::after { display:none; }
+.acc-choice.is-single .acc-option .highlight { background:#f5f7fa; }
+.acc-choice.is-single .acc-trigger { flex:none; width:16px; }
+.acc-choice.is-single:not(:hover) .acc-clear,
+.acc-choice.is-single:has(:popover-open) .acc-clear,
+.acc-choice.is-single:hover:not(:has(:popover-open)) .acc-clear:not([hidden]) + .acc-trigger { display:none; }
+.acc-choice.is-single .acc-clear { margin:0 1.5px; }
+.acc-choice.is-single .acc-level { max-height:248px; }
+.dbody .acc-choice.is-single { height:var(--control); font-size:13px; }
+.filters .acc-tree { min-height:var(--mini); height:var(--mini); font-size:12px; }
+.acc-tree .acc-values { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.acc-tree .acc-clear { flex:none; color:var(--muted); }
+.acc-tree .acc-clear svg { width:12px; height:12px; }
+.acc-tree.is-single .acc-pop input[type=search] { padding:0 10px; cursor:text; }
+.acc-tree .acc-option input[type=radio] { flex:none; width:14px; }
+.acc-tree.is-single .acc-option button { min-height:34px; }
+.acc-tree .acc-option:has(.highlight) { background:#f5f7fa; }

@@ -357,6 +357,7 @@
           姓名: p?.姓名 || r.姓名,
           手机号: p?.手机号 || r.手机号,
           部门: job?.部门 || r.部门,
+          _deptIds: O.path(snapshot,snapshot.nodes[job?._node || O.initialId(r.部门,snapshot)]).map(n=>n.id),
           岗位: job?.岗位 || r.岗位,
           职位: job?.岗位 || r.职位,
           企业用户ID: uid || '—',

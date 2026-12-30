@@ -41,10 +41,8 @@
       for (let i=0;i<sorted.length-1;i++) {
         const a=sorted[i], b=sorted[i+1], band=R.at(bands,a);
         const job=atJob(period,a), day=a.slice(0,10);
-        const db=config.snapshot(a), context={...job,ID:p.ID};
-        const plan=P.best(config.plans,context,day,db);
-        const rule=P.best(config.wageRules.filter(r=>plan?._ruleId?r._id===plan._ruleId:
-          P.effective(r,day)?.名称===plan?.考勤计薪规则),context,day,db);
+        const db=config.snapshot(a), context={...job,ID:p.ID,_workCo:period.co};
+        const {plan,rule}=P.salaryMatch(config.plans,config.wageRules,context,day,db);
         const ruleStart=rule?._range?.start;
         const prior=parts.at(-1), key=config.payer('底薪',context,a);
         if (prior && prior.end===a && prior.period===period.id && prior.path===job.path && prior.job===job.job &&
@@ -132,7 +130,8 @@
     const wageRules=OA.dataset('计薪规则',P.ruleRows()).all();
     const snapshot=t=>{if (!dates.has(t)) dates.set(t,O.snapshot(t));return dates.get(t);};
     function payer(kind,context,t){
-      const r=P.best(rules.filter(x=>x.类型===kind),context,t.slice(0,10),snapshot(t));
+      const db=snapshot(t),co=context._workCo || O.findCorp(db,context.corp)?.id;
+      const r=P.best(rules.filter(x=>x.类型===kind),{...context,_workCo:co},t.slice(0,10),db);
       return {payer:r?.发放公司 || '待配置',account:r?.付款账户 || ''};
     }
     return {input:OA.wageInputs.inputs(month),plans,payer,snapshot,wageRules,boundaries:P.boundaries([...plans,...rules,...wageRules],month+'-01T00:00',nextMonth(month)+'-01T00:00'),
@@ -170,7 +169,7 @@
       const type=x.kind==='退款冲回'?'绩效':'底薪';
       const original=db.bills[x.origin]?.snapshot;
       const line=[...(original?.parts || []),...(original?.orders || [])].find(l=>l.id===x.ref || l.path===x.path && l.period===x.period && (type==='绩效'?l.order:!l.order));
-      Object.assign(x,line?.payer?{payer:line.payer,account:line.account}:config.payer(type,{ID:p.ID,node:line?.node,job:line?.job},from));
+      Object.assign(x,line?.payer?{payer:line.payer,account:line.account}:config.payer(type,{ID:p.ID,node:line?.node,job:line?.job,corp:line?.corp || x.corp},from));
     }
     const payer=unique([...parts,...bonus,...shifts.flatMap(s=>s.parts),...adjustments].map(x=>x.payer));
     const b = {
@@ -180,7 +179,7 @@
       allowance:sum(shifts,'amount'), commission:sum(bonus,'amount'), correction:sum(adjustments,'amount'), issues:[],
     };
     OA.wageInputs.evaluate(b,p,days,periods,config,clock(to)-clock(from));
-    if(parts.some(x=>!x.plan||x.rule==='未匹配')) b.issues.push('请检查薪酬方案及计薪规则的适用范围');
+    if(parts.some(x=>!x.plan||x.rule==='未匹配')) b.issues.push('请检查薪酬方案的适用范围和计薪规则包的有效版本');
     b.pay = b.fixed + b.allowance + b.variable + sum(adjustments.filter((x) => x.kind !== '退款冲回'),'amount');
     b.perf = b.commission + sum(adjustments.filter((x) => x.kind === '退款冲回'),'amount');
     b.total = b.pay + b.perf;

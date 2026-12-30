@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const {settlement:S,org:O,confirm,toast,dialog,edit,table,info}=OA;
+  const {settlement:S,org:O,confirm,toast,dialog,edit,table,info,esc}=OA;
   const {money}=S;
   const net=(b,kind)=>kind==='底薪'?b.pay-(b.deduct||0):b.perf;
   const batchMonth=()=>OA.params.get('month')||S.demoMonth;
@@ -44,14 +44,28 @@
           return c.save(row,data);
         },{after:'<p class="note">补贴填正数，扣减填负数。只计入业务日期所在薪期的底薪。</p>',init(f){f.elements.金额.step='0.01';}});
     }
-    return OA.list('浮动数据',{tabs,defaultTab:'浮动数据',switchTab,store:'月结浮动',
-      filters:'薪期:month 关键词:text:姓名或OA编号',defaults:{薪期:state.query?.薪期||state.floating||batchMonth()},
-      alias:{关键词:r=>r.姓名+r.OA编号},all(){state.floating=this.q.薪期||=batchMonth();if(state.query)state.query.薪期=this.q.薪期;return store.all();},
+    return OA.list('浮动数据',OA.salaryUI.salaryFilters({tabs,defaultTab:'浮动数据',switchTab,store:'月结浮动',
+      filters:'薪期:month 部门:@+部门 钉钉主体:@+主体 关键词:text:姓名或OA编号',defaults:{薪期:state.query?.薪期||state.floating||batchMonth()},
+      alias:{关键词:r=>r.姓名+r.OA编号},all(){
+        state.floating=this.q.薪期||=batchMonth();
+        if(state.query)state.query.薪期=this.q.薪期;
+        const records=store.all().filter(r=>r.薪期===state.floating);
+        if(!records.length) return [];
+        const bills=new Map(S.calculate(state.floating).map(v=>[v.b.number,v.b]));
+        const staff=new Map(O.staff().map(p=>[p.OA编号,p]));
+        return records.map(r=>{
+          const at=r.业务日期+'T12:00', parts=bills.get(r.OA编号)?.parts || [];
+          const part=parts.find(x=>x.start<=at && at<x.end) || parts.find(x=>x.start.startsWith(r.业务日期));
+          if(part) return {...r,_paths:part.path,钉钉主体:part.corp};
+          const p=staff.get(r.OA编号),job=p && O.present(p,O.snapshot(at));
+          return {...r,_paths:job?.组织路径,钉钉主体:job?.在岗主体};
+        });
+      },
       cols:'姓名 OA编号 薪期 业务日期 项目 金额 原因',tools:'新增 导入浮动数据 导出',ops:'编辑 删除',
       actions:{导入浮动数据:importChanges,新增:change,编辑:change,删除:(r,c)=>confirm('删除浮动数据','确定删除本项并重新计算未封账工资吗？',()=>{
         if(S.load().bills['JS-'+r.薪期.replace('-','')+'-'+r.OA编号]?.closed)return O.problem('已封账，请使用跨期调整');
         return c.save(r,null);
-      })}});
+      })}}));
   }
   function receipt(view,kind){
     const x=view.saved?.checks?.[kind];
@@ -146,22 +160,36 @@
   }
   function list(tab,tabs,switchTab,perf,review,state){
     const kind=perf?'绩效':'底薪', sheet=perf?'绩效单':'工资单', title=review?(perf?'绩效核对':'工资核对'):sheet;
+    const {join,salaryFilters,companyCell}=OA.salaryUI;
+    OA.choices.月结核对状态=['待确认',...(perf?['待底薪核对']:[]),'未发送','待核对','有反馈','已核对'];
     function row(v){
       const b=v.b,x=receipt(v,kind);
-      return {_id:b.id,_view:v,姓名:b.name,OA编号:b.number,薪期:b.month,成本组织:[...new Set(b.costs.map(s=>s.path))].join('、'),
+      // 只取对应工资类型的付款明细，任职主体筛选仍保留整张月结单。
+      const lines=perf?[...b.orders,...b.adjustments.filter(x=>x.kind==='退款冲回')]:
+        [...b.parts,...b.work.flatMap(x=>x.parts || [x]),...(b.extras || []),...(b.deductions || []),
+          ...b.adjustments.filter(x=>x.kind!=='退款冲回')];
+      return {_id:b.id,_view:v,姓名:b.name,OA编号:b.number,薪期:b.month,
+        成本组织:join((perf?lines:b.costs).map(s=>s.path)),钉钉主体:join(b.parts.map(s=>s.corp)),
+        发放公司:join(lines.map(s=>s.payer || b.payer)),
         版本:x?'V'+x.version:'—',应发:money(perf?b.perf:b.pay),个人扣款:money(perf?0:b.deduct||0),实发:money(net(b,kind)),
         结算状态:v.stage,复核提示:v.stage==='待处理'?b.issues.join('，'):v.stage==='待重核'?'依据已变更':v.frozen?'已封账':'—',核对状态:x?.state||(perf&&!isDone(receipt(v,'底薪'))?'待底薪核对':'待确认'),
         发放限制:v.saved?.holds?.[kind]?'停发':'正常',发送时间:x?.sent,确认时间:x?.signed,确认方式:x?.method,反馈内容:x?.feedback,
         发薪资料:b.bank?'已登记':'待补充'};
     }
     const actionsMap=Object.fromEntries(actions.map(k=>[k,(r,c)=>run(r,c,kind,review,k)]));
-    return OA.list(title,{tabs,defaultTab:tab,switchTab,filters:'薪期:month 部门:@部门 核对状态:待确认|待底薪核对|未发送|待核对|有反馈|已核对 关键词:text:姓名或OA编号',
-      defaults:{薪期:state.month||batchMonth(),关键词:OA.params.get('keyword')||''},alias:{部门:r=>r.成本组织,关键词:r=>r.姓名+r.OA编号},
+    const cfg={tabs,defaultTab:tab,switchTab,
+      filters:'薪期:month 成本组织:@+部门 钉钉主体:@+主体 '+(review?'':'发放公司:@+付款单位 ')+
+        '核对状态:@+月结核对状态 关键词:text:姓名或OA编号',
+      defaults:{薪期:state.month||batchMonth(),关键词:OA.params.get('keyword')||''},alias:{关键词:r=>r.姓名+r.OA编号},
+      cell(r,k){
+        if(k==='钉钉主体')return companyCell(r);
+        if(k==='成本组织')return '<span title="'+esc(r.成本组织)+'">'+esc(join(r.成本组织.split('、').map(path=>path.split(' / ').at(-1))) || '—')+'</span>';
+      },
       all(){
         state.month=this.q.薪期||=batchMonth();
         return S.calculate(state.month).filter(v=>!perf||v.b.orders.length||v.b.perf).filter(v=>!review||receipt(v,kind)).map(row);
       },
-      cols:'姓名 OA编号 薪期 版本 应发 个人扣款 实发 核对状态 '+(review?'发送时间 确认方式 确认时间 反馈内容':'复核提示 发薪资料 发放限制'),
+      cols:'姓名 OA编号 薪期 '+(perf&&!review?'成本组织 ':'')+'钉钉主体 '+(review?'':'发放公司 ')+'版本 应发 个人扣款 实发 核对状态 '+(review?'发送时间 确认方式 确认时间 反馈内容':'复核提示 发薪资料 发放限制'),
       tools:(review?'查看'+sheet+' ':'重新计算 ')+'本月 调整示例月 导出',hint:()=>'<span class="note push">'+(review?'仅显示已确认的'+kind+'，签名和反馈在本机演示':perf?'底薪核对完成后确认绩效':'确认后到工资核对发送工资条')+'</span>',
       ops:r=>['详情',...(r._view.saved?.checkHistory?.some(x=>x.kind===kind)?['历史版本']:[]),...allowed(r._view,kind,review),
         ...(!review&&receipt(r._view,kind)?[perf?'绩效核对':'工资核对']:[]),
@@ -174,7 +202,8 @@
         本月:(_,c)=>{c.q={薪期:OA.month()};c.reset();},调整示例月:(_,c)=>{c.q={薪期:S.demoMonth};c.reset();},
         重新计算:(r,c)=>{c.reset();toast('已按最新依据重算，金额变更需重新确认');},
         确认封账:(r,c)=>confirm('确认封账','锁定本月计算结果。封账后更正金额需走跨期调整。',()=>S.update([r._view],'确认封账')&&c.reset())}
-    });
+    };
+    return OA.list(title,salaryFilters(cfg,kind));
   }
   OA.payFlow={list,floating,receipt,isDone,net};
 })();

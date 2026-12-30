@@ -420,8 +420,6 @@
       来源:sourceOf(r),...checks.state(r)});
   }
   function listConfig(legacyRows) {
-    const options=O.corpOptions(O.snapshot(),true).map(x=>x[1]);
-    OA.choices.调动主体=options;
     const eligible=r=>!!r._order && T.canExit(r._order);
     const inspect=(r,c,el)=>checks.inspect(r._order,el.dataset.act);
     return {
@@ -441,8 +439,8 @@
           ...samples.flatMap(b=>b.members.map(m=>asRow(m.order))),...past];
       },
       columnKey:'员工调动办理',multi:true,selectable:eligible,
-      filters:'关键词:text:姓名、OA编号或单号 原主体:调动主体:全部 新主体:调动主体:全部 '+checks.phaseFilter+' 发起时间:range 来源:个人调动|批量调动|组织迁移:全部 是否跨主体:是|否:全部 生效时间:range',
-      alias:{新主体:'转入主体',关键词:r=>[r.调动单号,r.组织迁移单号,r.OA编号,r.姓名,r.原部门,r.转入部门].join(' ')},
+      filters:'关键词:text:姓名、OA编号或单号 原主体:@+主体 原部门:@+部门 新主体:@+主体 新部门:@+部门 '+checks.phaseFilter+' 发起时间:range 来源:个人调动|批量调动|组织迁移:全部 是否跨主体:是|否:全部 生效时间:range',
+      alias:{关键词:r=>[r.调动单号,r.组织迁移单号,r.OA编号,r.姓名,r.原部门,r.转入部门].join(' ')},
       cols:['员工','部门变化','主体变化',...checks.columns,'状态','岗位变化','来源','发起时间','生效时间','完成时间','操作人'],
       tools:'发起调动 同步 批量移出 导出',
       cell:(r,k)=>{

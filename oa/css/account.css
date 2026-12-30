@@ -38,39 +38,6 @@
 @container (max-width:420px) {
   .account-page .conditions { grid-template-columns:1fr }
 }
-/* 选择主体和级联部门 */
-.acc-choice {
-  display:flex; align-items:center; gap:4px; min-width:0; width:100%; min-height:32px;
-  padding:3px 7px 3px 9px; border:1px solid var(--border); border-radius:4px; cursor:pointer;
-}
-.acc-choice:focus-within, .acc-choice:has(:popover-open) { border-color:var(--blue) }
-.acc-values { display:flex; flex:1; flex-wrap:wrap; gap:4px; min-width:0; overflow-wrap:anywhere }
-.acc-placeholder { color:#a8abb2 }
-.acc-trigger { color:var(--muted); width:20px; height:24px }
-.acc-trigger svg, .acc-option svg { width:13px; height:13px; flex:none }
-.acc-trigger[aria-expanded=true] svg { transform:rotate(180deg) }
-.acc-choice:not(.is-single) .acc-value {
-  display:inline-flex; align-items:center; gap:4px; padding:1px 5px;
-  background:#f2f4f7; border-radius:3px; min-width:0; font-size:12px; line-height:20px;
-}
-.acc-value .icon, .acc-value .icon svg { width:14px; height:14px }
-.acc-pop {
-  position:fixed; inset:auto; margin:0; padding:0; background:#fff; color:var(--text); border:1px solid var(--line);
-  border-radius:4px; box-shadow:0 3px 14px #18223424; cursor:default; overflow:hidden;
-}
-.acc-pop:popover-open { display:flex; flex-direction:column }
-.acc-pop input[type=search] { width:calc(100% - 16px); margin:8px; height:28px; flex:none; font-size:13px }
-.acc-levels { display:flex; overflow-x:auto; min-height:0; scrollbar-width:thin }
-.acc-level { flex:0 0 calc(100% / var(--columns)); overflow:auto; padding-block:4px; max-height:240px; scrollbar-width:thin; overscroll-behavior:contain }
-.acc-level + .acc-level { border-left:1px solid var(--line) }
-.acc-option { display:flex; align-items:center; padding-left:12px; gap:8px; font-size:13px }
-.acc-option.current, .acc-option:hover { background:#f5f7fa }
-.acc-option:has(:checked) { color:var(--blue); background:var(--light) }
-.acc-option button { flex:1; min-width:0; min-height:34px; justify-content:space-between; padding-right:10px; text-align:left }
-.acc-option button span { overflow:hidden; text-overflow:ellipsis }
-.acc-option svg { transform:rotate(-90deg) }
-.acc-empty { color:var(--muted); text-align:center; padding:20px 0 }
-.acc-spacer { width:14px }
 /* 资料与头像 */
 .acc-editor .acc-form { --label:92px; gap:22px 24px; align-items:start }
 .acc-editor .acc-job { display:grid; gap:18px }

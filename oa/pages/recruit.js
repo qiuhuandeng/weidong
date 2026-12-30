@@ -74,7 +74,7 @@
     const s=model(),initial=old||{用人部门:capacity?.招聘部门,完成时间:date(15),招聘原因:'缺编补招'};
     const db=s.db;
     dialog(old?'调整招聘需求':'新增招聘需求',
-      form('!用人部门:@部门 !完成时间:date !招聘原因:缺编补招|业务扩张|人员替补|其他',{...initial,用人部门:old?.招聘部门||initial.用人部门},true)+
+      form('!用人部门:@部门树 !完成时间:date !招聘原因:缺编补招|业务扩张|人员替补|其他',{...initial,用人部门:old?.招聘部门||initial.用人部门},true)+
       '<div class="rc-group"><div class="rc-bar"><h3>招聘岗位</h3>'+(old?'':button('添加','link','data-more','plus'))+'</div>'+
       '<div data-lines></div><div class="rc-tip" data-note></div></div>'+form('需求说明:area',initial),
       (v,f)=>{
@@ -93,7 +93,7 @@
       },{width:860,ok:old?'保存':'提交',init(f){
         const dept=f.elements.用人部门,lines=$('[data-lines]',f),note=$('[data-note]',f);
         const locked=!!old&&old.状态!=='已驳回';
-        if(locked)dept.closest('.picker').querySelectorAll('button').forEach(x=>x.disabled=true);
+        dept.readOnly=locked;
         const jobs=choices.岗位;
         function draw(items){
           lines.innerHTML='<div class="rc-job rc-label"><span>岗位</span><span>编制</span><span>在职</span><span>缺编</span><span>招聘中</span><span>本次招聘人数</span><span></span></div>'+
@@ -129,7 +129,7 @@
       }});
   }
   register('招聘需求',()=>({
-    all:()=>model().needs,filters:'招聘部门:@部门 招聘岗位:岗位 负责人:@人员 完成时间:range',tools:'新增',
+    all:()=>model().needs,filters:'招聘部门:@部门树 招聘岗位:岗位 负责人:@人员 完成时间:range',tools:'新增',
     states:'全部 待确认 待分配 招聘中 已完成 已关闭 已驳回',
     cols:'序号 招聘部门 招聘岗位 招聘人数 已入职 待入职 招聘进度 负责人 完成时间 状态',
     label:k=>({负责人:'招聘负责人',完成时间:'要求完成时间'})[k],minWidths:{招聘进度:136},
@@ -149,21 +149,80 @@
   const personal='!姓名 性别:女|男 年龄:number 学历:高中|大专|本科|硕士|其他 工作年限:number 简历:file';
   const personalKeys=split('姓名 手机号 性别 年龄 学历 工作年限 简历');
   function editTalent(c,t){
-    edit(t?'编辑人才':'新增人才','!手机号:tel '+personal,t||{},v=>{
-      if(model().talents.some(x=>x.手机号===v.手机号&&x._id!==t?._id))return O.problem('人才库中已有此手机号，可直接邀约');
-      return persist(c,[['人才库',t?._id||id(),{...v,简历:v.简历||t?.简历||'',...(!t?{_profile:true}:{})}]]);
+    const duplicate=phone=>model().talents.some(x=>x.手机号===phone&&x._id!==t?._id);
+    // 保留历史人才档案的编辑方式，不要求补录投递信息。
+    if(t&&!t._delivery)return edit('编辑人才','!手机号:tel '+personal,t,v=>{
+      if(duplicate(v.手机号))return O.problem('人才库中已有此手机号，可直接邀约');
+      return persist(c,[['人才库',t._id,{...v,简历:v.简历||t.简历||''}]]);
     },{width:860});
+    const db=O.snapshot(),delivery=t?._delivery||{投递时间:date(),招聘者:people[0]};
+    const files=t?.简历?t.简历.split('\n'):[];
+    let next=false;
+    dialog(t?'编辑人才':'新增人才','<div class="form double">'+
+      fields('!人才姓名 !手机号:tel',{人才姓名:t?.姓名,手机号:t?.手机号})+
+      '<div class="field"><span class="label required">简历附件：</span><div class="control">'+
+      '<input type="file" name="简历附件" aria-label="简历附件" multiple hidden data-resume>'+
+      button('添加图片/文件','link','data-add-resume','plus')+'<span class="muted" data-file-count></span></div></div>'+
+      fields('!性别:女|男',t||{})+
+      '<div class="full rc-files" data-files hidden></div>'+
+      (t?fields('年龄:number 学历:高中|大专|本科|硕士|其他 工作年限:number',t):'')+
+      '<h3 class="full">投递信息</h3>'+fields('!投递时间:date !岗位',delivery)+
+      '<div class="field"><span class="label required">用人部门：</span><div class="control" data-dept></div></div>'+
+      fields('!招聘者:@人员 !招聘渠道',delivery)+'</div>',(v,f,d)=>{
+      if(!files.length)return O.problem('请添加简历附件');
+      if(!v.用人部门)return O.problem('请选择用人部门');
+      if(duplicate(v.手机号))return O.problem('人才库中已有此手机号，可直接邀约');
+      const data={_profile:true,姓名:v.人才姓名,手机号:v.手机号,性别:v.性别,简历:files.join('\n'),
+        _delivery:{投递时间:v.投递时间,岗位:v.岗位,_node:v.用人部门,用人部门:R.department(db,v.用人部门),招聘者:v.招聘者,招聘渠道:v.招聘渠道}};
+      if(t)Object.assign(data,{年龄:v.年龄,学历:v.学历,工作年限:v.工作年限});
+      if(!persist(c,[['人才库',t?._id||id(),data]]))return false;
+      if(next){d.close();editTalent(c);}
+    },{width:860,ok:'确认',init(f){
+      const departments=O.nodes(db).filter(n=>n.enabled).map(n=>({
+        id:n.id,parent:n.parent,name:R.department(db,n.id),code:n.code,title:O.label(db,n)
+      }));
+      OA.choicePicker($('[data-dept]',f),'用人部门',departments,delivery._node,{multi:false,tree:true,placeholder:'请选择部门'});
+      const input=$('[data-resume]',f),add=$('[data-add-resume]',f),list=$('[data-files]',f);
+      function renderFiles(){
+        $('[data-file-count]',f).textContent=files.length+'/5';
+        add.disabled=files.length>=5;
+        list.hidden=!files.length;
+        list.innerHTML=files.map((name,i)=>'<span>'+esc(name)+button('移除','link','data-remove-file="'+i+'"')+'</span>').join('');
+      }
+      add.onclick=()=>input.click();
+      input.onchange=()=>{
+        const selected=Array.from(input.files,file=>file.name);
+        input.value='';
+        if(files.length+selected.length>5)return O.problem('简历附件最多添加 5 个');
+        files.push(...selected);
+        renderFiles();
+      };
+      list.onclick=e=>{
+        const b=e.target.closest('[data-remove-file]');
+        if(b){files.splice(+b.dataset.removeFile,1);renderFiles();}
+      };
+      renderFiles();
+      if(!t){
+        $('.dfoot',f).insertAdjacentHTML('beforeend',button('确认并录入下一个','primary','data-next'));
+        $('[data-next]',f).onclick=()=>{next=true;f.requestSubmit();next=false;};
+      }
+    }});
   }
   function apply(c,{talent,need,old}={}){
     const s=model(),p=s.byPerson.get(talent||old?._candidate),current=need||old?._need;
     const vacancies=s.needs.filter(x=>x.状态==='招聘中'||x._id===current);
     const applicant=p||{};
     const work={招聘者:people[0],投递时间:date(),招聘渠道:'BOSS直聘',...old};
+    if(p?._delivery&&!p.应聘次数&&!old&&!need){
+      const a=p._delivery;
+      Object.assign(work,{招聘部门:R.department(s.db,a._node,a.用人部门),面试岗位:a.岗位,投递时间:a.投递时间,招聘者:a.招聘者,
+        招聘渠道:a.招聘渠道,招聘组:R.defaults(s.db,a._node).招聘组});
+    }
     const head='<div class="field full"><span class="label">关联需求：</span><div class="control">'+
       select('关联需求',vacancies.map(n=>[n._id,needName(n)]),current,'暂不关联，后续可补充')+'</div></div>';
     dialog(old?'编辑应聘':'新增应聘',
       '<div class="form double"><h3 class="full">应聘信息</h3>'+head+
-      fields('!招聘部门:@部门 !面试岗位:岗位 !招聘者:@人员 招聘组:招聘团队 !招聘渠道 !投递时间:date',work)+
+      fields('!招聘部门:@部门树 !面试岗位:岗位 !招聘者:@人员 招聘组:招聘团队 !招聘渠道 !投递时间:date',work)+
       '<h3 class="full">候选人信息</h3>'+fields('!手机号:tel '+personal,applicant)+'<div class="full" data-existing></div>'+
       (old?'':'<h3 class="full">面试安排 <small class="muted">选填</small></h3>'+fields('面试时间:datetime-local 面试官:@+人员 面试方式:到店面试|视频面试|电话面试 面试地点',{面试方式:'到店面试'}))+
       fields('备注:area',work)+'</div>',(v,f)=>{
@@ -191,7 +250,7 @@
             el.招聘部门.value=n.招聘部门;el.面试岗位.value=n.招聘岗位;
             if(defaults){el.招聘者.value=n.负责人||people[0];el.招聘组.value=n.招聘组||'';}
           }
-          el.招聘部门.closest('.picker').querySelectorAll('button').forEach(x=>x.disabled=!!n);
+          el.招聘部门.readOnly=!!n;
           el.面试岗位.disabled=!!n;
         }
         el.关联需求.onchange=()=>choose(true);choose(!old);
@@ -235,7 +294,8 @@
     const today=date();
     let db=O.snapshot(today+'T00:00');
     const content=O.form(fields('姓名:view !预计入职日期:date',{姓名:a.姓名,预计入职日期:today})+
-      O.select('钉钉主体',[])+O.select('录用部门',[])+
+      O.select('钉钉主体',[])+
+      '<div class="field"><span class="label required">录用部门：</span><div class="control" data-hire-dept></div></div>'+
       fields('!录用岗位:岗位 录用备注:area',{录用岗位:a.面试岗位}))+
       '<p class="note">提交后进入「入职管理」的待入职名单，由 HR 确认入职。</p>';
     dialog('入职登记',content,v=>{
@@ -247,11 +307,19 @@
         if(t._staff&&O.staff().some(p=>p._id===t._staff&&!p._active))ticket._staff=t._staff;
         return persist(c,[['应聘记录',a._id,patch],['入职管理',ticket._id,ticket]],'已录用，可在「入职管理」办理入职');
       },{init(f){
-        const {钉钉主体:company,录用部门:dept,预计入职日期:day}=f.elements;
+        const {钉钉主体:company,预计入职日期:day}=f.elements;
         function departments(node){
-          const rows=O.orgOptions(db,n=>!!company.value&&O.corp(db,n)===company.value);
-          dept.replaceChildren(new Option(company.value?'请选择录用部门':'请先选择钉钉主体',''),
-            ...rows.map(([key])=>new Option(R.department(db,key),key,false,key===node)));
+          const nodes=O.nodes(db).filter(n=>n.enabled);
+          const allowed=nodes.filter(n=>company.value&&O.corp(db,n)===company.value);
+          const ids=new Set(allowed.map(n=>n.id));
+          const visible=new Set(allowed.flatMap(n=>O.path(db,n).map(p=>p.id)));
+          const items=nodes.filter(n=>visible.has(n.id)).map(n=>({
+            id:n.id,parent:n.parent,name:R.department(db,n.id),code:n.code,title:O.label(db,n),selectable:ids.has(n.id)
+          }));
+          OA.choicePicker($('[data-hire-dept]',f),'录用部门',items,ids.has(node)?node:'',{
+            multi:false,tree:true,required:true,placeholder:company.value?'请选择部门':'请先选择钉钉主体'
+          });
+          f.elements.录用部门.readOnly=!company.value;
         }
         function update(node){
           db=O.snapshot((day.value||today)+'T00:00');
@@ -261,8 +329,8 @@
           departments(node);
         }
         update(a._node||O.initialId(a.招聘部门,db));
-        company.onchange=()=>departments(dept.value||a._node);
-        day.onchange=()=>update(dept.value);
+        company.onchange=()=>departments(f.elements.录用部门.value||a._node);
+        day.onchange=()=>update(f.elements.录用部门.value);
       }});
   }
   const businessOps=a=>({
@@ -308,7 +376,8 @@
     detail(c,'人才详情','基本信息 应聘经历 入职经历 跟进记录',(s,tab)=>{
       const p=s.byPerson.get(key),apps=s.apps.filter(a=>a._candidate===key);
       const content={
-        基本信息:()=>info(p,'姓名 手机号 性别 年龄 学历 工作年限 简历 应聘次数 入职次数'),
+        基本信息:()=>info(p,'姓名 手机号 性别 年龄 学历 工作年限 简历 应聘次数 入职次数')+
+          (p._delivery?'<h3>投递信息</h3>'+info(p._delivery,'投递时间 岗位 用人部门 招聘者 招聘渠道'):''),
         应聘经历:()=>appTable(apps),
         入职经历:()=>table('录用部门 录用岗位 录用日期 入职时间 员工状态 离职时间 操作',apps.filter(a=>a.录用日期||a.入职时间).map(a=>({
           ...a,录用部门:a.录用部门||a.招聘部门,录用岗位:a.录用岗位||a.面试岗位,员工状态:a.员工状态||a.招聘阶段})),(a,k)=>k==='操作'?link('查看','app',a._id):display(a[k])),
@@ -327,7 +396,7 @@
   }));
   register('应聘管理',()=>({
     all:()=>model().apps,states:'全部 '+R.stages,stateKey:'招聘阶段',tools:'新增',
-    filters:'关键词:text:姓名或手机号 招聘部门:@部门 面试岗位:岗位 招聘渠道 招聘组:招聘团队 招聘者:@人员 面试时间:range 投递时间:range 员工状态:试用|在职|转正|已离职',
+    filters:'关键词:text:姓名或手机号 招聘部门:@部门树 面试岗位:岗位 招聘渠道 招聘组:招聘团队 招聘者:@人员 面试时间:range 投递时间:range 员工状态:试用|在职|转正|已离职',
     cols:'序号 姓名 手机号 招聘部门 面试岗位 招聘渠道 招聘者 面试时间 招聘阶段 最近跟进',
     label:k=>({招聘部门:'应聘部门',面试岗位:'应聘岗位',招聘者:'招聘人员'})[k],
     cell:(x,k)=>k==='姓名'?action(x.姓名,'link','查看'):k==='招聘阶段'?stage(x[k]):k==='最近跟进'&&x[k]?'<span class="rc-note" title="'+esc(x[k])+'">'+esc(x[k])+'</span>':undefined,
@@ -337,7 +406,7 @@
   }));
 
   register('面试日程',()=>({
-    filters:'面试时间:range 关键词:text:候选人或手机号 招聘部门:@部门 面试状态:待面试|待反馈|已完成|已取消 面试范围:我负责的|我面试的:全部',
+    filters:'面试时间:range 关键词:text:候选人或手机号 招聘部门:@部门树 面试状态:待面试|待反馈|已完成|已取消 面试范围:我负责的|我面试的:全部',
     defaults:{面试范围:'我负责的'},
     alias:{面试范围:x=>[
       x.招聘者===people[0]&&'我负责的',
@@ -385,7 +454,7 @@
       // 日期在各个统计项内分别判断，列表预筛只处理部门、渠道等共同条件。
       return model().apps.map(x=>({...x,统计时间:this.q.统计时间||this.q.统计时间止}));
     },
-    filters:'统计时间:range 招聘部门:@部门 面试岗位:岗位 招聘者:@人员 招聘组:招聘团队 招聘渠道 内推:check:包含内推',
+    filters:'统计时间:range 招聘部门:@部门树 面试岗位:岗位 招聘者:@人员 招聘组:招聘团队 招聘渠道 内推:check:包含内推',
     defaults:{内推:'是'},alias:{内推:()=>'是',招聘部门:r=>[r.组织路径,r.招聘部门].join(' ')},
     filter:(r,c)=>c.q.内推||r.招聘渠道!=='内推',summarize:report,
     tools:'导出',hint:'<span class="note">按各环节发生日期统计，人数在组内去重。到面率按到面 / 邀约，入职率按入职 / 到面。</span>',
@@ -401,13 +470,29 @@
 
   function editConfig(r,c){
     const db=O.snapshot();
-    dialog(r?'编辑招聘分工':'新增招聘分工',O.form(O.select('负责部门',O.orgOptions(db),r?._node)+
+    let nodes=r?._nodes || [];
+    dialog(r?'编辑招聘分工':'新增招聘分工',O.form(
+      '<div class="field"><span class="label required">负责部门：</span><div class="control">'+
+      '<button type="button" class="org-trigger" aria-label="负责部门" data-departments><span></span>'+OA.icon('down')+'</button></div></div>'+
       fields('包含下级:check:是 !负责人:@人员 !招聘小组:@+招聘团队 !状态:~启用|禁用',r||{包含下级:'是',状态:'启用'})),
       v=>{
-        const node=v.负责部门;
-        if(c.all().some(x=>x._node===node&&x._id!==r?._id))return O.problem('该部门已有配置，可直接编辑');
-        return c.save(r,{...v,_node:node,包含下级:v.包含下级||'否',大区名称:db.nodes[node].name,创建时间:r?.创建时间||date()});
-      },{ok:'保存'});
+        if(!nodes.length)return O.problem('请选择负责部门');
+        const assigned=new Set(c.all().filter(x=>x._id!==r?._id).flatMap(x=>x._nodes));
+        const conflicts=nodes.filter(id=>assigned.has(id));
+        if(conflicts.length)return O.problem(conflicts.map(id=>R.department(db,id,id)).join('、')+'已有分工，请编辑原分工');
+        return c.save(r,{...v,_nodes:nodes,_node:nodes[0],包含下级:v.包含下级||'否',
+          大区名称:nodes.map(id=>db.nodes[id]?.name || id).join('、'),创建时间:r?.创建时间||date()});
+      },{ok:'保存',init(f){
+        const trigger=$('[data-departments]',f);
+        function render(){
+          const names=nodes.map(id=>R.department(db,id,id));
+          trigger.title=names.join('、');
+          $('span',trigger).textContent=names.length?trigger.title:'请选择部门';
+          trigger.classList.toggle('muted',!names.length);
+        }
+        trigger.onclick=()=>OA.policy.chooseDepartments(db,nodes,ids=>{nodes=ids;render();});
+        render();
+      }});
   }
   function editTeam(r,c){
     edit(r?'编辑招聘小组':'新增招聘小组','!小组名称 !组长:@人员 !成员:@+人员 状态:~启用|禁用',r||{状态:'启用'},v=>{
@@ -423,7 +508,7 @@
     });
   }
   const assignmentLists={
-    部门分工:()=>({store:'部门设置',all:()=>R.configs(O.snapshot()),filters:'负责部门:@部门 负责人:@人员 状态',
+    部门分工:()=>({store:'部门设置',all:()=>R.configs(O.snapshot()),filters:'负责部门:@+部门 负责人:@人员 状态',
       tools:'新增',cols:'序号 负责部门 包含下级 负责人 招聘小组 状态',ops:'编辑 删除',
       actions:{新增:editConfig,编辑:editConfig,删除:(r,c)=>confirm('删除招聘分工','删除后下级部门将沿用上级配置，已有招聘任务保留。',()=>c.save(r,null))}}),
     招聘小组:()=>({store:'招聘小组',all:R.teams,filters:'小组名称 组长:@人员 状态',tools:'新增',
@@ -528,7 +613,7 @@
     );
   }
   function addCapacity(_,c) {
-    edit('新增编制','!招聘部门:@部门 !岗位名称:岗位 !编制人数:number 负责人:@人员',
+    edit('新增编制','!招聘部门:@部门树 !岗位名称:岗位 !编制人数:number 负责人:@人员',
       {编制人数:1},v=>{
         const db=O.snapshot(),node=O.initialId(v.招聘部门,db),job=OA.positions.get(v.岗位名称);
         if(!node || !job) return O.problem('请选择招聘部门和岗位');
@@ -541,7 +626,7 @@
   }
 
   register('编制管理',()=>({
-    all:()=>model().caps,filters:'招聘部门:@部门 岗位名称:岗位 负责人:@人员 编制状态:缺编|满编|超编|禁用:全部',
+    all:()=>model().caps,filters:'招聘部门:@部门树 岗位名称:岗位 负责人:@人员 编制状态:缺编|满编|超编|禁用:全部',
     alias:{编制状态:'状态'},
     tools:'新增 导入 导出',cols:'序号 招聘部门 岗位名称 编制人数 在职人数 缺编人数 招聘中人数 待入职人数 状态',
     ops:r=>r.状态==='禁用'?'查看':r.缺编人数?'查看 调整 招聘':'查看 调整',

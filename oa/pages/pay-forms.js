@@ -8,7 +8,6 @@
     esc,
     toast,
     split,
-    choices,
     button,
     fields,
     values,
@@ -112,7 +111,9 @@
   handlers.新增计薪规则 = () => {
     const db = dataset('计薪规则', OA.rules()),
       id = OA.params.get('id'),
-      r = db.all().find((x) => x._id === id);
+      copy=OA.params.get('copy'),
+      r = db.all().find((x) => x._id === (id || copy));
+    const range=OA.policy.range(r);
     const rules = r?._rules || {};
     if (r && !r._rules) {
       if (r.满勤奖) rules.全勤奖 = { 全勤奖: r.满勤奖,迟到:true,早退:true,请假:true,漏打卡:true };
@@ -123,7 +124,9 @@
     }
     const markup =
       '<div class="form setup-name">' +
-      fields('!名称 !每分钟津贴:number', {每分钟津贴:r?'0.10':'0.00',...r}) +
+      fields('!规则包名称 !每分钟津贴:number !生效日期:date 失效日期:date', {
+        规则包名称:copy && r?r.名称+'（副本）':r?.名称,每分钟津贴:r?.每分钟津贴??(r?'0.10':'0.00'),
+        生效日期:r && !copy?range.start:OA.date(),失效日期:copy?'':range.end}) +
       '</div>' +
       legacyInfo(r) + '<p class="note">每分钟津贴按核准分钟数和起班时的标准计算，不发放填 0。日薪按当月自然日折算。迟到、早退按符合的最高分钟和次数档计扣，旷工按配置比例折算。请假与加班按已核定数据计算。</p>' +
       groups
@@ -139,15 +142,16 @@
         )
         .join('');
     const form = editPage(
-      r ? '修改规则包' : '新增规则包',
+      copy?'复制规则包':r ? '编辑规则包' : '新增规则包',
       markup,
       r || {},
       () => navigate('计薪规则'),
       (v, f) => {
-        if (!v.名称) {
-          toast('请输入规则名称', true);
+        if (!v.规则包名称 || db.all().some(x=>x._id!==id && x.名称===v.规则包名称)) {
+          toast(v.规则包名称?'规则包名称已存在':'请输入规则包名称', true);
           return false;
         }
+        if(!v.生效日期 || v.失效日期 && v.失效日期<v.生效日期) return OA.org.problem('请核对生效和失效日期');
         const rules = {};
         for (const el of $$('[data-section]', f)) {
           const k = groups[el.dataset.section];
@@ -170,13 +174,16 @@
             }
           }
         }
-        const patch=OA.policy.patch(f,r,{状态:r?.状态 || '启用',...Object.fromEntries(Object.entries(v).filter(([k])=>!k.includes('.'))),_rules:rules});
-        return patch && db.change([r],patch);
+        const target=copy?null:r;
+        const {规则包名称:名称,...other}=v;
+        // 模板只记录有效期，原版本按原样留存，复制时不继承历史及人员限制。
+        const {_versions=[],...prior}=target || {};
+        return db.change([target],{名称,...Object.fromEntries(Object.entries(other).filter(([k])=>!k.includes('.'))),
+          _template:true,_rules:rules,_range:{start:v.生效日期,end:v.失效日期},_versions:target?[prior,..._versions]:[]});
       }
     );
     form.elements.每分钟津贴.step='0.01';
     form.elements.每分钟津贴.min=0;
-    OA.policy.mount(form,r);
     for (const section of $$('[data-section]', form)) {
       const i = +section.dataset.section,
         n = groups[i],
@@ -231,23 +238,25 @@
       paint(!!rules[n], rules[n]);
     }
   };
-  handlers.新增薪酬核算 = () => {
-    const db = OA.planStore(),
-      r = OA.policy.plans().find((x) => x._id === OA.params.get('id'));
+  OA.editSalaryPlan = (r,c) => {
     const available=dataset('计薪规则',OA.rules()).all();
-    const bound=available.find(x=>x._id===r?._ruleId);
-    if(bound) r.考勤计薪规则=bound.名称;
-    choices.计薪规则列表 = available
-      .filter((x) => x.状态 === '启用' || x.名称 === r?.考勤计薪规则)
-      .map((x) => x.名称);
+    const bound=OA.policy.boundRule(r,available);
+    const legacy=OA.policy.legacyLimit(r,bound,'9999-12-31');
+    const options=available.filter(x=>x.状态==='启用' || x===bound).map(x=>
+      '<option value="'+esc(x._id)+'" '+(x===bound?'selected':'')+'>'+esc(x.名称)+'</option>').join('');
     const items = OA.itemRows(),
       tabs = '基本信息 工资条设置';
     const markup =
       tabBar(tabs, '基本信息') +
-      '<section class="line" data-basic><div class="form setup-name">' +
-      fields('!方案名称 !考勤计薪规则:计薪规则列表',r || {})+
-      '</div></section>'+
-      '<section class="line" data-items hidden>' +
+      '<section class="form" data-basic>' +
+      '<div class="field"><span class="label required">状态：</span>'+toggle(!r || r.状态==='启用')+'</div>'+
+      fields('!方案名称',r || {})+
+      '<div class="field"><span class="label required">计薪规则包：</span><div class="control">'+
+      '<select name="计薪规则包" aria-label="计薪规则包" required><option value="">请选择</option>'+options+'</select></div></div>'+
+      (legacy?'<div class="full" data-legacy><p class="note">原规则包仍限定适用人员为 '+esc(OA.policy.display(legacy))+'。</p>'+
+        '<label class="check"><input type="checkbox" data-release>解除原限制，仅使用下方方案范围</label></div>':'')+
+      '</section>'+
+      '<section data-items hidden>' +
       table('选择 序号 薪酬核算项目 规则 数据来源', items, (row, k, i) => {
         if (k === '选择')
           return (
@@ -262,34 +271,51 @@
         return k === '序号' ? i + 1 : esc(row[k]);
       }) +
       '</section>';
-    const form = editPage(
+    const drawer = OA.dialog(
       r ? '修改薪酬方案' : '新增薪酬方案',
       markup,
-      r || { 状态: '启用' },
-      () => navigate('薪酬方案', { tab: '薪酬方案' }),
       (v, f) => {
-        if (!v.方案名称 || !v.考勤计薪规则) {
+        v.状态=sw.getAttribute('aria-checked')==='true'?'启用':'禁用';
+        const pack=available.find(x=>x._id===v.计薪规则包);
+        if (!v.方案名称 || !pack) {
           show(true);
-          toast('请填写方案名称和考勤计薪规则', true);
+          toast('请填写方案名称并选择计薪规则包', true);
           return false;
         }
-        if (db.all().some((x) => x.方案名称 === v.方案名称 && x._id !== r?._id)) {
+        if (c.store.all().some((x) => x.方案名称 === v.方案名称 && x._id !== r?._id)) {
+          show(true);
           toast('方案名称已存在', true);
           return false;
         }
-        const patch=OA.policy.patch(f,r,{...v,_ruleId:available.find(x=>x.名称===v.考勤计薪规则)?._id,核算进度:'未核算',_items:$$('tbody input:checked',f).map(x=>+x.value)});
+        const patch=OA.policy.patch(f,r,{方案名称:v.方案名称,状态:v.状态,考勤计薪规则:pack.名称,_ruleId:pack._id,
+          _planScope:usePlanScope(),核算进度:'未核算',_items:$$('tbody input:checked',f).map(x=>+x.value)});
         if(!patch) {show(true);return false;}
-        return db.change([r],patch);
-      }
+        if(v.状态==='启用' && !OA.policy.effective(pack,patch._range.start>OA.date()?patch._range.start:OA.date())){
+          show(true);
+          return OA.org.problem('请为方案选择在生效时可用的计薪规则包');
+        }
+        return c.save(r,patch);
+      },
+      {width:860,ok:'保存'}
     );
-    OA.policy.mount(form,r);
+    const form=$('form',drawer), sw=$('.switch',form);
+    sw.type='button';
+    sw.onclick=()=>sw.setAttribute('aria-checked',sw.getAttribute('aria-checked')!=='true');
+    const selector=form.elements.计薪规则包,release=$('[data-release]',form);
+    const usePlanScope=()=>!legacy || selector.value!==bound._id || release.checked;
+    const refresh=OA.policy.mountTyped(form,r,a=>
+      OA.salaryUI.previewPlan({...r,_planScope:usePlanScope()},a,selector.value));
+    selector.onchange=()=>{
+      if(legacy) $('[data-legacy]',form).hidden=selector.value!==bound._id;
+      refresh();
+    };
+    if(release) release.onchange=refresh;
     function show(basic) {
       $('[data-basic]', form).hidden = !basic;
       $('[data-items]', form).hidden = basic;
-      $('.switch', form).closest('.field').hidden = !basic;
       $$('[data-tab]', form).forEach((b) => b.setAttribute('aria-selected', (b.dataset.tab === '基本信息') === basic));
     }
-    form.noValidate = true;
+    form.addEventListener('invalid',()=>show(true),true);
     $$('[data-tab]', form).forEach((b) => (b.onclick = () => show(b.dataset.tab === '基本信息')));
     $('th', form).innerHTML = '<input type="checkbox" aria-label="全选项目">';
     const all = $('th input', form),

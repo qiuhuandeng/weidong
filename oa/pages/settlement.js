@@ -246,7 +246,7 @@
       奖扣及浮动:money(b.variable||0),个人扣款:money(b.deduct||0),实发合计:wage(b,b.net??b.total),应发合计:wage(b,b.total), 结算状态:v.stage, 组织迁移单号:b.batches,
       发放状态:paymentState(v.saved), 核对提示:v.changed && v.frozen ? '封账后有变化' : b.issues.join('，') };
   }
-  const columns = '序号 姓名 OA编号 成本组织 结算状态 任职段数 固定工资 考勤津贴 奖扣及浮动 绩效提成 跨期调整 应发合计 个人扣款 实发合计 发放状态 核对提示';
+  const columns = '序号 姓名 OA编号 成本组织 钉钉主体 结算状态 任职段数 固定工资 考勤津贴 奖扣及浮动 绩效提成 跨期调整 应发合计 个人扣款 实发合计 发放状态 核对提示';
   function exportRows(c, split) {
     const data = c.selected.length ? c.selected : c.filtered;
     if (!data.length) return O.problem('没有可导出的结算数据');
@@ -274,12 +274,14 @@
     const perf = focus === '绩效来源';
     const batch=!focus && O.batches().find(b=>b.id===OA.params.get('migration') && b.event);
     let initial = batch?{薪期:OA.params.get('month') || batch.at.slice(0,7),关键词:batch.id}:state.query;
-    return OA.list('月度结算',{
+    const cfg={
       ...shared, multi:!focus,
       cell:(r,k) => k === 'OA编号' ? OA.action(r[k],'link','查看档案') :
+        k==='钉钉主体'?OA.salaryUI.companyCell(r):
         k==='成本组织'?'<span title="'+esc(r.成本组织)+'">'+esc([...new Set(r._view.b.costs.map(x=>x.path?.split(' / ').at(-1)))].join('、'))+'</span>':
         k === '关联订单' && r._orders.length === 1 ? OA.action(r.关联订单,'link','订单追溯') : shared.cell(r,k),
-      filters:'薪期:month 部门:@部门 薪酬方案:text 结算状态:待处理|待确认|待重核|待员工核对|待封账|已封账 关键词:text:姓名、OA编号、订单号或单号',
+      filters:'薪期:month '+(focus?'部门:@部门 薪酬方案:text':'成本组织:@+部门 钉钉主体:@+主体 薪酬方案:@+薪酬方案')+
+        ' 结算状态:待处理|待确认|待重核|待员工核对|待封账|已封账 关键词:text:姓名、OA编号、订单号或单号',
       alias:{ 部门:r=>r.成本组织,关键词:(r) => [r.姓名,r.OA编号,r.结算单号,r.组织迁移单号,r.关联订单].join(' ') },
       defaults:{薪期:state.floating||OA.params.get('month')||S.demoMonth,关键词:OA.params.get('keyword')||'',薪酬方案:OA.params.get('plan')||''},
       all() {
@@ -294,7 +296,8 @@
             const source = db.bills[a.origin]?.snapshot?.orders.find(x => x.id === a.line);
             if (source) orders.add(source.order);
           }
-          return { ...row(v),薪酬方案:[...new Set(v.b.parts.map(x=>x.plan))].join('、'),成本组织:[...new Set(v.b.costs.map(x=>x.path))].join('、'),_orders:[...orders], 关联订单:[...orders].join('、') || '—' };
+          return { ...row(v),钉钉主体:OA.salaryUI.join(v.b.parts.map(x=>x.corp)),薪酬方案:OA.salaryUI.join(v.b.parts.map(x=>x.plan)),
+            成本组织:OA.salaryUI.join(v.b.costs.map(x=>x.path)),_orders:[...orders], 关联订单:[...orders].join('、') || '—' };
         });
       },
       cols:focus ? '序号 姓名 OA编号 薪期 成本组织 结算状态 任职段数 ' +
@@ -341,7 +344,8 @@
         批量封账:freeze, 调整示例月:(_,c) => setMonth(c,S.demoMonth), 本月:(_,c) => setMonth(c,OA.month()),
         导出结算:(_,c) => exportRows(c,false), 导出成本分摊:(_,c) => exportRows(c,true),
       },
-    });
+    };
+    return OA.list('月度结算',focus?cfg:OA.salaryUI.salaryFilters(cfg));
   }
 
   function profileLines(b,perf) {

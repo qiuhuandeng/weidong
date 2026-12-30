@@ -271,7 +271,8 @@
         },
         toolMenus: finance ? {} : { 批量操作: bulkOptions(!isSheet, perf) },
         defaults: {
-          发薪时间: period || month(-1),
+          发薪时间: period || (finance && OA.params.get('month')) || month(-1),
+          ...(finance && OA.params.get('keyword') ? { OA编号: OA.params.get('keyword') } : {}),
           ...(isSheet ? {} : { 计算完成: '是' }),
           ...(finance ? { 核对状态: '已核对' } : isSheet ? {} : { 核对状态: '未发送、未查看、待核对' }),
         },
@@ -334,11 +335,20 @@
         },
       };
     };
-    if (finance) OA.handlers[name]=()=>OA.disbursement(name,perf?'绩效':'底薪',config);
+    function legacyConfig(){
+      const cfg=config();
+      cfg.filters=cfg.filters.replace('部门:@部门','部门:@+部门');
+      if(perf || finance) cfg.filters=cfg.filters.replace(' 岗位 ',' 岗位:@+岗位 ');
+      if(isSheet && !perf) cfg.filters=cfg.filters.replace(' 薪酬方案 ',' 薪酬方案:@+薪酬方案 ');
+      return OA.salaryUI.salaryFilters(cfg);
+    }
+    if (finance) register(name,legacyConfig);
     else if (!isSheet) OA.handlers[name]=()=>{
       const tabs='月度核对 原核对记录',state={};
       function switchTab(tab){
-        if(tab==='原核对记录') return OA.list(name,{...config(),tabs,defaultTab:tab,switchTab});
+        if(tab==='原核对记录'){
+          return OA.list(name,{...legacyConfig(),tabs,defaultTab:tab,switchTab});
+        }
         return OA.payFlow.list(tab,tabs,switchTab,perf,true,state);
       }
       switchTab('月度核对');
@@ -346,7 +356,7 @@
     else OA.handlers[name] = () => {
       const legacy = '试算' + name, tabs = '月度结算 ' + legacy, state = {};
       const trial = (name === '工资单' && OA.payPeriod) || [name, legacy].includes(OA.params.get('tab'));
-      const original = config();
+      const original=legacyConfig();
       const switchTab = (tab) => tab === legacy
         ? OA.list(name,{ ...original, tabs, defaultTab:tab, switchTab, hint:'<span class="note push">原有试算记录独立展示，不计入月度结算</span>' })
         : OA.payFlow.list(tab,tabs,switchTab,perf,false,state);

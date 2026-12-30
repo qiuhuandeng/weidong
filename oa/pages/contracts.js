@@ -129,12 +129,14 @@
   }
   OA.register('合同管理',()=>{
     const reminders=c=>c.tab==='到期提醒';
+    OA.choices.到期合同状态=['已过期','即将到期'];
+    OA.choices.全部合同状态=[...OA.choices.到期合同状态,'已续签','已签署','待生效','未签署','未上传'];
     return {
       tabs:'到期提醒 全部在职员工',all:rows,size:20,
-      filters:c=>'关键词:text:姓名或OA编号 部门:@部门 合同状态:'+
-        (reminders(c)?'已过期|即将到期':'已过期|即将到期|已续签|已签署|待生效|未签署|未上传')+' 到期日期:range',
+      filters:c=>'关键词:text:姓名或OA编号 部门:@+部门 合同公司:@+合同公司选项 合同状态:@+'+
+        (reminders(c)?'到期合同状态':'全部合同状态')+' 到期日期:range',
       alias:{关键词:r=>r.姓名+' '+r.OA编号,部门:r=>r.path.join('、'),到期日期:'现合同到期日'},
-      filter:(r,c)=>(!reminders(c) || r.due) && (!c.q.部门 || r.path.includes(c.q.部门)),
+      filter:(r,c)=>!reminders(c) || r.due,
       hint:c=>'<div class="hstack push"><h3>合同管理</h3><span class="muted">'+
         (reminders(c)?'已过期及未来两个月内到期':'在职员工')+'（共 '+c.filtered.length+' 人）</span>'+
         (reminders(c)?counts(c.filtered):'')+'</div>',
@@ -151,6 +153,7 @@
       actions:{查看档案:(r,c)=>OA.openProfile(r._id,'合同',c.render),更新合同信息:update,添加合同:update,
         导出:(_,c)=>OA.download('合同管理-'+c.tab+'-'+date(),['OA编号',...c.cols,'到期提示'],c.filtered)},
       ready:c=>{
+        OA.choices.合同公司选项=[...new Set([...O.unitNames('合同'),...c.data.map(r=>r.合同公司)].filter(Boolean))];
         const list=$('.listing',OA.page);
         OA.transfers.watch(list,c.render);
         watch(c.render);

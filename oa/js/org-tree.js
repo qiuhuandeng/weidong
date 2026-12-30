@@ -40,16 +40,17 @@
   function parentField(db, parent, name='上级组织') {
     const title = parent ? label(db,parent) : '请选择';
     return '<div class="field"><span class="label required">' + esc(name) + '：</span>' +
-      '<div class="control org-parent"><input type="hidden" name="' + esc(name) + '" value="' + esc(parent?.id || '') + '">' +
-      '<button type="button" class="org-trigger" aria-label="' + esc(name) + '" aria-expanded="false" title="' + esc(title) +
-      '"><span>' + esc(parent ? parentTitle(db,parent) : title) + '</span>' + icon('down') + '</button>' +
-      '<div class="org-pop" hidden><input type="search" aria-label="搜索' + esc(name) + '" placeholder="搜索组织名称或编码">' +
+      '<div class="control org-parent acc-choice acc-filter is-single"><input type="hidden" name="' + esc(name) + '" value="' + esc(parent?.id || '') + '">' +
+      '<input type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-label="搜索' + esc(name) +
+      '" placeholder="请选择" title="'+esc(title)+'" value="'+esc(parent ? parentTitle(db,parent) : '')+'">' +
+      '<button type="button" class="acc-trigger" tabindex="-1" aria-label="' + esc(name) + '" aria-expanded="false">' + icon('down') + '</button>' +
+      '<div class="org-pop acc-pop" hidden>' +
       '<div class="org-options"></div></div></div></div>';
   }
   function parentPicker(f,db,except,onPick,unavailable=()=> '') {
     const box = $('.org-parent',f);
     if (!box) return;
-    const trigger = $('.org-trigger',box), menu = $('.org-pop',box), list = $('.org-options',box),
+    const trigger = $('.acc-trigger',box), menu = $('.org-pop',box), list = $('.org-options',box),
       input = $('input[type=search]',box), field = $('input[type=hidden]',box);
     const selectable = () => nodes(db).filter((x) => x.enabled && (!except || !within(db,x,except)));
     let items = selectable();
@@ -67,18 +68,34 @@
     function close() {
       menu.hidden = true;
       trigger.setAttribute('aria-expanded','false');
+      input.setAttribute('aria-expanded','false');
+      const node=db.nodes[field.value];
+      input.value=node?parentTitle(db,node):'';
+      input.title=node?label(db,node):'';
+      input.placeholder='请选择';
     }
-    if (trigger) trigger.onclick = () => {
-      if (!menu.hidden) return close();
+    function open(typing=false){
+      if(!menu.hidden)return;
       menu.hidden = false;
       trigger.setAttribute('aria-expanded','true');
-      input.value = '';
+      input.setAttribute('aria-expanded','true');
+      input.placeholder=db.nodes[field.value]?parentTitle(db,db.nodes[field.value]):'搜索组织名称或编码';
+      if(!typing)input.value='';
       expanded = new Set(items.map((x) => x.id));
       render();
       input.focus({ preventScroll:true });
       $('[aria-pressed=true]',list)?.scrollIntoView({block:'nearest'});
+    }
+    if(trigger){
+      trigger.onclick=()=>menu.hidden?open():close();
+      input.onclick=()=>open();
+      input.onfocus=()=>{if(menu.hidden)input.select();};
+      input.onchange=e=>e.stopPropagation();
+    }
+    input.oninput = () => {
+      if(menu?.hidden)return open(true);
+      expanded = new Set(items.map((x) => x.id)); render(); list.scrollTop = 0;
     };
-    input.oninput = () => { expanded = new Set(items.map((x) => x.id)); render(); list.scrollTop = 0; };
     list.onclick = (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -99,15 +116,17 @@
         onPick();
         return;
       }
-      $('span',trigger).textContent = parentTitle(db,parent);
-      trigger.title = label(db,parent);
       close();
-      trigger.focus();
+      input.focus({preventScroll:true});
       onPick();
     };
     box.onkeydown = (e) => {
-      if (menu?.hidden) return;
-      if (trigger && e.key === 'Escape') { e.preventDefault(); close(); trigger.focus(); }
+      if(e.isComposing)return;
+      if (menu?.hidden) {
+        if(e.key==='ArrowDown'){e.preventDefault();open();}
+        return;
+      }
+      if (trigger && e.key === 'Escape') { e.preventDefault(); close(); input.focus(); }
       if (e.target === input && e.key === 'Enter') {
         e.preventDefault();
         const word = input.value.trim().toLowerCase();
@@ -138,8 +157,6 @@
       items = selectable();
       const n = items.find((x) => x.id === field.value);
       if (!n) field.value = '';
-      trigger.title = n ? label(db,n) : '请选择';
-      $('span',trigger).textContent = n ? parentTitle(db,n) : '请选择';
       close();
     };
   }

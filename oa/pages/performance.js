@@ -24,6 +24,33 @@
     '开单业绩 实耗业绩 净贡献 提成系数 女斑到店数 男斑到店数 女斑业绩 男斑业绩 女脱业绩 男脱业绩 阳光处罚 补发提成 补贴 其他扣款';
   const P=OA.policy, O=OA.org;
   const M=OA.perfInputs;
+  const {salaryFilters,companyCell,join,scopeRoster}=OA.salaryUI;
+  const orgFilters='业绩归属:@+部门 服务门店:@+部门 任职部门:@+部门 钉钉主体:@+主体 岗位:@+岗位';
+  const keyword='关键词:text:姓名、OA编号或来源单号';
+  const searchKey=r=>[r.姓名,r.OA编号,r.来源单号].join(' ');
+  const corpCell=(r,k)=>k==='钉钉主体'?companyCell(r):undefined;
+  // 组织按业务日期取路径。任职主体跟随当时的员工任职，不能从业绩归属或服务门店推断。
+  function businessRows(rows){
+    const people=new Map(O.staff().map(p=>[p.OA编号,p])),periods=new Map(),snapshots=new Map();
+    return rows.map(x=>{
+      const day=x.业务日期 || x.月份+'-01',at=day+'T12:00',p=people.get(x.OA编号);
+      if(!snapshots.has(day)) snapshots.set(day,O.snapshot(at));
+      const db=snapshots.get(day);
+      if(p && !periods.has(p)) periods.set(p,OA.records.periods(p));
+      const list=periods.get(p)||[];
+      const period=x.任职编号?list.find(t=>t.id===x.任职编号):OA.records.at(list,at);
+      const job=period?.jobs.findLast(j=>j.生效时间.replace(' ','T')<=at);
+      const path=(name,node)=>{
+        const n=db.nodes[node || O.initialId(name,db)];
+        return n?O.label(db,n):name;
+      };
+      return {...x,任职部门:x.部门,岗位:x.岗位 || x.职位,钉钉主体:x.钉钉主体 || period?.钉钉主体,
+        _workCo:x._workCo || period?.co,_orgPaths:x._orgPaths || {
+          任职部门:job?.组织路径 || path(x.部门),业绩归属:path(x.业绩归属,x._node),
+          服务门店:join((x.服务门店||'').split('、').filter(Boolean).map(name=>path(name)))
+        }};
+    });
+  }
   const dimensions='老师类型 项目 推广渠道 加微类型 客户编号';
   function source(){
     const roster=O.staff().filter(p=>p._active);
@@ -57,7 +84,7 @@
     const prior=OA.records.at(OA.records.periods(roster.find(p=>p._id===demo._staff)),day+'T12:00');
     const job=prior?.jobs.findLast(x=>x.生效时间.slice(0,10)<=day);
     const samples=[
-      extra('02',{开单业绩:8000,实耗业绩:4600,项目:'护理',推广渠道:'美团',加微类型:'重复加微'}),
+      extra('02',{服务门店:'越秀店',开单业绩:8000,实耗业绩:4600,项目:'护理',推广渠道:'美团',加微类型:'重复加微'}),
       extra('03',{开单业绩:5000,实耗业绩:2000,老师类型:'顾问',客户编号:'C-02',推广渠道:'自然到店'})
     ];
     if(job)samples.push(extra('01-'+last,{开单业绩:15000,实耗业绩:8500,业务日期:day,月份:last,任职编号:prior.id,
@@ -87,19 +114,18 @@
         return c.update([...changes.values()],x=>x,'已导入 '+changes.size+' 条记录');
       }});
   }
-  const rawPage=()=>({
+  const rawPage=()=>salaryFilters({
     store:'数据源',columnKey:'绩效原始数据',rows:source(),
-    filters: '月份:month 关键词:text:姓名、OA编号或来源单号 部门:@部门 岗位 项目:text 推广渠道:text',
-    alias:{关键词:r=>[r.姓名,r.OA编号,r.来源单号].join(' ')},
-    search: '查询',
+    filters:'月份:month '+orgFilters+' '+keyword+' 项目:text 推广渠道:text',
+    all(){return businessRows(this.store.all());},cell:corpCell,alias:{关键词:searchKey},
     tools: '导入 导出',
-    cols: '姓名 OA编号 业务日期 来源单号 '+dimensions+' '+dataFields+' 服务门店 业绩归属 岗位 部门 任职编号 月份',
+    cols:'姓名 OA编号 业务日期 来源单号 任职部门 钉钉主体 岗位 业绩归属 服务门店 '+dimensions+' '+dataFields+' 任职编号 月份',
     ops: '编辑 删除',
     form: [
       '姓名:view',
       'OA编号:view',
       '岗位:view',
-      '部门:view',
+      '任职部门:view',
       '!业务日期:date','!服务门店:@部门','!业绩归属:@部门','来源单号:view',
       ...split(dimensions).map(k=>k+':text'),
       ...split(dataFields).map((n) => n + ':number'),
@@ -109,6 +135,7 @@
       const owner=O.initialId(v.业绩归属,db);
       if(!owner || !p) return O.problem('请核对人员和业绩归属部门');
       const period=OA.records.at(OA.records.periods(p),v.业务日期+'T12:00');
+      delete v.任职部门;
       return c.save(r,{...v,_node:owner,月份:v.业务日期.slice(0,7),部门:p.部门,岗位:p.岗位,任职编号:period?.id});
     },{width:860})},
     width: 860,
@@ -246,18 +273,18 @@
       '<div class="pf-row pf-labels">'+split(cols).map(k=>'<span>'+k+'</span>').join('')+'<span>'+(type==='规则'?'操作':'')+'</span></div>'+
       '<div data-lines></div></div></section>';
   }
-  function design(r,c,useExample=false){
-    const draft=r||{状态:'启用',数据维度:'个人',输出结果:'绩效提成'};
+  function design(r,c,useExample=false,copyFrom=null){
+    const draft=r||copyFrom||{状态:'启用',数据维度:'个人',输出结果:'绩效提成'};
     const enabled=new Set(M.catalog().filter(x=>x.状态==='启用').map(x=>x._id));
-    const rules=(r?._rules || (useExample?example():[standard()])).map(x=>
+    const rules=(draft._rules || (useExample?example():[standard()])).map(x=>
       x.类型==='目标'?{...x}:{类型:'规则',名称:x.名称||'',公式:formulaOf(x)});
     let editing=null;
     const sortRules=()=>rules.sort((a,b)=>Number(a.类型==='目标')-Number(b.类型==='目标'));
     sortRules();
     const ctx=trialContext();
-    const defs=structuredClone(r?._indicators || (useExample?M.examples().filter(d=>enabled.has(d.field)):[]));
+    const defs=structuredClone(draft._indicators || (useExample?M.examples().filter(d=>enabled.has(d.field)):[]));
     if(useExample&&defs.some(d=>d.name==='本月开单业绩'))rules[1].公式='(本月开单业绩 + 上月开单业绩) × 2%';
-    if(!r)for(let i=rules.length-1;i>=0;i--){
+    if(!r && !copyFrom)for(let i=rules.length-1;i>=0;i--){
       if(references(rules[i]).some(k=>metrics.includes(k)&&!enabled.has(k)))rules.splice(i,1);
     }
     const base=metrics.filter(k=>enabled.has(k)||rules.some(x=>references(x).includes(k)));
@@ -305,13 +332,13 @@
         '</div>'+(active?formulaEditor(rule):'')+'</div>';
     }
     const header=fields('!方案名称:text !数据维度:个人|部门 状态:~启用|禁用',
-      {...draft,方案名称:r?.薪酬包名称||(useExample?'美容师绩效方案':'')});
-    const settings='<details class="pf-settings"><summary><b>适用范围</b><span data-range></span><span data-period></span><i></i></summary>'+
+      {...draft,方案名称:copyFrom?copyFrom.薪酬包名称+'（复制）':r?.薪酬包名称||(useExample?'美容师绩效方案':'')});
+    const settings='<details class="pf-settings"><summary><b>适用范围</b><span data-range></span><i></i></summary>'+
       '<div class="form double" data-config></div><div class="form double pf-extra">'+fields('!输出结果:绩效提成|提成系数|净贡献 备注:text',draft)+'</div></details>';
     const preview='<section class="pf-sample"><div class="pf-head"><h3>方案试算</h3>'+
       button('调整数据','link','data-adjust aria-expanded="false"')+'</div>'+
       '<div data-sample hidden></div><div data-result></div></section>';
-    dialog(r?'编辑绩效方案':'新建绩效方案',
+    dialog(copyFrom?'复制绩效方案':r?'编辑绩效方案':'新建绩效方案',
       '<div class="pf-layout"><div class="pf-main"><div class="form pf-basic">'+header+'</div>'+settings+
       ruleGroup('规则','普通计算','规则名称 计算公式','添加规则')+
       ruleGroup('目标','达标奖励','考核指标 达标条件 目标值 奖励金额','添加奖励')+
@@ -326,14 +353,12 @@
         return patch && c.save(r,patch);
       },{width:1120,ok:'保存',init(f,d){
         d.classList.add('pf-editor');
-        P.mount(f,r,$('[data-config]',f));
         const settings=$('.pf-settings',f), sample=$('[data-sample]',f);
-        const updateRange=()=>{
-          const el=f.elements,scope=$('[data-scope] span',f).textContent;
-          $('[data-range]',f).textContent=[scope,el.适用岗位.value,el.指定人员.value].filter(Boolean).join(' · ');
-          $('[data-period]',f).textContent=el.生效日期.value+' 至 '+(el.失效日期.value||'长期');
-        };
-        settings.ontoggle=updateRange;
+        P.mountTyped(f,r,a=>{
+          $('[data-range]',f).textContent=P.display(a);
+          return scopeRoster(r,null,a);
+        },$('[data-config]',f));
+        if(!r) settings.open=true;
         f.addEventListener('invalid',e=>{if(settings.contains(e.target))settings.open=true;},true);
         function renderPreview(){
           let total=0,invalid=false;
@@ -511,12 +536,12 @@
             render();
             const row=$('[data-rule="'+rules.indexOf(next)+'"]',f);
             $('input,select',row).focus();
-          }else if(b.hasAttribute('data-remove')){
+          }else if(line && b.hasAttribute('data-remove')){
             if(editing===rules[b.dataset.remove])editing=null;
             rules.splice(+b.dataset.remove,1);render();
           }
         });
-        updateRange();render();
+        render();
       }});
   }
   // 一次计算只生成一份同人、同任职、同归属、同版本的结果。多笔原始单据不能重复触发达标奖励。
@@ -532,8 +557,8 @@
   function groupsFor(plan,v){
     const all=dataset('数据源',source()).all(),last=M.previous(v.月份);
     const groups=new Map(),byPerson=new Map(),snapshots=new Map();
-    for(const x of all){
-      if(x.月份!==v.月份||!x.OA编号||(v.人员&&!v.人员.split('、').includes(x.姓名)))continue;
+    const current=all.filter(x=>x.月份===v.月份 && x.OA编号 && (!v.人员 || v.人员.split('、').includes(x.姓名)));
+    for(const x of businessRows(current)){
       const day=x.业务日期||v.月份+'-01';
       if(!snapshots.has(day))snapshots.set(day,O.snapshot(day+'T12:00'));
       const db=snapshots.get(day),node=x._node||O.initialId(x.业绩归属||x.部门,db);
@@ -567,12 +592,12 @@
     if([...groups.values()].some(g=>g.pack._indicators?.some(d=>M.hiring.includes(d.field)))){
       for(const hire of OA.recruitment.performance())if(hire.月份===last||hire.月份===v.月份)assign(hire,'hires');
     }
-    return [...groups.values()].filter(g=>!v.部门||(g.anchor.业绩归属||g.anchor.部门)===v.部门);
+    return [...groups.values()].filter(g=>!v.业绩归属||(g.anchor.业绩归属||g.anchor.部门)===v.业绩归属);
   }
   function compute(r, c) {
     edit(
       '计算',
-      '方案名称:view !月份:month 部门:@部门 人员:@+人员',
+      '方案名称:view !月份:month 业绩归属:@部门 人员:@+人员',
       { ...r, 方案名称:r.薪酬包名称, 月份: month() },
       (v) => {
         const reports=dataset('报表数据',[]),existing=reports.all().filter(x=>x.月份===v.月份);
@@ -597,7 +622,8 @@
           prior.forEach(x=>replaced.add(x));
           const sourceId=ids.includes(prior[0]?._source)?prior[0]._source:ids.slice().sort()[0];
           results.push({
-            ...anchor,...inputs,来源单号:rows.map(x=>x.来源单号).join('、'),
+            ...anchor,...inputs,服务门店:join(rows.map(x=>x.服务门店)),
+            _orgPaths:{...anchor._orgPaths,服务门店:join(rows.map(x=>x._orgPaths.服务门店))},来源单号:rows.map(x=>x.来源单号).join('、'),
             _id:prior[0]?._id || 'nBI-'+sourceId+'-'+v.月份+'-'+encodeURIComponent(key),_group:key,_source:sourceId,
             薪酬包:pack.薪酬包名称,规则生效:P.range(pack).start,_inputs:detail,_calculation:rules,
             绩效提成:reportAmount.format(amount),
@@ -608,7 +634,7 @@
           return false;
         }
         if (!reports.change([...replaced,...results], x=>replaced.has(x)?null:x))return false;
-        dialog('计算结果', table('姓名 部门 业绩归属 绩效方案 月份 绩效提成', results.map(reportView)), null, { width: 860 });
+        dialog('计算结果', table('姓名 任职部门 业绩归属 绩效方案 月份 绩效提成', results.map(reportView)), null, { width: 860 });
       },
       { ok: '计算' }
     );
@@ -619,29 +645,31 @@
     store:'薪酬包',rows:packs(),
     all(){return this.store.all().map(x=>({...x,方案名称:x.薪酬包名称}));},
     filters: '方案名称:text 状态',
-    search: '查询',
-    tools: '新建绩效方案 按示例新建',
-    cols:'ID 方案名称 数据维度 适用范围 计算规则 有效期 状态 备注',
+    tools: '新增 按示例新建',
+    cols:'ID 方案名称 数据维度 适用范围 适用人数 计算规则 有效期 状态 备注',
     cell:(x,k)=>{
+      if(k==='适用人数')return OA.action(scopeRoster(x).rows.length+' 人','link','适用人员');
       if(k!=='计算规则')return P.cell(x,k);
       const rules=x._rules||[],goals=rules.filter(rule=>rule.类型==='目标').length;
       const count=rules.length-goals;
       return [count&&count+' 条计算',goals&&goals+' 条奖励'].filter(Boolean).join(' · ')||'—';
     },
-    ops:'关联 编辑 复制 计算 版本记录',
+    ops:'关联 编辑 复制 计算 记录',
     switches: '状态',
     actions: {
-      新建绩效方案:(_,c)=>design(null,c),按示例新建:(_,c)=>design(null,c,true),
+      新增:(_,c)=>design(null,c),按示例新建:(_,c)=>design(null,c,true),
       编辑:(r,c)=>design(r,c),
-      版本记录:P.history,
+      适用人员:r=>scopeRoster(r).open(),记录:P.history,
       关联:(r,c)=>edit('关联绩效方案','方案名称:view',r,(v,f)=>{
         const patch=P.patch(f,r,v);
         return patch && c.save(r,patch);
-      },{width:860,init:f=>P.mount(f,r)}),
-      复制: (r, c) =>
-        confirm('复制绩效方案', '确定复制“' + r.薪酬包名称 + '”吗？', () =>
+      },{width:860,init:f=>P.mountTyped(f,r,a=>scopeRoster(r,null,a))}),
+      复制: (r, c) => {
+        if(r._range?.companies?.length) return design(null,c,false,r);
+        return confirm('复制绩效方案', '确定复制“' + r.薪酬包名称 + '”吗？', () =>
           c.save(null, { ...r, ID: Math.max(...c.data.map((x) => x.ID)) + 1, 薪酬包名称: r.薪酬包名称 + '（复制）' })
-        ),
+        );
+      },
       计算: compute,
     },
   }));
@@ -649,14 +677,22 @@
     const names=dataset('薪酬包', packs())
       .all()
       .map((r) => r.薪酬包名称);
-    const rows = seed(12, (i) => ({ ...person(i), 薪酬包: cycle(choices.绩效方案, i), 绩效提成: 800 + i * 50 }));
+    // 演示报表也展示归属字段，不生成关联月结的业务来源单。
+    const demoStaff=new Map(O.staff().map(p=>[p.OA编号,p]));
+    const rows=seed(12,i=>{
+      const sample=person(i),id='P'+sample.ID,p=demoStaff.get(id);
+      const dept=p?.部门 || sample.部门;
+      return {...sample,OA编号:id,姓名:p?.姓名 || sample.姓名,岗位:p?.岗位 || sample.岗位,部门:dept,
+        业务日期:OA.date(),业绩归属:dept,服务门店:p?.所属门店 || cycle(['天河店','越秀店','番禺店'],i),
+        薪酬包:cycle(choices.绩效方案,i),绩效提成:800+i*50};
+    });
     choices.报表方案=[...new Set([...names,...dataset('报表数据',rows).all().map(x=>x.薪酬包).filter(Boolean)])];
     const summary = {
       columnKey: '绩效总览',
-      filters: '月份:month 关键字 部门:@部门 岗位 绩效方案:报表方案',
-      search: '查看',
-      cols: '序号 姓名 OA编号 部门 业绩归属 服务门店 职位 绩效方案 月份 绩效提成 来源单号 任职编号 规则生效',
-      rows,all(){return this.store.all().map(reportView);},
+      filters:'月份:month '+orgFilters+' 绩效方案:@+报表方案 '+keyword,
+      alias:{关键词:searchKey},cell:corpCell,
+      cols:'序号 姓名 OA编号 任职部门 钉钉主体 业绩归属 服务门店 岗位 绩效方案 月份 绩效提成 来源单号 任职编号 规则生效',
+      rows,all(){return businessRows(this.store.all().map(reportView));},
       ops:r=>r._calculation?'计算明细':'',
       actions:{计算明细:r=>dialog('计算明细',
         '<h3>'+esc(r.姓名+' · '+r.月份+' · '+r.绩效方案)+'</h3>'+
@@ -664,23 +700,22 @@
         '<h3>绩效提成 '+esc(r.绩效提成)+' 元</h3>'+table('规则名称 计算依据 金额',r._calculation),null,{width:860})},
     };
     return OA.views('报表数据', {
-      绩效总览: () => summary,
+      绩效总览: () => salaryFilters(summary),
       报表明细: () => {
         const sourceRows = dataset('数据源', source()).all();
         const reports = dataset('报表数据', rows)
           .all()
           .map((r) => ({ ...sourceRows.find((x) => x._id === r._source && x.月份 === r.月份), ...r }));
-        return {
+        return salaryFilters({
           store: '报表明细',
           columnKey: '报表明细',
-          rows: reports.map(reportView),
-          search: '确定',
-          filters: '展示报表:报表方案:请选择展示报表 筛选月份:month 关键字 部门:@部门 岗位',
-          alias: { 展示报表: '绩效方案', 筛选月份: '月份' },
+          rows: businessRows(reports.map(reportView)),cell:corpCell,
+          filters:'展示报表:报表方案:请选择展示报表 月份:month '+orgFilters+' '+keyword,
+          alias:{展示报表:'绩效方案',关键词:searchKey},
           tools: '导出 自定义列',
           cols: summary.cols + ' ' + dataFields,
           filter: (r, c) => !!c.q.展示报表,
-        };
+        });
       },
     });
   };

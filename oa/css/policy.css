@@ -3,3 +3,38 @@
 .job-tree .org-line:hover { background: var(--light); }
 .policy-fields { display:contents; }
 .policy-fields .note { margin:0; }
+
+.policy-range .org-trigger { flex:1; min-width:140px; width:auto; }
+.policy-range .org-trigger svg { flex:none; }
+.policy-range [data-range-note] { flex-basis:100%; font-size:12px; }
+.scope-dialog .dbody { padding:12px 16px; }
+.scope-tip { margin:0 0 8px; font-size:12px; color:var(--red); }
+.scope-browser {
+  display:grid; grid-template-columns:minmax(0,1fr) clamp(190px,17%,250px);
+  gap:16px; height:clamp(240px,calc(100dvh - 190px),490px); font-size:13px;
+}
+.scope-browser section {
+  display:flex; flex-direction:column; min-width:0; min-height:0;
+  border:1px solid var(--line); border-radius:4px; overflow:hidden;
+}
+.scope-bar, .scope-browser [data-picked] > div {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  min-height:34px; padding:0 10px;
+}
+.scope-bar { flex:none; min-height:38px; color:var(--muted); border-bottom:1px solid var(--line); }
+.scope-bar input[type=search] { flex:1; max-width:272px; min-width:0; height:28px; font-size:13px; }
+.scope-bar:has(input) { justify-content:flex-start; }
+.scope-browser .acc-levels { flex:1; }
+.scope-browser .acc-level { flex:1 0 max-content; min-width:132px; max-width:280px; max-height:none; }
+.scope-browser:has(input[type=search]:not(:placeholder-shown)) .acc-level { flex-basis:100%; max-width:none; }
+.scope-browser .acc-option.current { color:var(--blue); }
+.scope-browser .acc-option:has(input:disabled) { color:var(--muted); background:transparent; }
+.scope-browser .acc-option button { flex-basis:auto; min-height:32px; }
+.scope-browser [data-picked] { overflow:auto; padding:4px 0; }
+.scope-browser [data-picked] span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.scope-browser [data-picked] .icon { flex:none; color:var(--muted); }
+.scope-browser [data-picked] .icon:hover { color:var(--red); }
+.scope-browser [data-picked] svg { width:15px; height:15px; }
+@media(max-width:640px){
+  .scope-browser { grid-template-columns:1fr; grid-template-rows:2fr 1fr; gap:8px; }
+}

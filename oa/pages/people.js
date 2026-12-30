@@ -1123,11 +1123,14 @@
         return c.save(r,receipt,'已模拟回填钉钉 ID');
       },{ok:retry?'重试':'模拟回传'});
   }
-  register('员工档案', () => {
-    choices.档案企业 = org.corpOptions(org.snapshot()).map((x) => x[1]);
-    return {
+  register('员工档案', () => relationFilters({
       rows: staff(),
-      ready: (ctx) => OA.transfers.watch($('.listing', OA.page), ctx.render),
+      ready: (ctx) => {
+        const db=org.snapshot();
+        const items=Object.keys(db.corp).map(id=>({id,name:org.shortName(db,id),title:org.cname(db,id)}));
+        OA.choicePicker($('.filters [name="历史主体"]',OA.page).closest('.control'),'历史主体',items,ctx.q.历史主体);
+        OA.transfers.watch($('.listing', OA.page), ctx.render);
+      },
       all: () => {
         const db = org.snapshot();
         return dataset('员工档案', staff())
@@ -1137,19 +1140,18 @@
             const periods = R.periods(p);
             const current=periods.find(x=>x.状态==='在职' && x.co===p._workCo);
             p.钉钉ID=current?.企业用户ID==='待加入'?'':current?.企业用户ID||'';
-            p._deptLabel = org.path(db,db.nodes[p._node]).flatMap(n=>[n.name,n.name+'（'+n.code+'）']).join('、') || p.部门;
             p.任职次数 = periods.length;
             p._memberIds = [...new Set(R.memberships(p,periods).map(x=>x.uid).filter(x=>x && x!=='待加入'))].join('、');
-            p.任职主体 = [...new Set(periods.map((s) => s.钉钉主体))].join('、');
+            p.历史主体 = [...new Set(periods.filter(s=>s.状态==='已转出' || s.状态==='已离职').map(s=>s.co).filter(Boolean))].join('、');
             p.当前主体 = p._active ? p.在岗主体 : '—';
             return { ...p, ...contractSummary(r,db.day) };
           })
           .sort((a, b) => Number(b._id.startsWith('n')) - Number(a._id.startsWith('n')) || b.任职次数 - a.任职次数);
       },
-      alias: { 微动账号状态:OA.businessAccounts.crmStatus, 部门:r=>r._deptLabel, 钉钉ID:r=>r._memberIds, 关键词: (r) => [r.OA编号, r.姓名, r.手机号, r._memberIds, r.岗位, r.组织路径].join(' ') },
+      alias: { 微动账号状态:OA.businessAccounts.crmStatus, 钉钉ID:r=>r._memberIds, 关键词: (r) => [r.OA编号, r.姓名, r.手机号, r._memberIds, r.岗位, r.组织路径].join(' ') },
       size: 20,
       filters:
-        '关键词 部门:@+部门 岗位 状态:员工状态 微动账号状态:未开通|已启用|已禁用|关联异常:全部 入职时间:quick 转正时间:quick 离职时间:quick 合同状态 钱包状态 任职主体:档案企业',
+        '关键词 当前主体:@+主体 部门:@+部门 岗位:@+岗位 状态:@+员工状态 微动账号状态:未开通|已启用|已禁用|关联异常:全部 入职时间:quick 转正时间:quick 离职时间:quick 合同状态 钱包状态 历史主体:@+主体',
       search: '查看',
       tools: '同步 导出 导入 字段',
       resetWidthLabel: '复原',
@@ -1157,7 +1159,7 @@
       more: r=>action('调动')+
         action(pendingHire(r)?'钉钉入职进度':'添加钉钉待入职')+
         action('办理离职','link danger'),
-      cols: '序号 OA编号 姓名 钉钉ID 部门 岗位 当前主体 手机号 入职时间 转正时间 离职时间 有效合同状态 劳动合同 钱包状态 状态',
+      cols: '序号 OA编号 姓名 部门 岗位 当前主体 钉钉ID 手机号 入职时间 转正时间 离职时间 有效合同状态 劳动合同 钱包状态 状态',
       cell: (r, k) => {
         if (k === '钉钉ID' && pendingHire(r)) return action(r._dingHire.sent?'待加入':'待推送','link','钉钉入职进度');
         if (k === '姓名') return action(r.姓名, 'link', '查看');
@@ -1182,8 +1184,7 @@
             })
           ),
       },
-    };
-  });
+    }, ['当前主体','部门',r=>({co:r._active?r._workCo:'',corp:r.当前主体,name:r.部门,node:r._node})]));
   // 默认取入职满三个月的前一天，目标月没有对应日时取月末。
   function plannedRegularDate(day) {
     if (!day) return '';
@@ -1332,10 +1333,84 @@
     }]] : [];
     return org.saveLinked(updates,() => c.save(r,{ 状态:status, 取消原因:reason }));
   }
-  register('入职管理', () => ({
+  // 员工关系筛选只读列表记录，原、新主体分别联动各自的部门。保留历史记录中的主体和组织路径。
+  function relationFilters(cfg,...pairs) {
+    const alias={...cfg.alias};
+    const parts=value=>String(value || '').split('、').filter(Boolean);
+    const scopes=pairs.map(([company,dept,source])=>{
+      const records=new WeakMap();
+      alias[company]=r=>records.get(r).co;
+      if(dept) alias[dept]=r=>records.get(r).ids.join('、');
+      return {company,dept,source,records};
+    });
+    let db;
+    function all(){
+      const rows=cfg.all?cfg.all.call(this):this.store.all();
+      db=org.snapshot();
+      const nodes=org.nodes(db);
+      for(const {dept,source,records} of scopes) for(const row of rows){
+        const side=source(row), label=side.corp || '';
+        const co=side.co || (label && (org.findCorp(db,label)?.id || Object.values(db.corp).find(x=>x.label===label)?.id || label));
+        const entry={co,label,ids:[]};
+        records.set(row,entry);
+        if(!dept || !side.name) continue;
+        const id=side.node || org.initialId(side.name,db) || 'name-'+side.name;
+        const path=side.path?.split(' / ') || [];
+        let parent=db.nodes[db.nodes[id]?.parent];
+        // 同一个门店迁移前后可能分属不同大区。先按历史路径确定上级，重名时再核对主体。
+        if(path.length>1 && parent?.name!==path.at(-2)){
+          const hits=nodes.filter(n=>n.name===path.at(-2) && (path.length<3 || db.nodes[n.parent]?.name===path.at(-3)));
+          const matches=hits.length===1?hits:hits.filter(n=>org.corp(db,n)===co);
+          if(matches.length===1) parent=matches[0];
+        }
+        entry.ids=[...org.path(db,parent).map(n=>n.id),id];
+        entry.name=side.name;
+        entry.title=side.path || side.name;
+      }
+      return rows;
+    }
+    function ready(ctx){
+      const form=$('.filters',OA.page);
+      const host=key=>form.elements[key].closest('.control');
+      for(const {company,dept,records} of scopes){
+        const rows=ctx.data.map(r=>records.get(r));
+        const companies=new Map(org.corpOptions(db,true).filter(([id])=>company!=='主体' || rows.some(r=>r.co===id))
+          .map(([id,name])=>[id,{id,name,title:org.cname(db,id)}]));
+        for(const {co,label} of rows) if(co && co!=='—' && !companies.has(co))
+          companies.set(co,{id:co,name:db.corp[co]?.label || label || co,title:db.corp[co]?.name || label});
+        function fill(selected,initial=false){
+          if(!dept) return;
+          const nodes=org.nodes(db).filter(n=>n.enabled);
+          const items=new Map(nodes.map(n=>[n.id,{id:n.id,parent:n.parent,name:OA.orgTree.parentTitle(db,n),code:n.code,title:org.label(db,n)}]));
+          const allowed=OA.orgTree.lineage(db,nodes.filter(n=>!selected.length || selected.includes(org.corp(db,n))));
+          for(const row of rows){
+            if(!row.ids.length || selected.length && !selected.includes(row.co)) continue;
+            const id=row.ids.at(-1),parent=row.ids.at(-2);
+            // 例如门店已迁出，仍可在原主体的原上级下找到该门店。
+            if(!items.has(id) || (!allowed.has(id) && parent && !org.within(db,db.nodes[parent],id)))
+              items.set(id,{id,name:row.name,parent,title:row.title});
+            row.ids.forEach(key=>allowed.add(key));
+          }
+          const visible=new Set(allowed);
+          for(const id of allowed) org.path(db,db.nodes[id]).forEach(n=>visible.add(n.id));
+          const options=[...items.values()].filter(n=>visible.has(n.id)).map(n=>({...n,selectable:allowed.has(n.id)}));
+          const current=parts(form.elements[dept].value);
+          const next=initial?current:current.filter(id=>allowed.has(id));
+          OA.choicePicker(host(dept),dept,options,next.join('、'),{placeholder:'全部（含下级）'});
+          if(next.length<current.length) toast('已移除不属于所选主体的'+dept);
+        }
+        OA.choicePicker(host(company),company,[...companies.values()],ctx.q[company],{placeholder:'全部',onChange:fill});
+        fill(parts(ctx.q[company]),true);
+      }
+      cfg.ready?.(ctx);
+    }
+    return {...cfg,all,alias,ready};
+  }
+  const plannedCompany=r=>r.钉钉主体 || OA.recruitment.plannedTarget(r.部门,r.预计入职日期).钉钉主体;
+  register('入职管理', () => relationFilters({
     tabs: '待入职 已取消入职',
     filter: (r, c) => r.状态 === c.tab,
-    filters: '录用日期:quick 关键词:text:搜索姓名或手机号 四要素验证 登记表状态 预计入职:quick 最近登记:quick',
+    filters: '录用日期:quick 关键词:text:搜索姓名或手机号 钉钉主体:@+主体 部门:@+部门 四要素验证 登记表状态 预计入职:quick 最近登记:quick',
     search: '查看',
     hint: action('录用', 'link', '从应聘管理录用'),
     cols: (c) =>
@@ -1359,7 +1434,7 @@
       取消原因: i >= 6 ? '个人原因' : '',
     }))],
     cell: (r, k) =>
-      k === '钉钉主体' ? esc(r.钉钉主体 || OA.recruitment.plannedTarget(r.部门,r.预计入职日期).钉钉主体 || '—') :
+      k === '钉钉主体' ? esc(plannedCompany(r) || '—') :
       k === '四要素验证' && r[k] === '未验证'
         ? status(r[k]) + ' ' + action('跳过')
         : k === '入职登记表'
@@ -1382,7 +1457,7 @@
         edit('取消入职', '姓名:view !取消原因:area', r, (v) => changeOnboarding(r,c,v.取消原因)),
       恢复待入职: (r, c) => changeOnboarding(r,c),
     },
-  }));
+  },['钉钉主体','部门',r=>({corp:plannedCompany(r),name:r.部门})]));
   function transferRows() {
     return org
       .staff()
@@ -1400,6 +1475,8 @@
                 OA编号: p.OA编号,
                 姓名: p.姓名,
                 生效时间: job.生效时间,
+                _from:{co:previous.co,node:previous.node,name:previous.部门,path:previous.组织路径},
+                _to:{co:item.co,node:job.node,name:job.部门,path:job.组织路径},
                 原主体: previous.钉钉主体,
                 转入主体: item.钉钉主体,
                 原部门: previous.部门,
@@ -1418,9 +1495,11 @@
   }
   OA.handlers.调动管理 = () => {
     OA.views('调动管理', {
-      钉钉调动记录: dingTransferConfig,
-      员工调动: () => OA.transferUI.listConfig(transferRows),
-      组织迁移:()=>OA.handoverUI.listConfig(),
+      钉钉调动记录:()=>relationFilters(dingTransferConfig(),['主体',null,r=>({corp:r.主体})]),
+      员工调动:()=>relationFilters(OA.transferUI.listConfig(transferRows),
+        ['原主体','原部门',r=>r._order?.from || r._from],
+        ['新主体','新部门',r=>r._order?.to || r._to]),
+      组织迁移:()=>relationFilters(OA.handoverUI.listConfig(),['原主体',null,r=>r._from],['新主体',null,r=>r._to]),
     },OA.params.get('tab')==='组织调整'?'组织迁移':OA.params.get('tab'));
     const id=OA.params.get('id') || OA.params.get('batch');
     if (id) OA.handoverUI.detail(id);
@@ -1472,10 +1551,9 @@
         return r;
       }).sort((a,b) => b.发起时间.localeCompare(a.发起时间));
     }
-    choices.调动审批主体 = [...new Set(all().map(r => r.主体))];
     return {
       columnKey:'钉钉调动记录', groups, cols:['序号', ...fields], all,
-      filters:'关键词:text:姓名或钉钉审批编号 主体:调动审批主体:全部 审批状态:审批完成|审批中:全部 审批结果:同意|拒绝|待处理:全部 发起时间:range',
+      filters:'关键词:text:姓名或钉钉审批编号 主体:@+主体 审批状态:审批完成|审批中:全部 审批结果:同意|拒绝|待处理:全部 发起时间:range',
       alias:{关键词:r => [r.标题,r.钉钉审批编号,r.发起人姓名,r.实际申请人].join(' ')},
       tools:'导出', ops:r => r._link ? '详情 查看调动' : '详情 关联调动',
       cell:(r,k) => {
@@ -1593,27 +1671,39 @@
         }}
     );
   }
-  register('离职管理', () => ({
+  register('离职管理', () => relationFilters({
     tabs: '疑似离职记录 离职管理',
     defaultTab: '离职管理',
     states: '未确认 已确认 全部',
     byState: (r, c) => r.离职确认 === (c.state === '未确认' ? '待确认' : c.state),
     filter: (r, c) => (c.tab === '离职管理' ? !r._suspect : r._suspect),
-    filters: '离职日期:quick 姓名 部门:@部门',
+    filters: '离职日期:quick 姓名 钉钉主体:@+主体 部门:@+部门',
     search: '查看',
     tools: '办理离职 离职原因管理 一键更新',
-    cols: '序号 姓名 部门 岗位 上级 离职前工作状态 离职确认 入职日期 离职日期 离职类型 离职原因 离职备注 附件',
-    rows: seed(18, (i) => ({
-      ...person(i),
-      上级: people[i + 3],
-      离职前工作状态: '在职',
-      离职确认: i % 3 ? '待确认' : '已确认',
-      离职日期: date(-i),
-      离职类型: i % 2 ? '主动离职' : '被动离职',
-      离职原因: cycle(reasons(), i),
-      _staff: String(i + 1),
-      _suspect: i >= 12,
-    })),
+    cols: '序号 姓名 部门 钉钉主体 岗位 上级 离职前工作状态 离职确认 入职日期 离职日期 离职类型 离职原因 离职备注 附件',
+    cell: (r,k) => k === '钉钉主体' ? R.corpText(r[k]) : undefined,
+    all() {
+      const staff = new Map(org.staff().map(p => [p._id,p]));
+      const rows = seed(18, (i) => ({
+        ...person(i),
+        上级: people[i + 3],
+        离职前工作状态: '在职',
+        离职确认: i % 3 ? '待确认' : '已确认',
+        离职日期: date(-i),
+        离职类型: i % 2 ? '主动离职' : '被动离职',
+        离职原因: cycle(reasons(), i),
+        _staff: String(i + 1),
+        _suspect: i >= 12,
+      }));
+      return dataset('离职管理',rows).all().map(r => {
+        if (r.钉钉主体) return r;
+        const p = staff.get(r._staff);
+        // 离职日零点结束任职，取生效前的主体，避免返聘或后续调动覆盖历史记录。
+        const end = r.离职日期 + 'T00:00';
+        const job = p && R.periods(p).find(s => s.from < end && (!s.to || s.to >= end));
+        return { ...r, 钉钉主体:job?.钉钉主体 || '—' };
+      });
+    },
     ops: (r) => (r.离职确认 === '已确认' ? '查看' : '更新钉钉离职信息 修改离职信息 确认离职信息'),
     actions: {
       办理离职: (_, c) => {
@@ -1678,5 +1768,5 @@
         );
       },
     },
-  }));
+  },['钉钉主体','部门',r=>({corp:r.钉钉主体,name:r.部门})]));
 })();

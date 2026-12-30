@@ -175,19 +175,14 @@
 }
 .org-pop {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  width: 100%;
-  padding: 8px;
+  inset:calc(100% + 10px) auto auto -1px;
+  width:calc(100% + 2px);
+  --tip:50%;
   z-index: 10;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  box-shadow: 0 3px 12px #0002;
 }
-.org-pop input {
-  width: 100%;
-}
+.org-parent.is-single { flex-wrap:nowrap; }
+.org-parent:has(.org-pop:not([hidden])) { border-color:var(--blue); }
+.org-pop .org-options { margin-top:0; max-height:min(248px,42vh); }
 .org-options {
   overflow: auto;
   scrollbar-width: thin;

@@ -11,7 +11,6 @@
 .pf-settings summary::-webkit-details-marker { display:none; }
 .pf-settings summary b { color:var(--title); font-weight:500; }
 .pf-settings summary [data-range] { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pf-settings summary [data-period] { font-variant-numeric:tabular-nums; }
 .pf-settings summary i { border:solid #8894a6; border-width:0 1.5px 1.5px 0; width:7px; height:7px; transform:rotate(45deg); margin:0 5px 3px 0; }
 .pf-settings[open] summary i { transform:rotate(225deg); margin:4px 5px 0 0; }
 .pf-settings .form { --label:78px; margin:12px 0; }
@@ -92,7 +91,6 @@
   .pf-basic { grid-template-columns:1fr 1fr; }
   .pf-basic .field:first-child { grid-column:1/-1; }
   .pf-settings summary { flex-wrap:wrap; }
-  .pf-settings summary [data-period] { display:none; }
   .pf-row,.pf-grid[data-kind="目标"] .pf-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px; }
   .pf-grid[data-kind="规则"] .pf-row { grid-template-columns:minmax(0,1fr) auto; gap:5px 10px; }
   .pf-actions { grid-column:2; grid-row:1; }

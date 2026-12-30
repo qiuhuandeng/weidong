@@ -12,14 +12,17 @@
   function configs(db){
     const initial=['GZ1','SOUTH','G001'].map((node,i)=>({_id:'area-'+node,_node:node,
       负责人:people[i],招聘小组:split(choices.招聘组)[i],包含下级:'是',状态:'启用',创建时间:date(-28)}));
-    const rows=dataset('部门设置',initial).all();
-    return rows.filter(x=>x._node&&(!x._id.startsWith('area-')||!rows.some(y=>y._id.startsWith('n')&&y._node===x._node)))
-      .map(x=>({...x,包含下级:x.包含下级||'是',负责部门:department(db,x._node,x.大区名称)}));
+    const rows=dataset('部门设置',initial).all().map(x=>({...x,_nodes:x._nodes || [x._node].filter(Boolean)}));
+    const assigned=new Set(rows.filter(x=>x._id.startsWith('n')).flatMap(x=>x._nodes));
+    return rows.map(x=>{
+      const ids=x._id.startsWith('area-')?x._nodes.filter(id=>!assigned.has(id)):x._nodes;
+      return {...x,_nodes:ids,包含下级:x.包含下级||'是',负责部门:ids.map(id=>department(db,id,x.大区名称 || id)).join('、')};
+    }).filter(x=>x._nodes.length);
   }
   function defaults(db,id){
     const list=configs(db),team=teams().filter(x=>x.状态==='启用');
     if(db.nodes[id])for(const n of O.path(db,db.nodes[id]).reverse()){
-      const rule=list.find(x=>x._node===n.id&&n.enabled&&x.状态==='启用'&&(id===n.id||x.包含下级==='是'));
+      const rule=list.find(x=>x._nodes.includes(n.id)&&n.enabled&&x.状态==='启用'&&(id===n.id||x.包含下级==='是'));
       if(rule)return {负责人:rule.负责人,招聘组:(rule.招聘小组||'').split('、').find(k=>team.some(t=>t.小组名称===k))||''};
     }
     return {};

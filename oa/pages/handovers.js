@@ -297,7 +297,7 @@
       const orders=people.map(m=>m.order).filter(Boolean);
       const totals=checks.totals(orders.map(checks.state));
       const counts=Object.fromEntries(fields.map(k=>[k,orders.length?totals[k]+' / '+people.length:'—']));
-      return {_id:b.id,_orders:orders,_active:b.members.some(H.pending) || b.stage==='待清理',
+      return {_id:b.id,_from:b.from,_to:b.to,_orders:orders,_active:b.members.some(H.pending) || b.stage==='待清理',
         迁移组织:orgName(b)+(b.batchDemo?'（多人移出示例）':b.sample?'（示例）':''),上级变化:pair(b.from.name,b.to.name),
         主体变化:shift(b),随迁人数:people.length,...counts,状态:progress(b),发起时间:T.stamp(b.created || b.at)};
     }
@@ -305,7 +305,7 @@
       columnKey:'组织迁移办理',
       all:()=>[...O.batches().filter(b=>b.local || b.members.some(m=>m.order)),...H.samples(),historical()]
         .sort((a,b)=>Number(!!b.batchDemo)-Number(!!a.batchDemo) || Number(b.id==='ZZ-DEMO-OPS')-Number(a.id==='ZZ-DEMO-OPS') || T.newestFirst(a,b)).map(row),
-      filters:'关键词:text:组织名称或迁移单号 发起时间:range '+checks.phaseFilter,
+      filters:'关键词:text:组织名称或迁移单号 原主体:@+主体 新主体:@+主体 发起时间:range '+checks.phaseFilter,
       alias:{关键词:r=>[r.迁移组织,r._id,r.上级变化,r.主体变化].join(' ')},
       tools:'发起迁移 同步 导出',cols:['迁移组织','上级变化','主体变化','随迁人数',...fields,'状态','发起时间'],
       cell:(r,k)=>{

@@ -33,6 +33,61 @@
     importRows,
   } = OA;
   const P=OA.policy,O=OA.org;
+  const parts=value=>String(value || '').split('、').filter(Boolean);
+  const deptIds=(db,node)=>O.path(db,db.nodes[node]).map(n=>n.id);
+  // 按标识筛选，展示简称。历史记录使用当时的部门路径，不按现有通讯录重新归属。
+  function attendanceFilters(cfg){
+    return {...cfg,alias:{部门:r=>r._deptIds.join('、'),钉钉主体:r=>r._companies?.join('、') || r.co,
+      来源主体:r=>r._corp || r.来源企业,...cfg.alias},
+      ready(c){
+        const form=$('.filters',page),db=O.snapshot();
+        const mount=(key,items,placeholder)=>OA.choicePicker(form.elements[key].closest('.control'),key,items,c.q[key],{placeholder});
+        for(const key of ['钉钉主体','来源主体']) if(form?.elements[key]){
+          mount(key,Object.values(db.corp).map(x=>({id:x.id,name:O.shortName(db,x.id),title:x.name})),'全部');
+        }
+        if(form?.elements.部门){
+          const used=new Set(c.data.flatMap(r=>r._deptIds || []));
+          mount('部门',O.nodes(db).filter(n=>n.enabled || used.has(n.id)).map(n=>({
+            id:n.id,parent:n.parent,name:OA.orgTree.parentTitle(db,n),code:n.code,title:O.label(db,n)
+          })),'全部（含下级）');
+        }
+        cfg.ready?.(c);
+      }};
+  }
+  // 人数按同一天最终命中的规则或考勤组统计，避免重复计算覆盖范围重叠的员工。
+  function applicable(rows,day){
+    const db=O.snapshot(day===date()?O.now():day+'T23:59'), byId=new Map();
+    const rules=rows.filter(r=>r.来源!=='钉钉考勤组').map(r=>({...r,_range:P.range(r,db)}));
+    for(const p of O.staff(db)){
+      if(!p._active) continue;
+      const rule=P.best(rules,p,day,db);
+      if(!rule) continue;
+      if(!byId.has(rule._id)) byId.set(rule._id,[]);
+      byId.get(rule._id).push({...p,钉钉主体:O.shortName(db,p._workCo)});
+    }
+    return byId;
+  }
+  function roster(rows,day){
+    return {rows,open:()=>dialog('适用人员', '<p class="note">'+esc(day)+'　共 '+rows.length+' 人</p>'+
+      table('OA编号 姓名 部门 钉钉主体 岗位',rows),null,{width:860})};
+  }
+  function countCell(r,k,c){
+    if(k!=='适用人数') return P.cell(r,k);
+    if(c.counted!==c.data){
+      c.counted=c.data;
+      c.members=applicable(c.data,date());
+    }
+    return action((c.members.get(r._id)?.length || 0)+' 人','link','适用人员');
+  }
+  const viewMembers=(r,c)=>roster(c.members.get(r._id) || [],date()).open();
+  function mountRange(form,r,c){
+    P.mountTyped(form,r,a=>{
+      const day=a.start>date()?a.start:date();
+      const draft={...r,_id:r?._id || 'draft',_range:a,状态:r?.状态 || '启用'};
+      const rows=r?c.data.map(x=>x._id===r._id?draft:x):[draft,...c.data];
+      return roster(applicable(rows,day).get(draft._id) || [],day);
+    });
+  }
   function ruleEdit(r,c){
     edit(r?'编辑考勤规则':'新增考勤规则','!规则名称 !迟到宽限分钟:number !早退宽限分钟:number',
       r || {迟到宽限分钟:0,早退宽限分钟:0},(v,f)=>{
@@ -40,12 +95,12 @@
         if (!data) return false;
         if ([v.迟到宽限分钟,v.早退宽限分钟].some(x=>!Number.isInteger(+x)||+x<0)) return O.problem('宽限分钟须为非负整数');
         return c.save(r,{...data,状态:r?.状态 || '启用'});
-      },{width:860,init:f=>P.mount(f,r)});
+      },{width:860,init:f=>mountRange(f,r,c)});
   }
   handlers.考勤规则=()=>OA.views('考勤规则',{
-    部门规则:()=>({store:'考勤规则',tools:'新增规则',rows:P.attendanceDefaults(),
-      cols:'规则名称 适用范围 迟到宽限分钟 早退宽限分钟 有效期 状态',cell:P.cell,switches:'状态',
-      ops:'编辑 版本记录',actions:{新增规则:ruleEdit,编辑:ruleEdit,版本记录:P.history}}),
+    考勤规则:()=>({store:'考勤规则',tools:'新增',rows:P.attendanceDefaults(),
+      cols:'规则名称 适用范围 适用人数 迟到宽限分钟 早退宽限分钟 有效期 状态',cell:countCell,switches:'状态',
+      ops:'编辑 版本记录',actions:{新增:ruleEdit,编辑:ruleEdit,版本记录:P.history,适用人员:viewMembers}}),
     特殊设置:({tabs,tab,switchTab})=>{
       specials();
       page.insertAdjacentHTML('afterbegin','<div class="panel">'+OA.tabBar(tabs,tab)+'</div>');
@@ -134,7 +189,7 @@
     const db=O.snapshot();
     const external=O.corpOptions(db,true).flatMap(([co,label])=>base.map((shift,i)=>({
       ...shift,来源:'钉钉班次',_id:co==='H'?String(i+4):'dd-'+co+'-'+i,
-      钉钉主体:label,钉钉班次ID:'SHIFT-'+(i+1),_local:String(i+1)
+      co,钉钉主体:label,钉钉班次ID:'SHIFT-'+(i+1),_local:String(i+1)
     })));
     return [...base,...external];
   };
@@ -174,8 +229,9 @@
       }
     );
   }
-  register('班次', () => ({
+  register('班次', () => attendanceFilters({
     tabs: '班次 钉钉班次',
+    filters:c=>c.tab==='钉钉班次'?'钉钉主体:@+主体':'',
     filter: (r, c) => r.来源 === c.tab,
     rows: shifts(),
     cols:c=>c.tab==='班次'?'序号 班次名称 工作时间范围':'序号 钉钉主体 钉钉班次ID 班次名称 工作时间范围 对应班次',
@@ -223,16 +279,16 @@
         const shift=rows[choices.班次时间.indexOf(v.班次时间)];
         const patch=P.patch(f,r,{...v,_shift:shift._id,班次时间:shift.班次名称,考勤组时间:shift.工作时间范围,状态:r?.状态 || '启用',来源:'考勤组'});
         return patch && c.save(r,patch);
-      },{width:860,init:f=>P.mount(f,r)});
+      },{width:860,init:f=>mountRange(f,r,c)});
   }
   function regularTeams(){
     const shifts=regularShifts(),db=O.snapshot();
     const mapped=OA.support.groupList(teams());
     return {
       store:'考勤组',rows:teams(),filter:r=>r.来源==='考勤组',
-      filters:'考勤组名称 状态',cols:'考勤组名称 适用范围 默认班次 钉钉考勤组 有效期 状态',
+      filters:'考勤组名称 状态',cols:'考勤组名称 适用范围 适用人数 默认班次 钉钉考勤组 有效期 状态',
       tools:'新增',ops:'修改 排班 版本记录',switches:'状态',
-      cell:(r,k)=>{
+      cell:(r,k,c)=>{
         if(k==='默认班次'){
           const shift=shifts.find(x=>x._id===r._shift);
           return esc(shift?shift.班次名称+' '+shift.工作时间范围:r.班次时间);
@@ -245,14 +301,14 @@
             return esc(O.shortName(db,co)+' · '+(group.length===1?group[0].考勤组名称:group.length?'待核对':'未关联'));
           }).join('<br>') || '—';
         }
-        return P.cell(r,k);
+        return countCell(r,k,c);
       },
-      actions:{新增:editTeam,修改:editTeam,版本记录:P.history,排班:r=>OA.navigate('排班',{id:r._id})},
+      actions:{新增:editTeam,修改:editTeam,版本记录:P.history,适用人员:viewMembers,排班:r=>OA.navigate('排班',{id:r._id})},
     };
   }
   handlers.考勤组 = () => OA.views('考勤组', {
-    考勤组: regularTeams,
-    钉钉考勤组: () => OA.supportUI.groups(teams()),
+    OA考勤组: regularTeams,
+    钉钉考勤组: () => attendanceFilters(OA.supportUI.groups(teams())),
   }, OA.params?.get('tab'));
   const days = (m) => {
     const [y, n] = m.split('-');
@@ -312,7 +368,8 @@
       const p=staff.get(entry.staff);
       if(!p?._active) continue;
       const team=P.best(list,p,today,db);
-      if(team) team.members.push({...entry,dept:p.部门,job:p.岗位});
+      if(team) team.members.push({...entry,dept:p.部门,job:p.岗位,co:p._workCo,
+        钉钉主体:O.shortName(db,p._workCo),_deptIds:deptIds(db,p._node)});
     }
     choices.考勤组=list.map(t=>t.名称);
     return list;
@@ -334,7 +391,7 @@
           _id: m + '-' + employee.index,
           月份: m,
           日期: m,
-          考勤组: t?.考勤组名称,
+          考勤组: t?.考勤组名称,钉钉主体:employee.钉钉主体,co:employee.co,_deptIds:employee._deptIds,
           _team:g?._id,
           应出勤: countDays(detail, m),
           _scheduled:false,
@@ -355,21 +412,33 @@
   }
   function groupList(){
     const go=(r,_,b)=>OA.navigate(b.dataset.act==='排班'?'排班':'排班详情',{id:r._id});
-    return {
+    return attendanceFilters({
+      filters:'钉钉主体:@+主体 部门:@+部门 考勤组名称:text',
       cols:'考勤组名称 适用范围 班次时间 当前人数 当月未排班人数',cell:P.cell,
       all:()=>{
-        const saved=read('rows.排班组',{});
-        return groups().map(g=>({...g,当前人数:g.members.length,
-          当月未排班人数:g.members.filter(x=>!saved[month()+'-'+x.index]?._scheduled).length}));
+        const saved=read('rows.排班组',{}),db=O.snapshot();
+        return groups().map(g=>{
+          // 空组按配置归属查找，不能因尚未排入人员而从对应部门消失。
+          const scope=g.members.length?g.members:[
+            ...g._range.nodes.map(id=>({co:O.corp(db,db.nodes[id]),_deptIds:deptIds(db,id)})),
+            ...(g._range.companies || []).map(co=>({co,_deptIds:[]})),
+          ];
+          return {...g,当前人数:g.members.length,_scopeRows:scope,
+            _companies:[...new Set(scope.map(x=>x.co))],_deptIds:[...new Set(scope.flatMap(x=>x._deptIds))],
+            当月未排班人数:g.members.filter(x=>!saved[month()+'-'+x.index]?._scheduled).length};
+        });
       },
+      // 组合查询的两项条件须同时满足，排班操作仍面向完整考勤组。
+      filter:(g,c)=>!c.q.钉钉主体 || !c.q.部门 || g._scopeRows.some(x=>
+        parts(c.q.钉钉主体).includes(x.co) && parts(c.q.部门).some(id=>x._deptIds.includes(id))),
       ops:'排班 排班明细',actions:{排班:go,排班明细:go},
-    };
+    });
   }
   function scheduleList(group) {
     groups();
     refreshShifts();
-    return {
-      filters: '排班时间:month 考勤组 部门:@部门 关键词',
+    const cfg={
+      filters: group?'排班时间:month 考勤组 部门:@部门 关键词':'排班时间:month 钉钉主体:@+主体 部门:@+部门 考勤组:@+考勤组 关键词',
       search: '查询',
       defaults: { 排班时间: month() },
       store: '排班组',
@@ -388,7 +457,7 @@
         }
         return group
           ? ['姓名', '月份', '考勤组', ...days(m), '应出勤']
-          : ['姓名', '考勤组', '日期', '应出勤', ...days(m)];
+          : ['姓名', '部门', '钉钉主体', '考勤组', '日期', '应出勤', ...days(m)];
       },
       calendar: true,
       cell: (r, k) =>
@@ -426,6 +495,7 @@
           }),
       },
     };
+    return group?cfg:attendanceFilters(cfg);
   }
   const backToGroups = () => OA.navigate('排班管理', { tab: '按考勤组排班' });
   handlers.排班管理 = () =>
@@ -535,9 +605,6 @@
       '<h3>班次与凭证</h3>' + info(r,'计划上班 计划下班 班段编号 上班打卡照片 下班打卡照片') +
       '<h3>来源信息</h3>' + info(r,'企业用户ID 明细ID 写入方式 同步时间 手机号'), null, { width:860 });
   }
-  function sourceOptions() {
-    choices.考勤来源 = Object.values(OA.org.snapshot().corp).map((c) => c.name);
-  }
   const keywords = (r) => [r.OA编号, r.姓名, r.手机号, r.部门, r.审批单号, r.关联的审批单, r.企业用户ID, r.调整单号, r.明细ID, r.任职编号, r.微动排班号, r.服务组织, r.应到门店, r.支援门店,
     ...(r._cards || []).flatMap(c=>[c.企业用户ID,c.明细ID,c.部门])].join(' ');
   function syncAttendance(_, c) {
@@ -604,13 +671,11 @@
     alias: { 关键词: keywords },
     cell: (r, k) => k === '关联的审批单' && r[k] ? action(r[k], 'link', '关联审批') : profileLink(r,k),
   };
-  register('原始打卡', () => {
-    sourceOptions();
-    return {
+  register('原始打卡', () => attendanceFilters({
       ...punchCfg,
       all: R.raw,
-      filters: '日期:quick 部门:@部门 来源主体:考勤来源 关键词:text:OA编号、姓名、审批单号或微动排班号',
-      cols: '序号 OA编号 姓名 考勤日期 来源主体 上班打卡时间 下班打卡时间 打卡结果 关联的审批单',
+      filters: '日期:quick 来源主体:@+主体 部门:@+部门 关键词:text:OA编号、姓名、审批单号或微动排班号',
+      cols: '序号 OA编号 姓名 考勤日期 来源主体 部门 上班打卡时间 下班打卡时间 打卡结果 关联的审批单',
       tools: '导入原始打卡 同步考勤数据',
       ops: (r) => '归集明细 原始记录' + (r._changes?.length ? ' 打卡变更记录' : ''),
       actions: {
@@ -669,8 +734,7 @@
             },
           }),
       },
-    };
-  });
+  }));
   function dayCell(r,k) {
     if (k==='部门') return esc(dayDepartments(r) || '—');
     if (k==='任职主体') return R.corpText(r.任职主体);
@@ -683,16 +747,42 @@
     if (k==='核对原因' && r.核对原因) return '<span class="time-issue">'+esc(r.核对原因)+'</span>';
     return profileLink(r,k);
   }
-  const dayDepartments=r=>[...new Set([...(r.部门 || '').split('、'),...r._slots.filter(s=>!s.excluded).flatMap(s=>[s.position?.部门,s.next?.部门])].filter(Boolean))].join('、');
+  const dayDepartments=r=>unique([...parts(r.部门),...r._slots.filter(s=>!s.excluded).flatMap(s=>[s.position?.部门,s.next?.部门])]);
+  const dayJobs=r=>unique(r._slots.filter(s=>!s.excluded).flatMap(s=>[s.position?.岗位,s.next?.岗位])) || r.岗位;
   const W=OA.worktime;
   const dayGroups={'加班(小时)':W.overtimeTypes,'缺卡(次数)':'上班 下班','请假(小时)':W.leaveTypes};
   const dayColumns=[
-    ...split('序号 姓名 考勤日期 班次 主体 入职时间 考勤组 岗位 部门 上班打卡时间 下班打卡时间 关联的审批单 变更上班打卡 变更下班打卡 出勤(天) 工作时长(分钟)'),
+    ...split('序号 姓名 考勤日期 班次 钉钉主体 入职时间 考勤组 岗位 部门 上班打卡时间 下班打卡时间 关联的审批单 变更上班打卡 变更下班打卡 出勤(天) 工作时长(分钟)'),
     ...W.overtimeTypes,...split('外出(小时) 迟到(分钟) 早退(分钟) 旷工(天) 上班 下班'),...W.leaveTypes,'出差(小时)',
     ...split('考勤场景 支援门店 归集方式 打卡结果 核对状态 核对原因 可计薪(分钟) 考勤规则'),
   ];
   const dayExport=['OA编号',...dayColumns.slice(1),...split('任职主体 任职编号 上班来源 下班来源 未核班段 调整单号 服务组织 微动排班号 加班(小时)')];
   const unique=items=>[...new Set(items.filter(Boolean))].join('、');
+  // 先归集再筛选，包含支援、出差卡的来源，以及跨任职前后的主体。
+  function attendanceScope(days){
+    const slots=days.flatMap(d=>d._slots.filter(s=>!s.excluded));
+    const companies=new Map(), departments=new Set();
+    function add(co,name){
+      if(co && !companies.has(co)) companies.set(co,name);
+    }
+    for(const s of slots){
+      add(s.job?.co,s.job?.钉钉主体);
+      add(s.next?.co,s.next?.钉钉主体);
+      for(const card of s.cards){
+        add(card._corp,card.来源主体);
+        card._deptIds.forEach(id=>departments.add(id));
+      }
+      for(const [job,at] of [[s.position,W.label(s.start).replace(' ','T')],[s.next,s.next?.from]]){
+        if(job?.node && !departments.has(job.node)) deptIds(O.snapshot(at),job.node).forEach(id=>departments.add(id));
+      }
+    }
+    return {_companies:[...companies.keys()],钉钉主体:unique([...companies.values()]) || '待核对',_deptIds:[...departments]};
+  }
+  function companyTags(r){
+    const db=O.snapshot();
+    return r._companies.map(id=>'<span class="org-tag" data-brand="'+esc(id)+'" title="'+esc(O.cname(db,id))+'">'+
+      esc(O.shortName(db,id))+'</span>').join('、') || esc(r.钉钉主体);
+  }
   function summaryRow(r) {
     const slots=r._slots.filter(s=>!s.excluded);
     // 列表按每段有效首末卡计算经过时间，班间空档和重叠待核班段不累计。计薪沿用核定结果。
@@ -707,9 +797,9 @@
     })));
     const changes=[...r._changes,...corrections].sort((a,b)=>String(b.操作时间).localeCompare(String(a.操作时间)));
     const changed=dir=>changes.find(x=>x[dir+'打卡时间'])?.[dir+'打卡时间'] || '';
-    return {...r,_changes:changes,主体:r.任职主体,部门:dayDepartments(r),班次:unique(shifts),
+    return {...r,...attendanceScope([r]),_changes:changes,部门:dayDepartments(r),班次:unique(shifts),
       入职时间:unique(slots.map(s=>s.job?.spell.入职时间)) || r.入职时间,
-      岗位:unique(slots.flatMap(s=>[s.position?.岗位,s.next?.岗位])) || r.岗位,
+      岗位:dayJobs(r),
       考勤组:unique(slots.map(s=>unique(s.cards.map(x=>x.考勤组)) ||
         (s.position?.所属门店 && s.position.所属门店+'考勤组'))),
       变更上班打卡:changed('上班'),变更下班打卡:changed('下班'),
@@ -719,17 +809,11 @@
     if (k==='姓名') return r._staff?action(r.姓名,'link','查看档案')+'<small>'+esc(r.OA编号)+'</small>':esc(r.姓名 || '待匹配');
     if (k==='考勤日期') return esc(r.日期)+'（周'+'日一二三四五六'[new Date(r.日期).getUTCDay()]+'）';
     if (k==='班次') return esc(r.班次).split('、').join('<br>');
-    if (k==='主体') {
-      const db=O.snapshot();
-      return r.主体.split('、').map(name=>{
-        const corp=O.findCorp(db,name);
-        return corp?'<span class="org-tag" data-brand="'+esc(corp.id)+'" title="'+esc(name)+'">'+esc(corp.label)+'</span>':esc(name);
-      }).join('、');
-    }
+    if (k==='钉钉主体') return companyTags(r);
     if (k==='上班打卡时间' || k==='下班打卡时间') {
       const source=r[k.slice(0,2)+'来源'];
       if (!r[k]) return '<span class="time-issue">'+(r.打卡结果==='待同步'?'待同步':'缺卡')+'</span>';
-      return esc(r[k])+(source && (r.归集方式==='跨主体' || source!==r.主体)?'<small>'+R.corpText(source)+'</small>':'');
+      return esc(r[k])+(source && (r._companies.length>1 || source!==r.任职主体)?'<small>'+R.corpText(source)+'</small>':'');
     }
     if (k==='关联的审批单' && r[k]) {
       const text=r._slips.map(a=>[a.子类型 || a.类型,a.状态==='已通过'?'':a.状态,a.日期,
@@ -776,20 +860,19 @@
     pin();
   }
   register('每日考勤汇总', () => {
-    sourceOptions();
     const batch=OA.org.batches().find(b=>b.id===OA.params.get('migration') && b.event);
     const memberMonths=new Map(batch?.members.filter(m=>m.order?.stage==='已生效').map(m=>[m.person,m.order.at.slice(0,7)]));
-    return {
+    return attendanceFilters({
       ...punchCfg,
       // 任职主体和部门只筛选命中的员工日，首末卡、明细与导出始终保留全天。
       all:()=>R.daily().map(summaryRow).sort((a,b)=>b.日期.localeCompare(a.日期) || a.OA编号.localeCompare(b.OA编号)),
       defaults:batch?{关键词:batch.id}:{},
       alias:{关键词:r=>keywords(r)+(batch && r.考勤日期 && memberMonths.get(r._staff)===r.考勤日期.slice(0,7)?' '+batch.id:'')},
       columnKey:'每日考勤汇总.全天明细',
-      filters:'日期:quick 主体:考勤来源 部门:@部门 岗位 关键词:text:姓名、OA编号、门店或单号 归集方式:单主体|跨主体 考勤场景:跨主体支援|同主体支援|微动排班|出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 核对状态:待核对|已核对|自动核定',
+      filters:'日期:quick 钉钉主体:@+主体 部门:@+部门 岗位:@+岗位 关键词:text:姓名、OA编号、门店或单号 归集方式:单主体|跨主体 考勤场景:跨主体支援|同主体支援|微动排班|出差|多班段|跨夜班|调整日|跨任职|班段重叠|重复卡|缺卡|补卡|待同步|常规班 核对状态:待核对|已核对|自动核定',
       tools:'考勤清洗 导出 导出计薪明细',
       ready:summaryReady,
-      minWidths:{序号:54,姓名:100,考勤日期:152,班次:139,主体:98,入职时间:116,考勤组:144,岗位:100,部门:116,
+      minWidths:{序号:54,姓名:100,考勤日期:152,班次:139,钉钉主体:118,入职时间:116,考勤组:144,岗位:100,部门:116,
         上班打卡时间:88,下班打卡时间:88,关联的审批单:198,变更上班打卡:86,变更下班打卡:86,'工作时长(分钟)':90},
       hint: (c) => '<span class="note">'+(batch && c.q.关键词===batch.id?esc(batch.name)+' · '+[...new Set(memberMonths.values())].sort().join('、')+' · 迁移 '+memberMonths.size+' 人，缺少日记录 '+(memberMonths.size-new Set(c.filtered.map(r=>r._staff)).size)+' 人　':'')+'共 ' + c.filtered.length + ' 条日记录　待核对 ' +
         c.filtered.filter((r) => r.未核班段).length + ' 条　可计薪 ' +
@@ -805,8 +888,9 @@
         导出: (_,c) => OA.download('每日考勤汇总',dayExport,c.filtered),
         导出计薪明细: (_,c) => {
           // 日汇总保留全天，分主体导出的计薪明细仍按起班任职分配。
-          const corp=c.q.主体;
-          const rows = OA.worktime.payroll(c.filtered).filter(r=>!corp || corp==='全部' || r.任职主体===corp);
+          const companies=parts(c.q.钉钉主体);
+          const rows = W.payroll(companies.length?c.filtered.map(r=>({...r,
+            _slots:r._slots.filter(s=>companies.includes(s.job?.co))})):c.filtered);
           if (!rows.length) return toast('当前筛选范围内没有可计薪班段', true);
           OA.download('计薪班段明细', Object.keys(rows[0]), rows);
           toast('已导出 ' + rows.length + ' 个已核定班段，每个班段只计一次');
@@ -816,7 +900,7 @@
           toast('已按OA编号归集 ' + c.filtered.length + ' 条日记录');
         },
       },
-    };
+    });
   });
   // 按归集后的考勤日汇总。次数取有效班段或审批单，跨主体原始卡不再计次。
   function exceptionStats(days) {
@@ -853,13 +937,15 @@
     const staff=new Map(O.staff().map(p=>[p._id,p]));
     const months=new Map();
     for (const d of R.daily()) {
-      const stats=exceptionStats([d]);
-      if (d.打卡结果==='正常' && !Object.values(stats).some(v=>v.count)) continue;
       const key=(d._staff ? d.OA编号 : 'unknown-'+d._id)+'/'+d.月份;
-      if (!months.has(key)) months.set(key,[]);
-      months.get(key).push({...d,_stats:stats});
+      if (!months.has(key)) months.set(key,{all:[],days:[]});
+      const group=months.get(key);
+      group.all.push(d);
+      const stats=exceptionStats([d]);
+      if (d.打卡结果!=='正常' || Object.values(stats).some(v=>v.count)) group.days.push({...d,_stats:stats});
     }
-    return Array.from(months,([id,days])=>{
+    // 任一考勤日涉及的主体都能查到该月月报，异常次数、详情及发送仍只使用异常日。
+    return [...months].filter(([,group])=>group.days.length).map(([id,{all,days}])=>{
       days.sort((a,b)=>a.日期.localeCompare(b.日期));
       const last=days.at(-1), person=staff.get(last._staff);
       const sends=monthSends.get(id) || [];
@@ -867,12 +953,12 @@
         [{发送时间:d.发送记录,发送人:people[0],发送方式:'手动发送'}] : [])).map(x=>({...x,范围:d.日期})));
       const stats=days.length===1 ? last._stats : exceptionStats(days);
       return {
-        _id:id, _staff:last._staff, _days:days, _stats:stats,
+        _id:id, _staff:last._staff, _days:days, _stats:stats,...attendanceScope(all),
         OA编号:last.OA编号, 姓名:last.姓名, 考勤月份:last.月份, 异常天数:days.length,
         待核对天数:days.filter(d=>d.未核班段).length,
         手机号:String(person?.手机号 || last.手机号 || '—').replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'),
         在职状态:person?.状态 || '待匹配', 入职时间:person?.入职时间, 离职时间:person?.离职时间,
-        部门:unique(days.flatMap(d=>dayDepartments(d).split('、'))), 岗位:unique(days.map(d=>d.岗位)),
+        部门:unique(all.flatMap(d=>parts(dayDepartments(d)))), 岗位:unique(all.flatMap(d=>parts(dayJobs(d)))),
         薪酬方案:unique(days.map(d=>d.薪酬方案)), 考勤组:unique(days.flatMap(d=>d.考勤组.split('、'))),
         月报发送时间:sends[0]?.发送时间 || '未发送',
         _sends:[...sends,...prior.sort((a,b)=>b.发送时间.localeCompare(a.发送时间))],
@@ -956,17 +1042,17 @@
   }
   handlers.异常考勤统计 = () =>
     OA.views('异常考勤统计', {
-      异常考勤统计: () => ({
-        filters: '考勤月份:month 部门:@部门 岗位 薪酬方案 关键字',
+      异常考勤统计: () => attendanceFilters({
+        filters: '考勤月份:month 钉钉主体:@+主体 部门:@+部门 岗位:@+岗位 薪酬方案 关键字',
         search: '查看',
         all: exceptionMonths,
         ready: punchCfg.ready,
         tools: '批量发送',
         multi: true,
         alias:{关键字:r=>r._days.map(keywords).join(' ')},
-        cols: 'OA编号 姓名 考勤月份 异常天数 待核对天数 迟到 早退 缺卡 旷工 请假 补卡 月报发送时间 部门 岗位 考勤组 薪酬方案',
+        cols: 'OA编号 姓名 考勤月份 异常天数 待核对天数 迟到 早退 缺卡 旷工 请假 补卡 月报发送时间 部门 钉钉主体 岗位 考勤组 薪酬方案',
         minWidths:{迟到:139,早退:139,请假:150,月报发送时间:160},
-        cell: (r,k)=>r._stats[k] ? '<span class="'+(r._stats[k].count?'time-issue':'muted')+'">'+esc(r._stats[k].text)+'</span>' : profileLink(r,k),
+        cell: (r,k)=>k==='钉钉主体'?companyTags(r):r._stats[k] ? '<span class="'+(r._stats[k].count?'time-issue':'muted')+'">'+esc(r._stats[k].text)+'</span>' : profileLink(r,k),
         ops: '详情 发送',
         actions: {
           查看档案: (r,c)=>OA.openModule('people',()=>OA.openProfile(r._staff,'考勤',c.render,'','all')),
@@ -976,15 +1062,20 @@
       自动发送设置: autoRule,
     });
   register('假勤审批', () => {
-    sourceOptions();
-    return {
+    choices.假勤类型=['请假','出差','外出','加班','补卡'];
+    choices.假勤审批状态=['已通过','审批中','已撤销','已拒绝'];
+    return attendanceFilters({
       all: () => {
         const days = R.daily(), index = OA.worktime.approvalDayIndex(days);
-        return R.approvals().map(a => ({ ...a, _day:days[index.get(a._id)] }));
+        return R.approvals().map(a => {
+          const db=O.snapshot(a.日期+'T'+(a.开始时间 || a.补卡时间 || '00:00'));
+          const node=O.initialId(a.部门,db);
+          return {...a,_deptIds:deptIds(db,node),_day:days[index.get(a._id)]};
+        });
       },
       ready: punchCfg.ready,
       filters:
-        '假勤时间:range 类型:请假|出差|外出|加班|补卡 来源主体:考勤来源 状态:已通过|审批中|已撤销|已拒绝 部门:@部门 关键词:text:OA编号、姓名、审批单号',
+        '假勤时间:range 来源主体:@+主体 部门:@+部门 类型:@+假勤类型 状态:@+假勤审批状态 关键词:text:OA编号、姓名、审批单号',
       alias: { 关键词: keywords },
       search: '查看',
       tools: '刷新 导出',
@@ -1001,6 +1092,6 @@
           OA.openModule('people',() => OA.openProfile(r._staff,'假勤审批',c.render,'',period?.id || 'all'));
         },
       },
-    };
+    });
   });
 })();

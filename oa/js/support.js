@@ -424,7 +424,7 @@
     if (!g || g.用途!=='常规考勤' || g.创建来源!=='钉钉同步') return '仅钉钉同步的常规考勤组可手动关联门店';
     const active=db.plans.find(r=>pending(r) && r.original===g._id);
     if (g.staged || Object.values(db.transferMembers || {}).includes(g._id)) return '该考勤组仍有关联的调动人员，请先核实当前归属';
-    if (g.storeId && active) return active.姓名+'的支援计划（'+active.状态+'）仍需使用原组，请先处理支援考勤记录';
+    if (g.storeId && active) return active.姓名+'的支援计划（'+active.状态+'）仍需使用原组，暂不能调整门店关联';
   }
   function linkStore(prev,storeId) {
     const db=process(), g=db.groups[prev._id], error=linkProblem(db,g);

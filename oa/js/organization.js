@@ -824,8 +824,10 @@
   function recruitmentAreas() {
     const db = snapshot();
     return Object.values(read('rows.部门设置', {}))
-      .filter((r) => r?._node && r.状态 === '启用' && db.nodes[r._node]?.enabled)
-      .map((r) => db.nodes[r._node].name);
+      .filter((r) => r?.状态 === '启用')
+      .flatMap((r) => r._nodes || [r._node])
+      .filter((id) => db.nodes[id]?.enabled)
+      .map((id) => db.nodes[id].name);
   }
   // 每次入职独立维护标准。新版本生效后旧版本结束，新版本到期不会恢复旧标准。
   function salaryVersions(spell, periods=[]) {

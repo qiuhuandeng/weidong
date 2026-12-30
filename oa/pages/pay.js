@@ -43,13 +43,53 @@
   const state = '状态:~启用|禁用';
   const common = { tools: '新增', ops: '修改', switches: '状态' };
   const originalPlans = split(choices.薪酬方案);
-  const rules=OA.policy.ruleRows;
+  const P=OA.policy,O=OA.org,rules=P.ruleRows;
+  const packs=()=>dataset('计薪规则',rules()).all();
+  const {salaryFilters,companyCell,join,showPeople}=OA.salaryUI;
+  function planPeople(plans,day,draft){
+    const db=O.snapshot(day===date()?O.now():day+'T23:59'),byId=new Map(),list=packs();
+    let overridden=0;
+    for(const p of O.staff(db)){
+      if(!p._active) continue;
+      const {plan,restricted}=P.salaryMatch(plans,list,p,day,db);
+      if(draft && plan && plan._id!==draft._id && P.effective(draft,day) && P.score(draft._range,p,db)>=0) overridden++;
+      if(!plan || restricted) continue;
+      if(!byId.has(plan._id)) byId.set(plan._id,[]);
+      byId.get(plan._id).push({...p,钉钉主体:O.shortName(db,p._workCo)});
+    }
+    return {byId,overridden};
+  }
+  function previewPlan(r,a,ruleId){
+    const day=a.start>date()?a.start:date();
+    const plans=P.plans(),draft={...r,_id:r?._id || 'draft',_range:a,_ruleId:ruleId,状态:'启用'};
+    const {byId,overridden}=planPeople(r?._id?plans.map(x=>x._id===r._id?draft:x):[draft,...plans],day,draft);
+    const rows=byId.get(draft._id) || [];
+    const note=overridden?'另有 '+overridden+' 人优先适用其他方案':'';
+    return {rows,note,open:()=>showPeople(rows,day)};
+  }
+  OA.salaryUI.previewPlan=previewPlan;
   const openRule = (r) => navigate('新增计薪规则', r ? { id: r._id } : null);
   register('计薪规则', () => ({
     ...common,
-    cols: '序号 名称 适用范围 有效期 状态',cell:OA.policy.cell,ops:'修改 版本记录',
+    cols: '序号 规则包名称 引用方案数 生效日期 失效日期 状态',ops:'编辑 复制 记录',
     rows: rules(),
-    actions: { 新增: openRule, 修改: openRule,版本记录:OA.policy.history },
+    all(){
+      const list=this.store.all(),plans=P.plans();
+      return list.map(r=>({...r,_refs:plans.filter(x=>P.boundRule(x,list)?._id===r._id)}));
+    },
+    cell(r,k){
+      if(k==='规则包名称') return OA.esc(r.名称);
+      if(k==='引用方案数') return action(r._refs.length,'link','引用方案');
+      if(k==='生效日期') return OA.esc(P.range(r).start);
+      if(k==='失效日期') return OA.esc(P.range(r).end || '—');
+    },
+    actions: { 新增: openRule, 编辑:openRule,复制:r=>navigate('新增计薪规则',{copy:r._id}),
+      引用方案:r=>dialog('引用方案',table('方案名称 适用范围 有效期 状态',r._refs,(x,k)=>P.cell(x,k)??OA.esc(x[k])),null,{width:860}),
+      记录:r=>dialog('版本记录',table('版本 规则包名称 有效期 每分钟津贴 计薪项目',P.versionRows(r).map(({v,版本,有效期})=>({
+        版本,规则包名称:v.名称,有效期,
+        每分钟津贴:v.每分钟津贴??'0.10',计薪项目:join(Object.keys(v._rules || {})) || (v.满勤奖?'全勤奖':'—')
+      }))),null,{width:860}),
+    },
   }));
   function base(r, c) {
     edit(
@@ -108,7 +148,8 @@
       { width: 860 }
     );
   }
-  register('社保', () => ({
+  register('社保', () => salaryFilters({
+    filters:'方案名称:text 缴纳公司:@+参保单位 参保地区:@+地区',
     tools: '新增',
     cols: '序号 方案名称 缴纳公司 参保地区 ' + ins + ' 其他 个人住房公积金 企业社保部分 合计 人数',
     groups: { 个人社保部分: ins + ' 其他' },
@@ -296,8 +337,10 @@
         choices.报税主体列表 = dataset('报税主体', subjects())
           .all()
           .map((x) => x.公司名称);
-        return {
-          filters: '个税税期:month 报税主体:报税主体列表 姓名 身份证 部门:@部门 算税类型:' + taxTypes.replaceAll(' ', '|'),
+        choices.算税类型选项=split(taxTypes);
+        return salaryFilters({
+          filters: '个税税期:month 报税主体:@+报税主体列表 关键词:text:姓名或OA编号 身份证 部门:@+部门 算税类型:@+算税类型选项',
+          alias:{关键词:r=>r.姓名+' '+r.OA编号},
           search: '查看',
           tools: '税率表 个税补录 批量导入',
           cols: taxCols,
@@ -347,11 +390,11 @@
                 { width: 860 }
               ),
           },
-        };
+        });
       },
-      专项附加扣除: () => ({
+      专项附加扣除: () => salaryFilters({
         store: '专项附加扣除',
-        filters: '姓名 部门:@部门 状态:员工状态 年份',
+        filters: '姓名 部门:@+部门 状态:@+员工状态 年份',
         search: '查看',
         tools: '新增 导入更新',
         ops: '编辑',
@@ -371,6 +414,7 @@
       }),
       报税主体: () => ({
         store: '报税主体',
+        filters:'公司名称:text',
         rows: subjects(),
         tools: '新增报税主体 刷新',
         cols: '序号 公司名称 税号 所属区域 报税人员',
@@ -457,7 +501,6 @@
     };
   };
   const planRows = OA.policy.planRows;
-  const planStore = () => dataset('薪酬方案配置', planRows());
   function profileFields(i, stored, required) {
     const source = { ...OA.org.baseStaff(i), ...stored };
     source.有效合同状态 = OA.org.contractSummary(source).有效合同状态;
@@ -556,22 +599,26 @@
         备注: i === 0 ? '市场部员工薪资标准已包含满勤' : i === 2 ? '本月应上礼拜六天数根据排班信息表统计获得' : '',
       };
     });
-  const openPlan = (r) => navigate('新增薪酬核算', r ? { id: r._id } : null);
   handlers.薪酬方案 = () =>
     views(
       '薪酬方案',
       {
-        方案适用员工: () => ({
+        方案适用员工: () => salaryFilters({
           tools: '刷新',
-          cols: '序号 姓名 手机 状态 部门 职位 入职时间 转正时间 离职时间 薪资标准 薪酬方案',
+          filters:'关键词:text:姓名或OA编号 部门:@+部门 钉钉主体:@+主体 岗位:@+岗位 薪酬方案:@+薪酬方案 员工状态:@+员工状态',
+          alias:{关键词:r=>r.姓名+' '+r.OA编号,员工状态:'状态'},
+          cols: '序号 OA编号 姓名 手机 状态 部门 钉钉主体 职位 入职时间 转正时间 离职时间 薪资标准 薪酬方案 计薪规则包',
+          cell:(r,k)=>k==='钉钉主体'?companyCell(r):undefined,
           ops:'查看月结',
           all:()=>{
-            const people=new Map(OA.org.staff().map(p=>[p._id,p]));
+            const db=O.snapshot(),people=new Map(O.staff(db).map(p=>[p._id,p])),plans=P.plans(),rules=packs();
             return payrollRows().map(r=>{
               const p=people.get(r._staff);
               const periods=OA.records.periods(p),now=OA.org.now(),s=OA.records.at(periods,now);
               const band=s&&OA.records.at(OA.records.salaryBands(p,periods,s),now);
-              return {...r,薪资标准:band?.rate??'待定薪'};
+              const {plan,rule,restricted}=P.salaryMatch(plans,rules,p,db.day,db);
+              return {...r,薪资标准:band?.rate??'待定薪',_paths:p.组织路径,钉钉主体:p._active?p.在岗主体:'',
+                薪酬方案:p._active && !restricted?plan?.方案名称:'',计薪规则包:p._active?rule?.名称:''};
             });
           },
           actions:{查看月结:r=>navigate('薪酬核算',{month:month(),keyword:r.OA编号})},
@@ -581,14 +628,34 @@
           store: '薪酬方案配置',
           rows: planRows(),
           tools: '新增 刷新',
-          cols: '序号 方案名称 考勤计薪规则 适用范围 有效期 状态',cell:OA.policy.cell,all:OA.policy.plans,
+          cols: '序号 方案名称 计薪规则包 适用范围 适用人数 有效期 状态',all:P.plans,
+          cell(r,k,c){
+            if(c.source!==c.data){
+              c.source=c.data;
+              c.people=planPeople(c.data,date()).byId;
+              c.packs=packs();
+            }
+            if(k==='计薪规则包') return OA.esc(P.boundRule(r,c.packs)?.名称 || r.考勤计薪规则 || '—');
+            if(k==='适用人数') return action((c.people.get(r._id)?.length || 0)+' 人','link','适用人员');
+            return P.cell(r,k);
+          },
           ops: '工资核算 修改 版本记录 导出',
           switches: '状态',
           actions: {
-            版本记录:OA.policy.history,新增: openPlan,
-            修改: openPlan,
+            版本记录:OA.policy.history,新增: OA.editSalaryPlan,
+            修改: OA.editSalaryPlan,
+            适用人员:(r,c)=>showPeople(c.people.get(r._id)||[],date()),
+            切换:(r,c)=>{
+              const next=r.状态==='启用'?'禁用':'启用';
+              if(next==='启用' && !P.effective(P.boundRule(r,c.packs),[P.range(r).start,date()].sort().at(-1)))
+                return O.problem('请先选择有效且已启用的计薪规则包');
+              confirm(next,'确定'+next+'该薪酬方案吗？',()=>c.save(r,{状态:next}));
+            },
             工资核算:r=>navigate('薪酬核算',{plan:r.方案名称,month:month()}),
-            导出:r=>download(r.方案名称,split('OA编号 姓名 部门 薪酬方案 薪资标准'),payrollRows().filter(x=>x.薪酬方案===r.方案名称)),
+            导出:(r,c)=>{
+              const ids=new Set((c.people.get(r._id)||[]).map(p=>p._id));
+              download(r.方案名称,split('OA编号 姓名 部门 薪酬方案 薪资标准'),payrollRows().filter(x=>ids.has(x._staff)));
+            },
           },
         }),
         薪酬项目: () => ({
@@ -614,7 +681,7 @@
         .all()
         .filter((r) => r.发薪时间 === period);
       if (tab === '试算浮动数据') {
-        return OA.list('浮动数据', {
+        return OA.list('浮动数据', salaryFilters({
           store: '工资记录',
           rows: payrollRows(),
           tabs,
@@ -630,7 +697,7 @@
             '">　算薪人数：<b>' +
             rows.length +
             '</b></section>',
-          filters: '部门:@部门 薪酬方案 关键字',
+          filters: '部门:@+部门 薪酬方案:@+薪酬方案 关键字',
           search: '查看',
           filter: (r) => r.发薪时间 === period,
           cols: '序号 姓名 手机 状态 职位 入职时间 转正时间 离职时间 薪酬方案 其他 备注',
@@ -666,7 +733,7 @@
                 },
               }),
           },
-        });
+        }));
       }
       page.onclick = page.onsubmit = page.onchange = null;
       page.innerHTML =
@@ -764,7 +831,7 @@
   }
   const employeeTabs = { 新增员工: '待确认', 算薪员工: '已确认', 移除员工: '已移除', 离职员工: '已移除' };
   const employeeMetric = { 待确认: '新增员工', 已确认: '算薪员工', 已移除: '移除员工' };
-  register('算薪员工', () => ({
+  register('算薪员工', () => salaryFilters({
     top: (c) =>
       '<section class="panel">' +
       ['上月', '本月']
@@ -794,13 +861,15 @@
     },
     filters: (c) =>
       (c.tab === '待确认' ? '' : c.tab === '已确认' ? '确认时间:range ' : '移除时间:range ') +
-      '入职时间:range 离职时间:range 考勤统计时间:range 部门:@部门 在职状态 关键字 考勤天数:number 旷工天数:number',
+      '入职时间:range 离职时间:range 考勤统计时间:range 部门:@+部门 钉钉主体:@+主体 岗位:@+岗位 在职状态:@+在职状态 关键字 考勤天数:number 旷工天数:number',
+    alias:{在职状态:'状态',关键字:r=>[r.姓名,r.OA编号,r.手机,r.部门,r.岗位].join(' ')},
+    cell:(r,k)=>k==='钉钉主体'?companyCell(r):undefined,
     search: '查看',
     tools: c => (c.tab==='待确认'?'批量确认 批量移除':c.tab==='已移除'?'批量恢复':'批量移除')+' 进入核算',
     multi: true,
     filter: (r, c) => r._month + r._type === c.metric,
     cols: (c) =>
-      '序号 OA编号 姓名 手机 状态 部门 职位 任职段数 ' +
+      '序号 OA编号 姓名 手机 状态 部门 钉钉主体 职位 任职段数 ' +
       (c.tab === '待确认' ? '薪资标准 ' : '') +
       '入职时间 离职时间 考勤天数 旷工天数' +
       (c.tab === '待确认' ? '' : c.tab === '已确认' ? ' 确认时间 操作人' : ' 移除时间 操作人'),
@@ -820,6 +889,7 @@
           (!list[i+1] || list[i+1].生效时间.replace(' ','T')>from)));
         return [{_id:id,_month:label,_type:OA.wageInputs.eligibility(p,m,records,{}),
           姓名:p.姓名,OA编号:p.OA编号,状态:p.状态,手机:p.手机号,部门:[...new Set(jobs.map(j=>j.部门))].join('、'),
+          钉钉主体:join(records.map(x=>x.钉钉主体)),岗位:join(jobs.map(x=>x.岗位)),_paths:join(jobs.map(x=>x.组织路径)),
           考勤天数:work.filter(r=>r['工作时长(分钟)']>0).length,旷工天数:work.reduce((s,r)=>s+r['旷工(天)'],0),
           任职段数:records.length,职位:jobs.at(-1)?.岗位 || last.岗位,薪资标准:amount ?? '待定薪',入职时间:p.入职时间,离职时间:p.离职时间}];
       });
@@ -884,5 +954,5 @@
     actions:{确认:approval,批量确认:approval},
     }),
   },'异动记录');
-  Object.assign(OA, { payrollRows, payroll, recalc, rules, planStore, itemRows, taxRows });
+  Object.assign(OA, { payrollRows, payroll, recalc, rules, itemRows, taxRows });
 })();

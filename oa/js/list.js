@@ -267,6 +267,19 @@
       if (grid.scrollTop!==top || grid.scrollLeft!==left) $('.row-more-menu:popover-open',grid)?.hidePopover();
     });
   }
+  // 页面可在 ready 中先装配带联动的选择器，其余 @+ 筛选使用相同的多选下拉。
+  function mountMultiFilters(root) {
+    for(const trigger of $$('.filters .picker [data-pick^="+"]',root)){
+      const host=trigger.closest('.control'), input=$('input',host), key=trigger.dataset.pick.slice(1);
+      let items;
+      if(key==='部门')items=OA.departmentItems();
+      else{
+        const list=key==='人员'?directory().map(p=>p.name):split(choices[key] || people);
+        items=list.map(name=>({id:String(name),name:String(name)}));
+      }
+      OA.choicePicker(host,input.name,items,input.value);
+    }
+  }
   function list(name, cfg) {
     const store = dataset(cfg.store || name, cfg.rows || []);
     const tabs = split(cfg.tabs),
@@ -556,7 +569,9 @@
           handle.onpointerup = () => (handle.onpointermove = null);
         };
       if (cfg.more) moreActions(grid,id=>cfg.more(rows.find(r=>r._id===id),ctx));
+      OA.mountSinglePickers(page);
       cfg.ready?.(ctx);
+      mountMultiFilters(page);
     }
     function run(a, r, el) {
       const selected = ctx.data.filter((x) => checked.has(x._id));

@@ -5,7 +5,7 @@
   const receipts = () => ({...previewReceipts,...read('attendance.receipts', {})});
   const reviews = () => read('attendance.reviews', {});
   function weidPlans() {
-    // 直达日汇总或异常统计时也能读取支援回执，无需先打开支援列表。
+    // 直达日汇总或异常统计时也能读取支援回执。
     const db=read('attendance.support',null) || OA.support?.process();
     if (!db) return read('attendance.weidPlans',[]);
     return db.plans.flatMap(r=>r.days.map(d=>r.hidden?d:{...d,cards:d.cards.map(c=>({
@@ -470,7 +470,7 @@
       for (const [i,s] of slots.entries()) {
         evidence(s,approvals,feed,members.get(personId) || []);
         if (!dates.has(s.day)) dates.set(s.day,O.snapshot(s.day+'T00:00'));
-        const rule=OA.policy.best(rules,{...s.position,ID:staff.get(personId)?.ID},s.day,dates.get(s.day));
+        const rule=OA.policy.best(rules,{...s.position,ID:staff.get(personId)?.ID,_workCo:s.job?.co},s.day,dates.get(s.day));
         s.ruleName=rule?.规则名称;
         if(s.late<=Number(rule?.迟到宽限分钟)) s.late=0;
         if(s.early<=Number(rule?.早退宽限分钟)) s.early=0;
