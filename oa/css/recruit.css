@@ -28,3 +28,29 @@
 .rc-tip { font-size:12px; color:#737f93; margin-top:10px; }
 .rc-match { padding:10px 16px; background:#f3f8ff; border-radius:6px; color:#445b76; line-height:1.9; }
 [data-existing]:empty { display:none; }
+
+/* 人才库 */
+.filters .field.rc-collapsed { display:none; }
+.rc-person { flex-wrap:wrap; color:var(--muted); }
+.rc-person h3 { margin:0 0 6px; font-size:17px; }
+.rc-person select { width:280px; max-width:100%; margin-left:12px; }
+.rc-pool { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); border-top:1px solid var(--line); }
+.rc-pool > section { min-width:0; padding:0 20px 0 0; }
+.rc-pool > section + section { padding:16px 0 0 20px; border-left:1px solid var(--line); }
+.rc-pool .rc-bar h3 { margin:0; }
+.rc-pool .rc-bar { margin-bottom:12px; }
+.rc-pool .rc-bar select { flex:1; min-width:0; }
+.rc-pool .rc-round { border-top:1px solid var(--line); padding:12px 0 0; }
+.rc-round .rc-bar { margin-bottom:8px; flex-wrap:wrap; }
+.rc-round .link + .link { margin-left:12px; }
+.rc-round p { margin:6px 0 12px; overflow-wrap:anywhere; white-space:pre-wrap; }
+.rc-resume { margin-top:14px; padding:24px; border:1px solid var(--line); }
+.rc-resume h3 { padding-bottom:14px; border-bottom:1px solid var(--line); }
+.rc-resume dl { grid-template-columns:max-content minmax(0,1fr); margin-bottom:0; }
+.rc-pool :is(iframe,img) { width:100%; height:56vh; object-fit:contain; border:0; }
+@media (max-width:960px) {
+  .rc-pool { grid-template-columns:minmax(0,1fr); }
+  .rc-pool > section, .rc-pool > section + section { padding:0; border:0; }
+  .rc-pool > section + section { margin-top:20px; }
+  .rc-person select { margin:6px 0 0; }
+}

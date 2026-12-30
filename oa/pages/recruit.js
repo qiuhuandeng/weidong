@@ -46,7 +46,6 @@
         if(rc==='need')needDetail(ref,c);
         if(rc==='profile')profile(appBy(ref),c);
         if(rc==='apply')apply(c,{talent:ref});
-        if(rc==='editPerson')editTalent(c,model().byPerson.get(ref));
         if(rc==='recruit')apply(c,{need:ref});
         if(rc==='step')step(b.textContent,appBy(ref),c);
       };
@@ -148,50 +147,73 @@
 
   const personal='!姓名 性别:女|男 年龄:number 学历:高中|大专|本科|硕士|其他 工作年限:number 简历:file';
   const personalKeys=split('姓名 手机号 性别 年龄 学历 工作年限 简历');
-  function editTalent(c,t){
+  // 附件仅在当前原型会话中预览，档案仍只记录文件名。
+  const resumeFiles=new Map();
+  const resumeList=p=>(p?.简历||'').split('\n').filter(Boolean).map((name,i)=>{
+    const item=resumeFiles.get(p._id)?.[i];
+    return item?.name===name?item:{name};
+  });
+  const audit=(row,操作)=>({_history:[{时间:O.now(),操作人:people[0],操作},...(row?._history||[])]});
+  function editTalent(c,t,app){
     const duplicate=phone=>model().talents.some(x=>x.手机号===phone&&x._id!==t?._id);
-    // 保留历史人才档案的编辑方式，不要求补录投递信息。
-    if(t&&!t._delivery)return edit('编辑人才','!手机号:tel '+personal,t,v=>{
-      if(duplicate(v.手机号))return O.problem('人才库中已有此手机号，可直接邀约');
-      return persist(c,[['人才库',t._id,{...v,简历:v.简历||t.简历||''}]]);
-    },{width:860});
-    const db=O.snapshot(),delivery=t?._delivery||{投递时间:date(),招聘者:people[0]};
-    const files=t?.简历?t.简历.split('\n'):[];
+    const db=O.snapshot(),delivery=app?{...app,岗位:app.面试岗位}:t?._delivery||{投递时间:date(),招聘者:people[0]};
+    const locked=!!app?._need,hasDelivery=!t||app||t._delivery;
+    const files=resumeList(t);
     let next=false;
     dialog(t?'编辑人才':'新增人才','<div class="form double">'+
       fields('!人才姓名 !手机号:tel',{人才姓名:t?.姓名,手机号:t?.手机号})+
-      '<div class="field"><span class="label required">简历附件：</span><div class="control">'+
+      '<div class="field"><span class="label'+(t&&!t.简历?'':' required')+'">简历附件：</span><div class="control">'+
       '<input type="file" name="简历附件" aria-label="简历附件" multiple hidden data-resume>'+
       button('添加图片/文件','link','data-add-resume','plus')+'<span class="muted" data-file-count></span></div></div>'+
       fields('!性别:女|男',t||{})+
       '<div class="full rc-files" data-files hidden></div>'+
       (t?fields('年龄:number 学历:高中|大专|本科|硕士|其他 工作年限:number',t):'')+
-      '<h3 class="full">投递信息</h3>'+fields('!投递时间:date !岗位',delivery)+
+      (hasDelivery?'<h3 class="full">投递信息</h3>'+fields('!投递时间:date !岗位',delivery)+
       '<div class="field"><span class="label required">用人部门：</span><div class="control" data-dept></div></div>'+
-      fields('!招聘者:@人员 !招聘渠道',delivery)+'</div>',(v,f,d)=>{
-      if(!files.length)return O.problem('请添加简历附件');
-      if(!v.用人部门)return O.problem('请选择用人部门');
+      fields('!招聘者:@人员 !招聘渠道',delivery):'')+'</div>',(v,f,d)=>{
+      if(!files.length&&(!t||t.简历))return O.problem('请添加简历附件');
+      if(hasDelivery&&!v.用人部门)return O.problem('请选择用人部门');
       if(duplicate(v.手机号))return O.problem('人才库中已有此手机号，可直接邀约');
-      const data={_profile:true,姓名:v.人才姓名,手机号:v.手机号,性别:v.性别,简历:files.join('\n'),
-        _delivery:{投递时间:v.投递时间,岗位:v.岗位,_node:v.用人部门,用人部门:R.department(db,v.用人部门),招聘者:v.招聘者,招聘渠道:v.招聘渠道}};
+      const key=t?._id||id(),data={姓名:v.人才姓名,手机号:v.手机号,性别:v.性别,简历:files.map(x=>x.name).join('\n'),
+        ...audit(t,t?'编辑人才信息':'录入人才信息')};
       if(t)Object.assign(data,{年龄:v.年龄,学历:v.学历,工作年限:v.工作年限});
-      if(!persist(c,[['人才库',t?._id||id(),data]]))return false;
+      else data._profile=true;
+      const changes=[['人才库',key,data]];
+      if(hasDelivery){
+        const dept=R.department(db,v.用人部门),common={投递时间:v.投递时间,招聘者:v.招聘者,招聘渠道:v.招聘渠道};
+        if(app){
+          const patch={...common,...audit(app,'编辑投递信息'),创建人:app.创建人||app.招聘者,创建时间:app.创建时间||app.投递时间,
+            _recruiter:OA.directory().find(x=>x.name===v.招聘者)?.staff};
+          if(!locked)Object.assign(patch,{_node:v.用人部门,招聘部门:dept,面试岗位:v.岗位,jobId:OA.positions.get(v.岗位)?._id,
+            组织路径:O.label(db,db.nodes[v.用人部门]),招聘组:app._node===v.用人部门?app.招聘组:R.defaults(db,v.用人部门).招聘组});
+          changes.push(['应聘记录',app._id,patch]);
+        }else data._delivery={...common,岗位:v.岗位,_node:v.用人部门,用人部门:dept};
+      }
+      if(!O.saveLinked(changes,()=>true))return false;
+      resumeFiles.set(key,files);
+      refresh(c);
       if(next){d.close();editTalent(c);}
     },{width:860,ok:'确认',init(f){
       const departments=O.nodes(db).filter(n=>n.enabled).map(n=>({
         id:n.id,parent:n.parent,name:R.department(db,n.id),code:n.code,title:O.label(db,n)
       }));
-      OA.choicePicker($('[data-dept]',f),'用人部门',departments,delivery._node,{multi:false,tree:true,placeholder:'请选择部门'});
+      if(hasDelivery){
+        OA.choicePicker($('[data-dept]',f),'用人部门',departments,delivery._node,{multi:false,tree:true,placeholder:'请选择部门'});
+        if(locked){
+          f.elements.用人部门.readOnly=true;
+          f.elements.岗位.disabled=true;
+        }
+      }
       const input=$('[data-resume]',f),add=$('[data-add-resume]',f),list=$('[data-files]',f);
       function renderFiles(){
         $('[data-file-count]',f).textContent=files.length+'/5';
         add.disabled=files.length>=5;
         list.hidden=!files.length;
-        list.innerHTML=files.map((name,i)=>'<span>'+esc(name)+button('移除','link','data-remove-file="'+i+'"')+'</span>').join('');
+        list.innerHTML=files.map(({name},i)=>'<span>'+esc(name)+button('移除','link','data-remove-file="'+i+'"')+'</span>').join('');
       }
       add.onclick=()=>input.click();
       input.onchange=()=>{
-        const selected=Array.from(input.files,file=>file.name);
+        const selected=Array.from(input.files,file=>({name:file.name,file}));
         input.value='';
         if(files.length+selected.length>5)return O.problem('简历附件最多添加 5 个');
         files.push(...selected);
@@ -229,9 +251,9 @@
         const who=p||s.talents.find(x=>x.手机号===v.手机号),personKey=who?._id||id(),n=s.byNeed.get(v.关联需求);
         const data=Object.fromEntries(personalKeys.map(k=>[k,v[k]||'']));
         data.简历||=who?.简历||'';
-        if(!who)data._profile=true;
+        if(!who)Object.assign(data,{_profile:true,...audit(null,'录入人才信息')});
         const node=n?._node||O.initialId(v.招聘部门,s.db);
-        const patch={_candidate:personKey,_need:n?._id||'',_node:node,jobId:n?.jobId||OA.positions.get(v.面试岗位)?._id,
+        const patch={...audit(old,old?'编辑应聘信息':'新增应聘记录'),_candidate:personKey,_need:n?._id||'',_node:node,jobId:n?.jobId||OA.positions.get(v.面试岗位)?._id,
           招聘部门:n?.招聘部门||v.招聘部门,面试岗位:n?.招聘岗位||v.面试岗位,招聘组:v.招聘组,招聘者:v.招聘者,
           _recruiter:OA.directory().find(x=>x.name===v.招聘者)?.staff,
           招聘渠道:v.招聘渠道,投递时间:v.投递时间,备注:v.备注,组织路径:n?.组织路径||(node?O.label(s.db,s.db.nodes[node]):v.招聘部门)};
@@ -241,6 +263,7 @@
           patch._stage=v.面试时间?'待面试':'待邀约';
           patch._interviews=v.面试时间?[{id:id(),邀约时间:date(),面试时间:v.面试时间,面试官:v.面试官,面试方式:v.面试方式,面试地点:v.面试地点||v.招聘部门}]:[];
         }
+        if(v.简历)resumeFiles.set(personKey,[{name:v.简历,file:f.elements.简历.files[0]}]);
         return persist(c,[['人才库',personKey,data],['应聘记录',old?._id||id(),patch]],old?'应聘信息已更新':'已新增应聘记录');
       },{width:860,ok:'保存',init(f){
         const el=f.elements,box=$('[data-existing]',f);
@@ -278,17 +301,30 @@
       {面试时间:date(1)+'T10:00',面试官:people[0],面试方式:'到店面试',面试地点:a.招聘部门,...round},v=>{
         const rows=a._interviews.slice();
         if(round)rows[rows.findIndex(x=>x.id===round.id)]={...round,...v};
-        else rows.unshift({...v,id:id(),邀约时间:date()});
-        return persist(c,[['应聘记录',a._id,{_interviews:rows,_stage:'待面试'}]],'已更新面试安排');
+        else rows.unshift({...v,id:id(),邀约时间:date(),_scheduled:true});
+        const patch={...audit(a,round?'调整面试':'面试安排'),_interviews:rows,_stage:'待面试'};
+        if(!a._id)Object.assign(patch,{_candidate:a._candidate,_node:a._node,招聘部门:a.招聘部门,面试岗位:a.面试岗位,
+          jobId:OA.positions.get(a.面试岗位)?._id,招聘者:a.招聘者,招聘组:a.招聘组,招聘渠道:a.招聘渠道,投递时间:a.投递时间,
+          _recruiter:OA.directory().find(x=>x.name===a.招聘者)?.staff});
+        return persist(c,[['应聘记录',a._id||id(),patch]],'已更新面试安排');
       });
   }
-  function feedback(a,c,round){
-    edit('面试反馈','姓名:view 面试岗位:view 面试轮次:view !面试结果:~合适|不合适|待定|未到面 面试评价:area 上传附件:file',
-      {姓名:a.姓名,面试岗位:a.面试岗位,面试轮次:round.面试轮次},v=>{
-        const rows=a._interviews.map(x=>x.id===round.id?{...x,...v,反馈时间:date(),实际面试日期:x.面试时间>O.now()?date():x.面试时间.slice(0,10)}:x);
+  function feedback(a,c,round,proxy=false){
+    edit(proxy?'代写面试评价':'面试反馈','姓名:view 面试岗位:view 面试轮次:view '+
+      (proxy?'面试官:view !面试结果:~面试通过|面试不通过|待定 !面试时间:datetime-local !说明:area 上传附件:file':
+        '!面试结果:~合适|不合适|待定|未到面 面试评价:area 上传附件:file'),
+      {姓名:a.姓名,面试岗位:a.面试岗位,面试轮次:round.面试轮次,面试官:round.面试官,面试时间:round.面试时间},(v,f)=>{
+        if(proxy){
+          v.面试结果=({'面试通过':'合适','面试不通过':'不合适'})[v.面试结果]||v.面试结果;
+          v.面试评价=v.说明;
+          v.上传附件=Array.from(f.elements.上传附件.files,x=>x.name).join('、');
+          if(f.elements.上传附件.files.length>5)return O.problem('最多添加 5 个附件');
+        }
+        const time=v.面试时间||round.面试时间;
+        const rows=a._interviews.map(x=>x.id===round.id?{...x,...v,反馈时间:date(),实际面试日期:time>O.now()?date():time.slice(0,10)}:x);
         const next={合适:'待录用',不合适:'已结束',待定:'待定',未到面:'待邀约'}[v.面试结果];
-        return persist(c,[['应聘记录',a._id,{_interviews:rows,_stage:next,结束原因:next==='已结束'?'面试不合适':''}]],'已提交面试反馈');
-      });
+        return persist(c,[['应聘记录',a._id,{...audit(a,proxy?'代写面试评价':'面试反馈'),_interviews:rows,_stage:next,结束原因:next==='已结束'?'面试不合适':''}]],'已提交面试反馈');
+      },{init(f){if(proxy){f.elements.上传附件.multiple=true;f.elements.说明.maxLength=500;}}});
   }
   function offer(a,c){
     const today=date();
@@ -301,7 +337,7 @@
     dialog('入职登记',content,v=>{
         const current=appBy(a._id);
         if(current._receipt)return O.problem('已办理录用，请在入职管理查看进度');
-        const patch={...v,录用部门:R.department(db,v.录用部门),...R.hireTarget(db,v.录用部门),录用日期:date(),_stage:'待入职'};
+        const patch={...v,...audit(a,'录用登记'),录用部门:R.department(db,v.录用部门),...R.hireTarget(db,v.录用部门),录用日期:date(),_stage:'待入职'};
         const ticket=R.offer({...current,...patch},id());
         const t=model().byPerson.get(a._candidate);
         if(t._staff&&O.staff().some(p=>p._id===t._staff&&!p._active))ticket._staff=t._staff;
@@ -345,8 +381,8 @@
       case '反馈':return feedback(a,c,a._interviews[0]);
       case '入职':return offer(a,c);
       case '跟进':return edit('添加跟进','!跟进情况:area 上传附件:file',{},v=>persist(c,[['应聘记录',a._id,{
-        _notes:[{...v,时间:O.now().replace('T',' '),跟进人:people[0]},...(a._notes||[])]}]]));
-      case '结束':return edit('结束应聘','!结束原因:area',{},v=>persist(c,[['应聘记录',a._id,{...v,_stage:'已结束'}]]));
+        ...audit(a,'添加跟进'),_notes:[{...v,时间:O.now().replace('T',' '),跟进人:people[0]},...(a._notes||[])]}]]));
+      case '结束':return edit('结束应聘','!结束原因:area',{},v=>persist(c,[['应聘记录',a._id,{...v,...audit(a,'结束应聘'),_stage:'已结束'}]]));
       case '编辑':return apply(c,{old:a});
       case '再邀':return apply(c,{talent:a._candidate});
       case '档案':return profile(a,c);
@@ -372,27 +408,215 @@
         content,buttons:ops.reverse().map((x,i)=>link(x,'step',key,i===ops.length-1?'primary':'')).join('')};
     },first);
   }
-  function talent(key,c){
-    detail(c,'人才详情','基本信息 应聘经历 入职经历 跟进记录',(s,tab)=>{
-      const p=s.byPerson.get(key),apps=s.apps.filter(a=>a._candidate===key);
-      const content={
-        基本信息:()=>info(p,'姓名 手机号 性别 年龄 学历 工作年限 简历 应聘次数 入职次数')+
-          (p._delivery?'<h3>投递信息</h3>'+info(p._delivery,'投递时间 岗位 用人部门 招聘者 招聘渠道'):''),
-        应聘经历:()=>appTable(apps),
-        入职经历:()=>table('录用部门 录用岗位 录用日期 入职时间 员工状态 离职时间 操作',apps.filter(a=>a.录用日期||a.入职时间).map(a=>({
-          ...a,录用部门:a.录用部门||a.招聘部门,录用岗位:a.录用岗位||a.面试岗位,员工状态:a.员工状态||a.招聘阶段})),(a,k)=>k==='操作'?link('查看','app',a._id):display(a[k])),
-        跟进记录:()=>notesTable(apps.flatMap(a=>a._notes||[]).sort((a,b)=>b.时间.localeCompare(a.时间)))
-      }[tab]();
-      return {head:summary(p.姓名,p.手机号+'　·　应聘 '+p.应聘次数+' 次',p.人才状态),content,
-        buttons:link('编辑','editPerson',key,'')+link('邀约','apply',key,'primary')};
+  // 每次投递独立匹配条件，再按人才收拢。首次邀约沿用录入的投递，不重复计数。
+  const removedTalents=new Set();
+  const poolStates='已投递 已面试 待入职 超期未入职 入职试用 转正 试用离职 待转正离职 转正离职 不合适 未入职 储备人才 删除';
+  const resultLabel=value=>({合适:'面试通过',通过:'面试通过',不合适:'面试不通过'})[value]||value;
+  function poolState(a){
+    if(!a.投递时间&&!a._id)return '储备人才';
+    if(a.招聘阶段==='待入职')return a.预计入职日期&&a.预计入职日期<date()?'超期未入职':'待入职';
+    if(a.招聘阶段==='已入职'){
+      if(a.离职时间)return a.转正时间?'转正离职':a.状态==='待转正离职'?'待转正离职':'试用离职';
+      return a.转正时间||a.员工状态==='转正'?'转正':'入职试用';
+    }
+    if(a.招聘阶段==='已结束')return a._receipt||a.录用日期||a.未入职原因||a.状态==='未入职'?'未入职':'不合适';
+    return attended(a)||['待定','待录用'].includes(a.招聘阶段)?'已面试':'已投递';
+  }
+  function deliveries(s,p){
+    const apps=s.apps.filter(a=>a._candidate===p._id).sort((a,b)=>(b.投递时间||'').localeCompare(a.投递时间||''));
+    if(!apps.length&&p._delivery){
+      const d=p._delivery;
+      apps.push({...d,_candidate:p._id,面试岗位:d.岗位,招聘部门:R.department(s.db,d._node,d.用人部门),
+        招聘组:R.defaults(s.db,d._node).招聘组,招聘阶段:'待邀约',_interviews:[]});
+    }
+    return apps.map(a=>{
+      const round=a._interviews[0],co=O.corp(s.db,s.db.nodes[a._node]),状态=poolState(a);
+      return {...a,状态,主体:co?O.shortName(s.db,co):a.主体||a.钉钉主体,用人部门:a.招聘部门,
+        面试次数:a._interviews.length,面试状态:round?.面试状态||'未面试',面试结果:resultLabel(round?.面试结果),
+        邀约时间:round?.邀约时间||a.邀约时间,未入职原因:状态==='未入职'?a.结束原因||a.未入职原因:''};
     });
   }
+  function poolRows(){
+    const s=model();
+    return s.talents.flatMap(p=>{
+      const apps=deliveries(s,p);
+      return (apps.length?apps:[{面试次数:0,面试状态:'未面试'}]).map(a=>({...p,...a,_id:a._id||'person-'+p._id,_person:p._id,_app:a._id,
+        投递次数:apps.length,入职次数:p.入职次数,_pending:apps.some(r=>r.招聘阶段==='待入职'),状态:removedTalents.has(p._id)?'删除':a.状态||'储备人才'}));
+    });
+  }
+  function talentHistory(p,apps){
+    const events=[...p._history||[]];
+    for(const a of apps){
+      const add=(时间,操作,操作人=a.招聘者)=>{if(时间)events.push({时间,操作,操作人,岗位:a.面试岗位,_app:a._id});};
+      for(const item of a._history||[])add(item.时间,item.操作,item.操作人);
+      if(a._id&&!a._history?.some(h=>h.操作==='新增应聘记录'))add(a.投递时间,'投递');
+      for(const r of a._interviews){
+        if(!r._scheduled)add(r.邀约时间,'面试安排');
+        if(r.面试结果&&!r.反馈时间)add(r.面试时间,'面试反馈 · '+resultLabel(r.面试结果),r.面试官);
+      }
+      if(!a._history?.some(h=>h.操作==='录用登记'))add(a.录用日期,'录用登记');
+      add(a.入职时间,'确认入职');add(a.转正时间,'转正');add(a.离职时间,'离职');
+    }
+    return events.sort((a,b)=>b.时间.localeCompare(a.时间));
+  }
+  function deliveryPanel(p,a,logs){
+    if(!a)return '<h3>投递信息</h3><p class="muted">暂无投递记录</p>';
+    const latest=logs.find(x=>!x._app||x._app===a._id);
+    const first=a._history?.find(x=>x.操作==='新增应聘记录')||p._history?.find(x=>x.操作==='录入人才信息');
+    const editable=!removedTalents.has(p._id);
+    const row={...a,面试官:[...new Set(a._interviews.map(r=>r.面试官).filter(Boolean))].join('、'),
+      创建人:a.创建人||first?.操作人||a.招聘者,创建时间:a.创建时间||first?.时间||a.投递时间,
+      最近更新人:latest?.操作人,最近更新时间:latest?.时间};
+    const fields='用人部门 主体 招聘组 招聘者 招聘渠道 面试官 投递时间 邀约时间 预计入职日期 未入职原因 创建人 创建时间 最近更新人 最近更新时间';
+    const arrange=editable&&['待邀约','待定'].includes(a.招聘阶段),pending=editable&&['待面试','待反馈'].includes(a.招聘阶段);
+    return '<div class="rc-bar"><h3>'+display(a.面试岗位)+'</h3>'+stage(a.状态)+'</div>'+
+      info(Object.fromEntries(split(fields).map(k=>[k,String(row[k]||'—').replace(/(\d)T/,'$1 ')])),fields)+
+      '<div class="rc-bar"><h3>面试记录</h3>'+(arrange?link('面试安排','schedule',''):'')+'</div>'+
+      (a._interviews.map((r,i)=>'<div class="rc-round"><div class="rc-bar"><b>'+display(r.面试轮次)+' · '+display(r.面试官)+'</b>'+
+        '<span>'+display(r.面试时间)+'</span></div><div class="rc-bar"><span>'+display(r.面试方式)+'　'+display(r.面试地点)+'</span>'+
+        (i===0&&pending?'<span>'+link('改约','reschedule','')+link('代写评价','feedback','')+'</span>':stage(resultLabel(r.面试结果)||r.面试状态))+
+        '</div>'+[r.面试内容,r.面试评价,r.上传附件].filter(Boolean).map(v=>'<p>'+display(v)+'</p>').join('')+'</div>').join('')||
+        '<p class="muted">暂无面试安排</p>');
+  }
+  function resumePanel(p,files,index,url){
+    if(!files.length)return '<p class="muted">暂无简历附件</p>';
+    const {name,file}=files[index];
+    const picker=select('简历附件',files.map(({name},i)=>[String(i),name]),String(index));
+    if(file&&url){
+      const preview=file.type==='application/pdf'?'<iframe title="简历预览" src="'+url+'"></iframe>':
+        /^image\/(png|jpeg|gif|webp|bmp|avif)$/.test(file.type)?'<img alt="简历预览" src="'+url+'">':'';
+      return '<div class="rc-bar">'+picker+'<a class="link" download="'+esc(file.name)+'" href="'+url+'">下载</a></div>'+preview;
+    }
+    if(p._id.startsWith('tal')&&name===p.姓名+'-简历.pdf'){
+      return picker+'<div class="rc-resume"><h3>'+display(p.姓名)+'</h3>'+info(p,'性别 手机号 年龄 学历 工作年限 最近应聘岗位')+'</div>';
+    }
+    return picker+'<p class="muted">仅保留了附件名称，请在编辑时重新选择文件以预览。</p>';
+  }
+  function talent(key,c,selected,initial='附件简历'){
+    let tab=initial,index=0,url,p,a,apps;
+    dialog('人才详情','<div class="rc-detail"></div>',null,{width:1120,init(f,d){
+      const box=$('.rc-detail',f),release=()=>{if(url)URL.revokeObjectURL(url);url=null;};
+      d.addEventListener('close',release,{once:true});
+      d.redrawRecruit=()=>{
+        release();
+        const s=model();
+        p=s.byPerson.get(key);apps=deliveries(s,p);
+        a=apps.find(x=>x._id===selected)||apps[0];
+        const logs=talentHistory(p,apps),files=resumeList(p);
+        if(index>=files.length)index=0;
+        const file=files[index]?.file;
+        if(tab==='附件简历'&&file)url=URL.createObjectURL(file);
+        const sections={
+          附件简历:()=>resumePanel(p,files,index,url),
+          操作记录:()=>table('时间 操作人 岗位 操作',logs,(r,k)=>display(r[k])),
+          应聘经历:()=>table('投递时间 面试岗位 用人部门 状态 操作',apps,(r,k)=>k==='操作'?link('查看','pick',r._id||''):display(r[k])),
+          入职经历:()=>table('录用部门 录用岗位 录用日期 入职时间 员工状态 转正时间 离职时间 操作',
+            apps.filter(x=>x.录用日期||x.入职时间).map(x=>({...x,录用部门:x.录用部门||x.招聘部门,录用岗位:x.录用岗位||x.面试岗位,员工状态:x.员工状态||x.招聘阶段})),
+            (r,k)=>k==='操作'?link('查看','app',r._id):display(r[k])),
+          跟进记录:()=>notesTable(apps.flatMap(x=>x._notes||[]).sort((a,b)=>b.时间.localeCompare(a.时间)))
+        };
+        const tabs=Object.keys(sections),resumeTab='附件简历（'+files.length+'）';
+        tabs[0]=resumeTab;
+        const picker=apps.length?select('切换投递',apps.map(x=>[x._id||'',[x.投递时间,x.面试岗位,x.状态].join(' · ')]),a._id||''):'';
+        box.innerHTML='<div class="rc-bar rc-person"><div><h3>'+display(p.姓名)+'</h3>'+
+          [p.手机号,p.性别,p.年龄&&p.年龄+'岁',p.学历,p.工作年限&&p.工作年限+'年经验'].filter(Boolean).map(display).join('　')+
+          '</div><div>投递 '+apps.length+' 次　入职 '+p.入职次数+' 次'+picker+'</div></div>'+
+          '<div class="rc-pool"><section>'+tabBar(tabs,tab==='附件简历'?resumeTab:tab,'pooltab')+
+          '<div class="rc-section">'+sections[tab]()+'</div></section><section>'+deliveryPanel(p,a,logs)+'</section></div>';
+        $('.dfoot',f).innerHTML=(a?._id?link('应聘详情','app',a._id):'')+'<span></span>'+button('关闭','','data-back')+
+          (removedTalents.has(key)?'':link('编辑','editPerson',key,'')+link('邀约','apply',key,'primary'));
+      };
+      f.onchange=e=>{
+        if(e.target.name==='切换投递')selected=e.target.value;
+        else if(e.target.name==='简历附件')index=Number(e.target.value);
+        else return;
+        d.redrawRecruit();
+      };
+      f.onclick=e=>{
+        const b=e.target.closest('button');if(!b)return;
+        const {pooltab,rc,ref}=b.dataset;
+        if(pooltab){tab=pooltab.startsWith('附件简历')?'附件简历':pooltab;d.redrawRecruit();}
+        if(rc==='pick'){selected=ref;tab='附件简历';d.redrawRecruit();}
+        if(rc==='app')application(ref,c);
+        if(rc==='editPerson')editTalent(c,p,a?._id?a:null);
+        if(rc==='apply'){selected=undefined;apply(c,{talent:key});}
+        if(rc==='schedule')schedule(a,c);
+        if(rc==='reschedule')schedule(a,c,a._interviews[0]);
+        if(rc==='feedback')feedback(a,c,a._interviews[0],true);
+      };
+      d.redrawRecruit();
+    }});
+  }
+  function deliveryHistory(x,c){
+    const s=model(),apps=deliveries(s,s.byPerson.get(x._person));
+    dialog('投递记录',table('状态 投递时间 面试岗位 用人部门 招聘者 操作',apps,
+      (r,k)=>k==='操作'?link('详情','pick',r._id||''):display(r[k])),null,{width:720,init(f,d){
+        f.onclick=e=>{
+          const b=e.target.closest('[data-rc="pick"]');
+          if(b){d.close();talent(x._person,c,b.dataset.ref);}
+        };
+      }});
+  }
+  const poolBasic='关键词:text:姓名或手机号 状态:'+split(poolStates).join('|')+':全部 部门:@+部门 岗位:@+岗位 投递时间:range 招聘者:@+人员';
+  const poolMore='主体:@+主体 招聘渠道:@+招聘渠道 招聘组:@+招聘团队 邀约时间:quick 面试时间:quick 面试状态:未面试|待面试|待反馈|已完成 面试次数:number 面试结果:面试通过|面试不通过|待定|未到面 预计入职:quick 入职时间:quick 入职次数:number 未入职原因 转正时间:quick 离职时间:quick 学历:高中|大专|本科|硕士|其他 工作年限:number 人才状态:招聘中|已入职|曾入职|储备人才:全部';
+  function poolFilters(c){
+    const f=$('.filters',OA.page),state=f.elements.状态;
+    const unique=rows=>new Set(rows.map(r=>r._person)).size;
+    for(const opt of state.options){
+      const value=opt.value;
+      opt.setAttribute('value',value);
+      opt.textContent+='（'+unique(c.data.filter(x=>value?x.状态===value:x.状态!=='删除'))+'）';
+    }
+    const companies=O.corpOptions(O.snapshot(),true).map(([,name])=>name);
+    OA.choicePicker(f.elements.主体.closest('.control'),'主体',companies.map(name=>({name,id:name})),c.q.主体);
+    const extra=$$('.conditions>.field',f).slice(split(poolBasic).length);
+    const toggle=document.createElement('button');
+    toggle.type='button';toggle.className='btn link';
+    $('.tools',f).append(toggle);
+    function expand(open){
+      c.poolExpanded=open;
+      for(const el of extra)el.classList.toggle('rc-collapsed',!open);
+      toggle.textContent=open?'收起':'更多';
+      toggle.setAttribute('aria-expanded',String(open));
+      OA.fit(OA.page);
+    }
+    toggle.onclick=()=>expand(!c.poolExpanded);
+    expand(c.poolExpanded||split(poolMore).some(spec=>{
+      const k=spec.split(':')[0];return c.q[k]||c.q[k+'止'];
+    }));
+  }
   register('人才库',()=>({
-    all:()=>model().talents,
-    filters:'关键词:text:姓名或手机号 最近应聘岗位:岗位 最近应聘时间:range 学历:高中|大专|本科|硕士|其他 工作年限:number 人才状态:招聘中|已入职|曾入职|储备人才:全部',
-    tools:'新增',cols:'序号 姓名 手机号 性别 年龄 学历 工作年限 最近应聘岗位 应聘次数 入职次数 最近应聘时间 人才状态',
-    cell:(x,k)=>k==='姓名'?action(x.姓名,'link','查看'):undefined,ops:'查看 邀约',
-    actions:{新增:(_,c)=>editTalent(c),查看:(x,c)=>talent(x._id,c),邀约:(x,c)=>apply(c,{talent:x._id})}
+    all:poolRows,filters:poolBasic+' '+poolMore,ready:poolFilters,
+    alias:{部门:'招聘部门',岗位:'面试岗位',关键词:r=>[r.姓名,r.手机号].join(' ')},
+    filter:(x,{q})=>(q.状态==='删除'||x.状态!=='删除')&&
+      (!q.面试次数||Number(q.面试次数)===(x.面试次数||0))&&(!q.入职次数||Number(q.入职次数)===x.入职次数),
+    summarize:rows=>{
+      const seen=new Set();
+      return rows.filter(x=>!seen.has(x._person)&&seen.add(x._person));
+    },
+    tools:'新增',cols:'序号 姓名 手机号 主体 简历 投递次数 入职次数 投递时间 状态 面试岗位 面试官 招聘组 招聘者 面试时间 面试结果 性别 年龄 学历 工作年限 人才状态',
+    minWidths:{手机号:116,投递时间:106,面试时间:144,面试结果:132},
+    cell:(x,k)=>{
+      if(k==='姓名')return action(x.姓名,'link','详情');
+      if(k==='简历'&&x.简历)return action('简历');
+      if(k==='投递次数'&&x.投递次数)return action(String(x.投递次数),'link','投递记录');
+      if(k==='入职次数'&&x.入职次数)return action(String(x.入职次数),'link','入职经历');
+      if(k==='面试结果'&&x.面试结果){
+        const feedback=x._interviews[0]?.面试评价;
+        return '<span class="rc-note" title="'+esc([x.面试结果,x.面试官,feedback].filter(Boolean).join(' · '))+'">'+
+          display(x.面试结果)+(feedback?' · '+display(feedback):'')+'</span>';
+      }
+    },
+    ops:x=>x.状态==='删除'?'详情 恢复':'详情 邀约'+(x.入职次数||x._pending?'':' 删除'),
+    actions:{
+      新增:(_,c)=>editTalent(c),详情:(x,c)=>talent(x._person,c,x._app),简历:(x,c)=>talent(x._person,c,x._app),
+      投递记录:deliveryHistory,入职经历:(x,c)=>talent(x._person,c,x._app,'入职经历'),
+      邀约:(x,c)=>apply(c,{talent:x._person}),
+      删除:(x,c)=>confirm('删除人才','确认从人才库移除“'+x.姓名+'”？可在状态“删除”中恢复，已有应聘记录保留。',()=>{
+        removedTalents.add(x._person);refresh(c,'已移除');
+      },'删除'),
+      恢复:(x,c)=>{removedTalents.delete(x._person);refresh(c,'已恢复');}
+    }
   }));
   register('应聘管理',()=>({
     all:()=>model().apps,states:'全部 '+R.stages,stateKey:'招聘阶段',tools:'新增',
@@ -644,19 +868,4 @@
       }})
     }
   }));
-  OA.selectCandidate=done=>dialog('待录用人员','<div class="tools"><input type="search" placeholder="姓名或手机号"></div><div data-options></div>',null,{
-    width:860,init(f){
-      const input=$('input',f),box=$('[data-options]',f);
-      function draw(){
-        const rows=model().apps.filter(x=>x.招聘阶段==='待录用'&&[x.姓名,x.手机号].join(' ').includes(input.value.trim()));
-        box.innerHTML=table('姓名 手机号 招聘部门 面试岗位 招聘者 操作',rows,(x,k)=>k==='操作'?link('录用','offer',x._id):display(x[k]));
-      }
-      input.oninput=draw;
-      box.onclick=e=>{
-        const key=e.target.closest('[data-ref]')?.dataset.ref;
-        if(key)offer(appBy(key),{render(){done();draw();}});
-      };
-      draw();
-    }
-  });
 })();

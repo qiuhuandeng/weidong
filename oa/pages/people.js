@@ -1412,7 +1412,6 @@
     filter: (r, c) => r.状态 === c.tab,
     filters: '录用日期:quick 关键词:text:搜索姓名或手机号 钉钉主体:@+主体 部门:@+部门 四要素验证 登记表状态 预计入职:quick 最近登记:quick',
     search: '查看',
-    hint: action('录用', 'link', '从应聘管理录用'),
     cols: (c) =>
       '序号 姓名 手机号 部门 钉钉主体 岗位 录用日期 预计入职日期 四要素验证 入职登记表 最近登记日期 实人认证' +
       (c.tab === '已取消入职' ? ' 取消原因' : ''),
@@ -1442,7 +1441,6 @@
           : undefined,
     ops: (r) => (r.状态 === '待入职' ? '确认入职 取消入职' : '恢复待入职'),
     actions: {
-      从应聘管理录用: (_, c) => OA.openModule('recruit', () => OA.selectCandidate(c.render)),
       确认入职: onboard,
       登记表: (r, c) =>
         edit(
