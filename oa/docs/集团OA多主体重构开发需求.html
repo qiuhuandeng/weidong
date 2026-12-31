@@ -1,0 +1,1477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>集团 OA 多主体重构 · 开发需求说明</title>
+<style>
+:root{--ink:#142c3d;--copy:#2c4354;--muted:#526b7d;--line:#dbe4e9;--green:#006b63;--soft:#e6f4f0;--paper:#fff;--paper2:#f6f9fb;--blue:#185d97;--amber:#885015;--bar:62px;--nav:232px;scroll-padding-top:calc(var(--bar) + 19px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.84 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--copy);font-variant-numeric:tabular-nums}
+a{color:var(--blue);text-decoration:none;text-underline-offset:4px}
+a:hover{text-decoration:underline}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:white;border:1px solid #ccd9e0;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;gap:6px;height:35px;padding:0 14px}
+button:hover{background:var(--paper2);border-color:#829ba9}
+:focus-visible{outline:3px solid #22968c;outline-offset:3px}
+svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);height:var(--bar);z-index:9}
+.bar,.layout{max-width:1370px;margin:auto;display:flex;padding:0 32px}
+.bar{align-items:center;gap:12px;height:100%}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap}
+.brand:hover{text-decoration:none}
+.brand svg{width:31px;height:31px;background:#0b655e;border-radius:9px;stroke:#fff;padding:5px}
+.bar>span{color:var(--muted);border-left:1px solid var(--line);padding-left:15px;font-size:13px}
+#read{height:2px;background:#0e867c;width:0;position:absolute;bottom:-1px;left:0}
+#find{margin-left:auto;background:#f7f9fb;min-width:208px;justify-content:flex-start;border-color:var(--line);color:var(--muted)}
+kbd{font:12px/1 system-ui;padding:4px 6px;border:1px solid var(--line);background:white;border-radius:4px;margin-left:auto}
+.short,#menu,#shade{display:none}
+aside{position:sticky;top:var(--bar);height:calc(100vh - var(--bar));width:var(--nav);flex-shrink:0;border-right:1px solid var(--line);padding:17px 19px 42px 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+nav b{display:block;color:var(--muted);font-size:12px;letter-spacing:.05em;font-weight:600;margin:17px 0 6px 10px}
+nav a{display:flex;align-items:center;gap:9px;color:var(--copy);padding:5px 10px;border-radius:6px;font-size:14px;line-height:1.72;margin-bottom:1px}
+nav small,.kicker,code,.compare b,.cap,.route span,.tag{font-family:inherit}
+nav small{font-size:12px;color:#647989}
+nav a:hover,nav a[aria-current]{background:var(--soft);color:var(--green);text-decoration:none}
+nav a[aria-current],nav a[aria-current] small{font-weight:650;color:var(--green)}
+#subs{border-left:1px solid var(--line);margin:4px 0 6px 18px;padding-left:9px}
+#subs a{font-size:13px;padding:3px 10px}
+#subs i{margin-left:auto;font-size:11px;color:var(--muted);font-style:normal}
+main{min-width:0;width:100%;max-width:1068px;padding:45px 9px 90px clamp(36px,5vw,78px)}
+.hero{margin-bottom:42px}
+.cap{font-weight:600;color:var(--green);font-size:13px;display:flex;align-items:center;gap:9px}
+.cap::before{content:"";width:25px;height:3px;background:var(--green)}
+h1,h2,h3,h4{margin:0;color:var(--ink);line-height:1.4;letter-spacing:-.018em}
+h1{font-size:clamp(32px,3.2vw,45px);margin:10px 0 12px;font-weight:740}
+.hero>p{font-size:17px;line-height:1.8;max-width:845px;margin:0}
+.overview{margin:24px 0 15px;display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
+.overview a{padding:6px 13px;border:1px solid var(--line);border-radius:7px;color:var(--green);font-weight:550}
+.overview a:first-child{background:var(--green);border-color:var(--green);color:white}
+.overview a:hover{text-decoration:none;box-shadow:0 0 0 2px #cbe9e3}
+.legend{color:var(--muted);font-size:13px;line-height:1.8}
+section{margin-bottom:57px;border-top:1px solid #cbd7de;padding-top:30px}
+.kicker{font-size:13px;color:var(--green);font-weight:650;display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.kicker span{background:var(--soft);border-radius:5px;padding:0 7px}
+h2{font-size:clamp(23px,2.05vw,30px);font-weight:680;margin-bottom:15px}
+h3{font-size:19px;margin:32px 0 13px;font-weight:660}
+p{margin:12px 0}
+strong,b{color:var(--ink)}
+code{font-size:.91em;background:#eff3f5;padding:2px 4px;border-radius:4px;overflow-wrap:anywhere}
+ul,ol{padding-left:1.6em;margin:12px 0}
+li{padding-left:.24em;margin:9px 0}
+li::marker{color:var(--green);font-weight:650}
+.table{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:16px 0 23px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14.5px;line-height:1.76;overflow-wrap:anywhere}
+th,td{padding:13px 16px;vertical-align:top;text-align:left}
+thead th{color:#3f596c;font-size:13px;font-weight:620;background:#f0f5f7;letter-spacing:.015em}
+thead th:first-child{width:20%}
+thead th:nth-child(2){width:36%}
+tbody tr{border-top:1px solid #e0e8ed}
+tbody tr:hover{background:#f9fbfc}
+tbody th{font-weight:620;color:var(--ink)}
+table a{text-decoration:underline;text-decoration-color:#b9d4df}
+table td+td,thead th+th,tbody th+td{border-left:1px solid #e5edf1}
+.four thead th:first-child{width:23%}
+.four thead th:nth-child(2){width:22%}
+.note{font-size:14px;line-height:1.8;border-left:3px solid #ca8b40;border-radius:0 8px 8px 0;background:#fff8ec;padding:14px 18px;margin:18px 0 23px;color:#5f4829;overflow-wrap:anywhere}
+.note>b{color:var(--amber);display:block;font-size:14.5px;margin-bottom:3px}
+.note code{background:#f6ecd9}
+.route,.order,.compare,.ledger,.treebox{display:grid;gap:0;margin:23px 0}
+.route,.order,.ledger{grid-template-columns:repeat(4,1fr)}
+.route{background:#13364a;border-radius:12px;color:#c5dce4;padding:22px 0 26px}
+.route>div,.order>div,.ledger>div{position:relative;padding:0 20px;min-width:0}
+.route>div+div{border-left:1px solid #3b5969}
+.route span{font-size:13px;color:#82ddcb}
+.route b{color:white;display:block;font-size:17px;margin:6px 0}
+.route p,.order p{margin:5px 0 0;font-size:13.5px;line-height:1.75}
+.route>div:not(:last-child)::after{content:'→';position:absolute;right:-10px;top:42%;line-height:1.4;color:#9fdfd8;background:#13364a}
+.compare,.treebox{grid-template-columns:1fr 1fr;gap:16px}
+.compare>div,.order,.treebox,.ledger{border:1px solid var(--line);background:var(--paper2);border-radius:10px;padding:20px;font-size:14px}
+.compare>div+div{background:#eef8f5;border-color:#cfe6df}
+.compare small{font-size:13px;color:var(--muted)}
+.compare b{font-size:19px;display:block;margin:5px 0}
+.timeline{border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:20px 0}
+.toptime,.axis{display:flex;gap:9px;justify-content:space-between;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.toptime strong{font-size:16px}
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:13px 0 8px}
+.periods>div{background:#eff3f7;border-top:3px solid #577b9c;padding:12px 16px;font-size:13px;overflow-wrap:anywhere}
+.periods>div:nth-child(2){background:#f5f2fa;border-color:#957dc0}
+.periods>div:last-child{background:#e8f6f3;border-color:#0a8076}
+.periods b{display:block;font-size:16px}
+.periods small{font-size:12px}
+.treebox{align-items:center;gap:28px;padding:24px}
+.treebox p{margin:7px 0}
+.tree div{margin:6px 0 0 7px;padding-left:18px;border-left:1px solid #b6cdd2}
+.tree em{color:var(--green);font-size:12px;margin-left:10px;font-style:normal;display:inline-block}
+.demo{margin:16px 0 23px;padding:19px 23px 22px;background:#f2f8f8;border:1px solid #d6e4e4;border-radius:10px}
+.demo>p{margin:0 0 15px;font-size:14px}
+.demo-controls{display:none}
+.js .demo-controls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.demo-controls button{border:1px solid #ccdedc;background:#fff;height:38px;font-weight:550;padding:0}
+.demo-controls button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:white}
+.frame{margin-top:17px}
+.frame p{margin:6px 0 9px}
+.frame strong{color:var(--green);font-size:14px}
+.ledger,.order{padding:18px 0}
+.ledger>div+div,.order>div+div{border-left:1px solid var(--line)}
+.ledger strong{color:var(--green);font-size:21px;display:block}
+#jump{display:flex;gap:8px;flex-wrap:wrap;margin:19px 0 25px}
+#jump a{border-radius:5px;background:var(--soft);padding:5px 10px;font-size:13px;color:var(--green)}
+.module{margin:40px 0 0}
+.module h3{display:flex;align-items:center;gap:11px;font-size:22px;margin-bottom:13px}
+.module h3 span{font-size:13px;color:var(--muted);font-weight:400}
+.module table thead th:nth-child(2){width:34%}
+.module th a{display:block;text-decoration:none}
+.module th a::after{content:' ↗';color:#668eac;font-weight:400;font-size:.85em}
+.module th a:hover{text-decoration:underline}
+.module th small{color:var(--muted);font-weight:400;display:block;margin-top:5px;font-size:12px}
+.tag{background:var(--soft);color:var(--green);font-size:12px;font-weight:500;padding:2px 6px;border-radius:4px}
+#test tbody th{color:#1d5965}
+.endnote{padding-top:19px;border-top:1px solid var(--line);margin-top:30px;color:var(--muted);font-size:13px}
+#top:target{scroll-margin-top:var(--bar)}
+:target:not(section,article,main){animation:point 2.1s}
+@keyframes point{from{background:#ffefc9}to{background:transparent}}
+dialog{border:1px solid var(--line);border-radius:13px;color:var(--ink);width:min(690px,94vw);padding:0;position:fixed;top:10vh;margin:0 auto;max-height:80dvh;box-shadow:0 15px 80px #0b273731}
+dialog::backdrop{background:#0b253e52}
+dialog form{display:flex;gap:10px;align-items:center;padding:15px;border-bottom:1px solid var(--line)}
+dialog input{flex:1;min-width:0;border:0;background:none;font-size:16px}
+dialog input:focus{outline:0}
+#results{max-height:58dvh;overflow:auto;padding:7px 13px 14px}
+#results a{display:block;padding:10px;font-size:14px;border-radius:6px;line-height:1.65}
+#results a:hover,#results a:focus{background:var(--paper2);text-decoration:none}
+#results b{display:block;color:var(--green);margin-bottom:3px}
+#results span,#hint{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#hint{margin:10px 21px 0}
+mark{background:#fff0b5;color:inherit}
+@media(max-width:1120px){
+:root{--nav:202px}
+.bar,.layout{padding:0 20px}main{padding-left:32px}
+.route>div,.order>div,.ledger>div{padding:0 13px}
+table{font-size:14px}th,td{padding:12px}
+}
+@media(max-width:940px){
+#menu{display:inline-flex}
+aside{position:fixed;left:0;top:var(--bar);width:min(305px,89vw);padding:12px 19px 35px;background:white;z-index:7;display:none}
+.menu aside{display:block}.menu #shade{position:fixed;display:block;background:#11283852;inset:var(--bar) 0 0;z-index:6}
+main{max-width:850px;margin:auto;padding:32px 7px 45px}
+.bar>span{display:none}
+}
+@media(max-width:720px){
+:root{--bar:55px}
+.bar,.layout{padding:0 16px}
+.bar{gap:7px}.brand{font-size:14px;gap:6px}.brand svg{width:26px;height:26px}
+#find{min-width:0}kbd,#find span{display:none}#find .short{display:inline}
+button{font-size:13px;padding:0 10px;height:33px}
+body{font-size:15px;line-height:1.82}
+main{padding:26px 0 30px}
+h1{font-size:30px}.cap{font-size:12px}.hero>p{font-size:16px}
+.hero{margin-bottom:28px}
+.overview{gap:7px;margin:18px 0 13px;font-size:13px}.overview a{padding:5px 9px}
+section{padding-top:23px;margin-bottom:34px}
+h2{font-size:23px}h3{font-size:18px;margin:24px 0 12px}
+.route,.order,.ledger{grid-template-columns:1fr 1fr;row-gap:18px}
+.route p{font-size:12px}.route b{font-size:15px}
+.route>div:nth-child(3),.order>div:nth-child(3),.ledger>div:nth-child(3){border:0}
+.route>div::after{display:none}
+.compare,.treebox{grid-template-columns:1fr;gap:12px}
+.treebox,.timeline,.demo,.compare>div{padding:15px}
+.periods{grid-template-columns:1fr}
+.periods>div{border-top:0;border-left:3px solid #577b9c;padding:10px}
+.periods b{display:inline-block;margin:0 8px;font-size:14px}
+.axis{display:none}
+.ledger strong{font-size:18px}
+.table{overflow:visible;border:0;margin-top:12px}
+table,tbody,tr,td,th{display:block;width:100%}
+thead{display:none}
+tbody tr{background:white;border:1px solid var(--line);border-radius:9px;margin-bottom:12px;overflow:hidden}
+tbody th{background:#f2f6f8;font-size:15px}
+th,td{padding:10px 14px}
+table td+td,tbody th+td{border:0}
+td+td{padding-top:0}
+td::before{content:attr(data-label);display:block;color:var(--green);font-weight:600;letter-spacing:.02em;font-size:12px;margin-bottom:2px}
+.note{padding:13px}
+.module h3{font-size:20px}
+.module th a,.module th small{display:inline;margin-right:8px}
+}
+@media(max-width:380px){.brand svg{display:none}.bar,.layout{padding:0 11px}.route>div{padding:0 10px}.route p{font-size:11px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@page{size:A4;margin:15mm 14mm}
+@media print{
+:root{--bar:0px}
+body{font-size:10pt;color:#182d3b;line-height:1.58;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header,aside,#shade,dialog,.overview,.demo-controls,.js .demo-controls,#jump{display:none!important}
+.layout,main{max-width:none;display:block;padding:0;margin:0}
+.frame[hidden]{display:block!important}
+.frame,.route,.order,.timeline,.ledger,.treebox,.note,.compare,tr{break-inside:avoid}
+section{margin:22pt 0;padding-top:14pt}
+section.major{break-before:page}
+#test .table:last-child{break-inside:avoid}
+#index{break-inside:avoid;margin-bottom:0}
+#index,.order{padding-top:9pt}
+#index h3{margin-top:8pt}
+#index td,#index th{padding:3.5pt 6pt}
+#index .endnote{margin-top:9pt;padding-top:7pt}
+#index .order{margin:9pt 0;padding:11pt 0}
+h1{font-size:26pt}h2{font-size:17pt}h3,.module h3{font-size:13pt;margin:16pt 0 6pt}
+h1,h2,h3,.kicker,.cap{break-after:avoid}
+p{orphans:2;widows:2;margin:6pt 0}
+.hero{margin:0 0 12pt}.hero>p{font-size:11pt}
+.table{overflow:visible;margin:7pt 0 10pt;border:0}
+table{font-size:9pt;line-height:1.55}
+thead{display:table-header-group}
+th,td,thead th{padding:5pt 6pt;border:1px solid #cfdae1}
+thead th,.module th small,.kicker,.note,.note>b,.legend,.frame strong,.demo>p{font-size:9pt}
+.route b,.periods b{font-size:11pt}.route p,.order p,.compare>div,.treebox{font-size:9pt}
+.route>div,.order>div,.ledger>div{padding:0 12px}
+.module{margin-top:15pt}.note,.demo,.frame{margin:8pt 0}
+a{text-decoration:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="bar">
+ <a href="#top" class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>集团 OA</a>
+ <span>开发需求说明</span>
+ <button id="find" type="button" aria-label="搜索全文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>搜索全文</span><span class="short">搜索</span><kbd>⌘ K</kbd></button>
+ <button id="print" type="button">打印</button>
+ <button id="menu" type="button" aria-expanded="false" aria-controls="nav">目录</button>
+ </div>
+ <div id="read"></div>
+</header>
+<div class="layout">
+<div id="shade"></div>
+<aside id="nav"><nav aria-label="文档目录">
+<b>一　业务与数据关系</b>
+<a href="#scope"><small>01</small>迭代范围</a>
+<a href="#model"><small>02</small>员工与任职时间</a>
+<a href="#org"><small>03</small>组织与规则</a>
+<a href="#ding"><small>04</small>钉钉对接</a>
+<a href="#access"><small>05</small>权限与查询</a>
+<b>二　业务流程</b>
+<a href="#move"><small>06</small>调动与竞拍</a>
+<a href="#time"><small>07</small>考勤与假勤</a>
+<a href="#money"><small>08</small>薪资与绩效</a>
+<b>三　模块改动</b>
+<a href="#pages"><small>09</small>各模块的业务变化</a>
+<div id="subs">
+<a href="#rec">招聘管理<i>7</i></a>
+<a href="#rel">员工关系<i>3</i></a>
+<a href="#staff">员工管理<i>2</i></a>
+<a href="#att">考勤管理<i>8</i></a>
+<a href="#pay">薪酬管理<i>9</i></a>
+<a href="#perf">绩效计算<i>5</i></a>
+<a href="#fin">财务<i>2</i></a>
+<a href="#approve">薪资异动审批<i>1</i></a>
+<a href="#leave">假期管理<i>2</i></a>
+<a href="#biz">业务账号管理<i>4</i></a>
+<a href="#sys">系统<i>7</i></a>
+</div>
+<b>四　上线与验收</b>
+<a href="#migration"><small>10</small>历史资料迁移</a>
+<a href="#test"><small>11</small>验收与决策</a>
+<a href="#index"><small>12</small>实施顺序与索引</a>
+</nav></aside>
+<main id="top">
+<div class="hero">
+<div class="cap">产品需求　/　研发评审稿　·　2026.12.30</div>
+<h1>集团 OA 多主体重构</h1>
+<p>门店竞拍后，人事只需办一次调动，员工继续使用原来的档案。系统保留他在原企业的工作记录，从调动生效时起记录新的任职。到了月底，员工能看到一份完整的工资明细，两边的部门也能分别核对自己承担的费用。</p>
+<div class="overview"><a href="#move">推演一次门店竞拍 →</a><a href="#pages">查看各模块的业务变化</a><a href="#ding">核对钉钉能力</a><a href="#test">验收与决策</a></div>
+<div class="legend">对照 12 月 23 日上线版和 12 月 30 日原型。文中注明的建议和<a href="#r202">七项待确认事项</a>，需由相应业务负责人决定。</div>
+</div>
+<section id="scope" data-search>
+<div class="kicker"><span>01</span>迭代范围</div>
+<h2>从一笔门店竞拍看这次改造</h2>
+<p id="r1" data-search>公司按大区至少有 4 个钉钉企业，细分到区域可能超过 20 个。过去，员工从一家企业调到另一家，人事要切换企业、重新建档，再把考勤等资料搬过去。遇到整店竞拍，几十名员工的记录都要逐一核对。</p>
+<p id="basis" data-search><strong>集团统一保存员工档案，每次跨企业调动都在原档案下新增一段任职。</strong> 集团组织记录门店由谁管理，钉钉保留各家企业的成员、打卡和审批记录。每笔业务都要能查到员工当时的任职及原始凭据。这样，人事查一个人就能看到完整经历，财务查原企业也能对上当时的账。</p>
+<div id="r2" data-search class="route" aria-label="业务数据的四层关系"><div><span>01</span><b>组织与主体</b><p>门店由哪个区管理？<br>对应哪家钉钉企业？</p></div>
+<div><span>02</span><b>员工与任职</b><p>这次是调动还是返聘？<br>从什么时候开始算？</p></div>
+<div><span>03</span><b>考勤与审批</b><p>两张卡能否算同一班？<br>缺卡和请假怎么核实？</p></div>
+<div><span>04</span><b>薪酬与绩效</b><p>员工本月应得多少？<br>两家店分别承担多少？</p></div></div>
+<h3 id="r3" data-search>竞拍之后，有三件事必须分开判断</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">问题</th><th scope="col">根据什么判断</th><th scope="col">应该看到什么结果</th></tr></thead>
+<tbody>
+<tr id="r4" data-search><th scope="row">还是不是同一位员工？</th>
+<td data-label="根据什么判断">集团给每个人一个长期使用的员工编号。员工在不同钉钉企业有不同的成员编号，都要能找到这份档案。</td>
+<td data-label="应该看到什么结果">林小满从贝颜离职后入职半角，后来又随店调回贝颜。在贝颜用她最早的钉钉成员编号查询，仍能看到她的三段任职。</td>
+</tr>
+<tr id="r5" data-search><th scope="row">调动当天，员工算在哪边？</th>
+<td data-label="根据什么判断">分别记录员工实际调动的时间和门店改归新区的时间。查员工看个人什么时候调入，查门店看整店什么时候完成交接。</td>
+<td data-label="应该看到什么结果">员工上午九点已调到广州二区，门店十一点二十分才完成交接。这期间，二区安排她上班，一区仍能办完她留下的审批。</td>
+</tr>
+<tr id="r6" data-search><th scope="row">一天的工作算几次？</th>
+<td data-label="根据什么判断">先看是否是同一个人的同一个班，再看两家企业各自记录了什么。用核准的出勤时间算工资，按实际承担费用的部门分摊成本。</td>
+<td data-label="应该看到什么结果">员工早上在原企业打卡，晚上在新企业打卡。确认属于同一个班后，只计算一次出勤。两个部门各自承担的金额相加，应当等于这笔工资。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r7" data-search>本次迭代改了什么</h3>
+<div id="r8" data-search data-alias="5f4468d 06f3b39" class="compare"><div><small>2026 年 12 月 23 日　18:26</small><b>已上线版本</b>已有 49 个业务入口，支持员工建档、查看调动审批、处理打卡、试算工资和登记发放。跨企业查询和办理需要分开进行。</div><div><small>2026 年 12 月 30 日　14:45</small><b>本次迭代原型</b>共 50 个业务入口。用一份档案串起历次任职。人事可以统一办理跨企业调动，考勤按人核对，工资按任职分段计算后合并结算。</div></div>
+<p id="r9" data-search>两版共用 49 个业务入口，其中 10 个改名。新增的 1 个入口是合同管理，首页同时增加合同到期提醒。<strong>更多变化发生在同名页面里。</strong> 例如“每日考勤汇总”，原来按企业看打卡，现在先找齐一名员工在各家企业的打卡，核对班次，再给出一天的出勤结果。</p>
+<div class="note" id="r10" data-search><b>本文如何区分原型和开发要求</b>旧系统需要切换企业，这是业务部门反馈的实际操作情况。原型只能展示操作过程。上线前还要验证员工能否正确加入钉钉、历史资料是否齐全、不同人员能看到哪些信息，以及工资是否只发一次。</div>
+<h3 id="r11" data-search>哪些诉求可以直接实现，哪些需要附加条件</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">业务希望</th><th scope="col">实际限制和风险</th><th scope="col">建议怎样办理</th></tr></thead>
+<tbody>
+<tr id="r12" data-search><th scope="row">登录后统一查看全集团</th>
+<td data-label="实际限制和风险">统一入口能减少切换，但招聘人员、店长和财务能看的资料不同。</td>
+<td data-label="建议怎样办理">登录后直接展示本人有权查看的范围。企业只作为筛选条件。导出和查看详情也要检查权限。详见<a href="#access">谁能看哪些资料</a>。</td>
+</tr>
+<tr id="r13" data-search><th scope="row">所有变更都由集团发起</th>
+<td data-label="实际限制和风险">人事在集团系统办理调动，钉钉负责确认成员是否加入。两边都能直接改同一件事，容易相互覆盖。</td>
+<td data-label="建议怎样办理">集团决定员工去哪里、何时调动。钉钉返回加入、打卡和审批的实际结果。两边不一致时交经办人核实。<a href="#ding">查看钉钉对接规则</a></td>
+</tr>
+<tr id="r14" data-search><th scope="row">集团统一设规则，下属企业自动沿用</th>
+<td data-label="实际限制和风险">集团可以按部门规定适用人员。各家钉钉企业仍需分别授权和安排考勤、审批。</td>
+<td data-label="建议怎样办理">例如把一家钉钉企业关联到市场中心。集团可以给市场中心下属人员套用同一套计薪规则，但仍要逐家检查员工能否打卡、审批能否找到对应负责人。</td>
+</tr>
+<tr id="r15" data-search><th scope="row">人事一次办完整店迁移</th>
+<td data-label="实际限制和风险">人事可以一次提交名单。是否还需要员工确认加入、原企业管理员交接，要看每家企业实际开通的能力。</td>
+<td data-label="建议怎样办理">系统逐人跟进。新企业还没准备好时，保留原任职。已经可以在新企业上班的员工先调入，原企业的待办交接完再移出。<a href="#move">查看竞拍过程</a></td>
+</tr>
+<tr id="r16" data-search><th scope="row">一天只取最早和最晚两次打卡</th>
+<td data-label="实际限制和风险">同一班的两次打卡可以合起来看。若上午、下午是两个班，直接相减会把中间的空档也算成工作时间。</td>
+<td data-label="建议怎样办理">先按排班分别核对，再汇总一天。两次打卡无法证明属于同一个班时，交考勤人员确认。<a href="#time">查看七个例子</a></td>
+</tr>
+<tr id="r17" data-search><th scope="row">只靠身份证号识别员工</th>
+<td data-label="实际限制和风险">证件可能更正，历史档案也可能只留了部分号码。手机号还可能换人使用。</td>
+<td data-label="建议怎样办理">用核验过的证件查找已有档案，手机号只作提示。确认是同一人后沿用员工编号。遇到重复或冲突先由人事核实。<a href="#r39">查看入职核验</a></td>
+</tr>
+<tr id="r18" data-search><th scope="row">考勤清楚了就能算出全部工资</th>
+<td data-label="实际限制和风险">考勤能说明上了多久的班，不能单独决定月薪标准、销售提成、服务提成和付款公司。</td>
+<td data-label="建议怎样办理">固定工资按各段任职期间的标准算，考勤津贴按核准的班次算，绩效按业务发生时的归属算。最后汇成一份月结单。<a href="#money">查看计算示例</a></td>
+</tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="model" data-search>
+<div class="kicker"><span>02</span>员工与任职时间</div>
+<h2>一份档案怎样记录两次入职、三段任职</h2>
+<p id="r19" data-search><strong>人事要先分清“一共入职几次”和“先后在哪些企业工作过”。</strong> 员工离开集团后再回来，才算再次入职。连续在集团工作期间，即使换了钉钉企业，也只增加一段任职。下面用林小满的档案说明区别。</p>
+<div id="r20" data-search data-alias="P1027 DT-OLD-1027 DT-A-1027 DT-B-1027" class="timeline"><div class="toptime"><strong>林小满的工作经历</strong><span>两次入职，三段任职，一份档案</span></div><div class="periods"><div><small>第一次入职</small><b>贝颜 · 番禺店</b>2022 年 4 月入职<br>2023 年 9 月离开集团</div><div><small>第二次入职</small><b>半角 · 天河店</b>2024 年 3 月返聘<br>重新定薪 8,500 元</div><div><small>随店调动</small><b>贝颜 · 天河店</b>员工仍在原门店工作<br>沿用月薪 8,500 元</div></div></div>
+<p id="r21" data-search>林小满第一次离开集团后，到再次入职之前有一段空档，这段时间不算在职。她回到集团时重新定薪，每月 8,500 元。后来天河店从半角转到贝颜，她一直在这家店工作，集团没有为她重新办理入职，也没有另行调薪。因此她继续按 8,500 元计薪，原来的工龄起算日和转正记录都保留。</p>
+<h3 id="r22" data-search>一份员工档案里，哪些信息跟人走，哪些要分段看</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">要区分的事项</th><th scope="col">这项记录说明什么</th><th scope="col">遇到变化时怎么处理</th></tr></thead>
+<tbody>
+<tr id="r23" data-search><th scope="row">员工档案</th>
+<td data-label="这项记录说明什么">同一个人在集团只有一份档案。登记本人资料、证件核验情况和用过的员工编号。招聘记录、登录账号和各家钉钉企业的成员资料都能找到这份档案。</td>
+<td data-label="遇到变化时怎么处理">调店、改名、换手机号或更正证件都沿用原档案。合并重复档案后，旧编号仍可查，不能再分给别人。</td>
+</tr>
+<tr id="r24" data-search><th scope="row">一次入职到离职的经历</th>
+<td data-label="这项记录说明什么">从实际入职起，到离开集团为止，记录这次录用、试用和转正的经过。离开集团后再回来，另记一次。</td>
+<td data-label="遇到变化时怎么处理">集团内部调动不重新计算试用期，也不改变本次入职日期。暂按同一时间只有一份主要任职办理。<a href="#D1">兼任如何处理</a></td>
+</tr>
+<tr id="r25" data-search><th scope="row">在一家企业的任职</th>
+<td data-label="这项记录说明什么">从员工正式调入某家企业起，记录在那里工作的起止时间、调动原因及办理依据。调去其他企业后，这一段结束。</td>
+<td data-label="遇到变化时怎么处理">调回原企业也要另记一段。不能把中间在其他企业工作的时间归给原企业。新员工所在部门尚未关联钉钉时，先标明待关联。</td>
+</tr>
+<tr id="r26" data-search><th scope="row">部门、岗位和职级变化</th>
+<td data-label="这项记录说明什么">同一家企业内，从番禺店调到天河店，或者从美容师升为店长，都要能查到何时变动、由谁办理。</td>
+<td data-label="遇到变化时怎么处理">只增加部门或岗位的变动记录。员工同时负责几家门店时，另记负责范围，不增加任职次数，也不自动扩大查看权限。</td>
+</tr>
+<tr id="r27" data-search><th scope="row">集团组织和实际门店</th>
+<td data-label="这项记录说明什么">集团组织说明谁归谁管理，门店档案说明实际经营的是哪家店。两者的对应关系发生变化时，要能查出从哪天开始变化。</td>
+<td data-label="遇到变化时怎么处理">部门改名不改变门店名称。两个区域有同名门店时，按门店编号核实。查过去的考勤和成本，要看当时归谁管理。</td>
+</tr>
+<tr id="r28" data-search><th scope="row">部门和钉钉企业的关系</th>
+<td data-label="这项记录说明什么">记清集团哪个部门从什么时候开始对应哪家钉钉企业，具体对应钉钉里的哪个部门，允许同步哪些内容。</td>
+<td data-label="遇到变化时怎么处理">同一部门同一时间只能直接关联一家企业。一家企业可关联多个互不重叠的部门范围。提前在新企业建好部门，不代表原归属已经结束。</td>
+</tr>
+<tr id="r29" data-search><th scope="row">员工在钉钉的成员身份</th>
+<td data-label="这项记录说明什么">分别记录员工何时加入、何时离开每家钉钉企业，以及加入是为了正式任职还是临时出差。待入职申请与正式加入分开记录。</td>
+<td data-label="遇到变化时怎么处理">员工可能已加入新企业，还在原企业交接。这时两边都查得到他，但集团在职人数只算一次。一个钉钉成员不能同时属于两份员工档案。</td>
+</tr>
+<tr id="r30" data-search><th scope="row">打卡、审批和业务单据</th>
+<td data-label="这项记录说明什么">保留原企业提供的单据和实际发生时间。再说明这笔业务属于谁、发生在哪段任职、按哪条规则处理。</td>
+<td data-label="遇到变化时怎么处理">一条考勤结果可能用到两家企业的打卡。原记录都保留。没查到对应员工的，单独列出，等核实后再计入。</td>
+</tr>
+<tr id="r31" data-search><th scope="row">合同、社保、工资和假期</th>
+<td data-label="这项记录说明什么">合同看与哪家公司签订，社保看由哪家公司缴纳，工资看当时生效的标准。假期余额跟员工走，每次增减都要能查到原因。</td>
+<td data-label="遇到变化时怎么处理">换企业不自动换合同、停缴社保或复制假期余额。原合同继续有效的，后面的任职仍可查看同一份合同。</td>
+</tr>
+<tr id="r32" data-search><th scope="row">调动办理进度</th>
+<td data-label="这项记录说明什么">一次竞拍有一张整店迁移单。名单里的每个人都有独立进度，分别记录计划何时调动、实际何时生效、还差哪一步、由谁跟进。</td>
+<td data-label="遇到变化时怎么处理">某个人入组失败，只重办这个人的入组。已经成功的员工不重复办理。结果还没查到，不能当成失败再办一次。</td>
+</tr>
+<tr id="r33" data-search><th scope="row">每月结算和发放</th>
+<td data-label="这项记录说明什么">同一个人每月有一份正式结算单。能分开看各段任职的工资、绩效、费用归属和实际付款情况。</td>
+<td data-label="遇到变化时怎么处理">重新计算时保留上次结果和修改原因。试算不进入发放名单。同一笔提成、扣款或付款回执都只能计入一次。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r34" data-search>调动当天，交接前后的业务分别算给谁</h3>
+<ol>
+<li id="r35" data-search><strong>从调动生效的那一刻起，按新任职处理。</strong> 全国门店统一用北京时间。例如小林中午 12:00 从贝颜调到半角，11:59 成交的订单算在贝颜任职期间，12:00 整成交的算在半角任职期间。若她在 12:00 打的是上午班的下班卡，仍要与上午的上班卡一起核对。</li>
+<li id="r36" data-search><strong>入职日、离职日和规则到期日的含义不同。</strong> 原型从入职日零点起算在职，从离职日零点起不再算在职。如果人事填写的是最后工作日，当天工作仍需计入，最后工作日的次日零点才结束任职。这个口径需要<a href="#D2">员工关系负责人确认</a>。规则写明月底到期时，月底当天仍然有效。</li>
+<li id="r37" data-search><strong>业务发生时间和系统收到消息的时间可能不同。</strong> 例如上午 8:55 打的卡，下午才同步回来，仍要按上午的任职和排班核对。计划调动时间、实际生效时间、钉钉确认时间和系统收到消息的时间都要留存。同一分钟有两次相互冲突的调动，交人事核实，不能自行改时间。</li>
+<li id="r38" data-search><strong>员工可能比门店先完成调动。</strong> 员工先调入新区后，按已确认的新部门、岗位和适用规则安排工作。门店在整店交接前仍列在原区，标明正在迁移。以后查这一天，要能看见当时的两种归属。</li>
+</ol>
+<h3 id="r39" data-search>确认入职前，怎样判断是否已有档案</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">查到的情况</th><th scope="col">人事怎样办理</th><th scope="col">需要先核实什么</th></tr></thead>
+<tbody>
+<tr id="r40" data-search><th scope="row">核实证件后只找到一份档案</th>
+<td data-label="人事怎样办理">核对证件类型、签发地区、完整号码和姓名。已离职的，沿用原档案办理再次入职。</td>
+<td data-label="需要先核实什么">仍在职的，引导办理调动或查看正在办理的申请。姓名等关键信息不一致，先核实。重复确认同一张录用单，返回原办理结果。</td>
+</tr>
+<tr id="r41" data-search><th scope="row">没找到档案，或只有手机号相同</th>
+<td data-label="人事怎样办理">证件完整且核验通过，由人事排除疑似重复后建档。仅姓名、手机号或钉钉账号相似，不能合并。</td>
+<td data-label="需要先核实什么">证件不全、只显示部分号码或核验未通过时，先保存待核实资料。使用其他证件的，要记录核验依据。</td>
+</tr>
+<tr id="r42" data-search><th scope="row">一张证件对应多份档案，或钉钉成员已关联别人</th>
+<td data-label="人事怎样办理">暂停相关建档、调动和受影响的结算。把各份档案的入离职时间、所属企业、证件依据和历史单据并列给人事核实。</td>
+<td data-label="需要先核实什么">确认合并后，保留旧编号和原单据去向。发现合错人时，能按原单据拆回。已封账的工资另办更正和补差。</td>
+</tr>
+<tr id="r43" data-search><th scope="row">两名人事同时办理入职</th>
+<td data-label="人事怎样办理">两人即使都在打开页面时查不到旧档，确认时也要再查一次。</td>
+<td data-label="需要先核实什么">先确认的完成建档，后确认的看到已有档案和办理结果。不能再生成第二个员工编号、重复开通账号或重复通知钉钉。</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="org" data-search>
+<div class="kicker"><span>03</span>组织与规则</div>
+<h2>集团部门和钉钉企业怎样对应</h2>
+<p id="r44" data-search><strong>集团组织决定谁管理这家店，钉钉企业决定去哪里办理成员加入、考勤和审批。</strong> 每个部门可以直接选择一家已授权的钉钉企业。没有直接选择时，从上级逐层往上找，采用最近一级的关联。现有员工按实际任职确定所属企业，新员工按入职当天的部门关系推荐企业。两者不一致时，列出差异，由人事确认是否还需要调动人员。</p>
+<div id="r45" data-search class="treebox"><div class="tree"><b>集团</b><div>市场中心<em>统一制定全勤奖规则</em><div>广州一区<em>关联贝颜</em><div>天河店<em>沿用上级的贝颜</em></div><div>独立事业部<em>单独关联佳创</em></div></div><div>广州二区<em>关联半角</em></div></div></div><div><b>如果广州一区改为关联半角</b><p>天河店没有单独关联企业，会跟着一区变更。独立事业部已经单独关联佳创，仍由佳创办理成员加入和考勤。</p><p>如果市场中心的全勤奖规定适用于所有下级，独立事业部也可以使用。用哪套工资规则和在哪家企业打卡，是两件事。</p></div></div>
+<h3 id="r46" data-search>员工先调动、门店后交接，查询结果怎么变？</h3>
+<p id="r47" data-search>下面换一个例子。广州二区竞拍获得广州一区的天河店。一区对应贝颜，二区对应半角。小周上午 9 点办完个人调动，整店到 11 点 20 分才交接完。恰好两家钉钉企业都把天河店的部门编号设为 301。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">办理时间</th><th scope="col">当时发生了什么</th><th scope="col">分别能查到什么</th></tr></thead>
+<tbody>
+<tr id="r48" data-search><th scope="row">08:30　准备调动</th>
+<td data-label="当时发生了什么">天河店还归一区。半角已为天河店建好部门，小周也已加入半角，但她的调动还没生效。</td>
+<td data-label="分别能查到什么">在职名单只把小周算在贝颜。查钉钉成员时，两边都能看到她。即使部门编号相同，也要先看属于哪家企业。</td>
+</tr>
+<tr id="r49" data-search><th scope="row">09:00　小周调入二区</th>
+<td data-label="当时发生了什么">小周在贝颜的任职结束，同时开始在半角任职。她仍在天河店工作，门店上级暂未变更。</td>
+<td data-label="分别能查到什么">按任职企业查，小周属于半角。按实际工作地点查，她仍在天河店。查集团组织时，天河店仍在一区并显示迁移中。</td>
+</tr>
+<tr id="r50" data-search><th scope="row">11:20　整店完成交接</th>
+<td data-label="当时发生了什么">天河店改由二区管理，开始使用半角的钉钉部门。保留原来在贝颜的部门关系和员工记录。</td>
+<td data-label="分别能查到什么">11:30 才收到小周 08:55 在贝颜的打卡，仍记在她上午的班次里。若该班跨过 09:00 的调动时间，交考勤人员核对。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r51" data-search><b>为什么不能直接按员工现在的部门查历史</b>查旧单据时，先看当时已经确认的任职。打卡或订单即使晚到，也按实际发生时间核对。出差、支援还要对照当时的行程和成员身份。仍然不能确定归属时，列入待核对清单。</div>
+<h3 id="r52" data-search>人事做了不同操作，系统分别要改什么</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">人事办理的事项</th><th scope="col">哪些内容会变</th><th scope="col">哪些内容要保留</th></tr></thead>
+<tbody>
+<tr id="r53" data-search><th scope="row">接入企业、关联部门</th>
+<td data-label="哪些内容会变">集团组织可以先建好，企业获授权后再关联。首次关联时，选择以集团还是钉钉的部门安排为准，列出差异，经确认后同步。</td>
+<td data-label="哪些内容要保留">这里只处理组织关系。未加入的员工需要另行推送入职。若企业停用或缺少权限，提示管理员处理，不能擅自改用另一家企业。</td>
+</tr>
+<tr id="r54" data-search><th scope="row">仅调整组织架构</th>
+<td data-label="哪些内容会变">只改变集团内的上级部门，保留原有钉钉部门和人员任职。已经直接关联企业的部门继续使用原关联。</td>
+<td data-label="哪些内容要保留">不移出成员，也不重新开通账号。提交前提示新上级可能影响哪些权限和以后的规则，过去的业务保持不变。</td>
+</tr>
+<tr id="r55" data-search><th scope="row">组织及员工一起迁移</th>
+<td data-label="哪些内容会变">逐人办理调动。留在原区的人另选部门。待随店调动人员全部完成原企业交接，再更改门店上级。</td>
+<td data-label="哪些内容要保留">已经单独关联其他企业的下级部门、外店支援和来访人员不自动随迁。有人暂未办好时，其他人已生效的任职继续有效。</td>
+</tr>
+<tr id="r56" data-search><th scope="row">更换关联企业</th>
+<td data-label="哪些内容会变">部门仍归原上级管理，只更换对应的钉钉企业。有人随迁时按整店迁移的步骤办理。没有随迁人员，核实后直接更换。</td>
+<td data-label="哪些内容要保留">关闭页面后可以继续办理。旧部门关系和成员身份仍能查到，不能把旧记录上的企业名称批量换成新名称。</td>
+</tr>
+<tr id="r57" data-search><th scope="row">解除关联</th>
+<td data-label="哪些内容会变">解除本级关联后，新业务优先沿用上级企业。上级也未关联时，显示未绑定。原分支停止向旧企业同步。</td>
+<td data-label="哪些内容要保留">原型允许有在职人员或迁移未完成时解绑。员工已有任职不变。正在办理的调动必须重新核实原企业和目标企业，再决定是否继续。</td>
+</tr>
+<tr id="r58" data-search><th scope="row">企业合并或注销</th>
+<td data-label="哪些内容会变">先停止向待注销企业新增业务。逐项核对组织、人员、未结审批、假勤、资产及历史记录，办完迁移和归档后再停用。</td>
+<td data-label="哪些内容要保留">若对方提前取消授权，通知管理员补取缺失资料。旧企业和原单据保留。新企业单独接入并核对，不能直接沿用旧企业的授权。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r59" data-search>部门信息不一致、规则同时适用时，怎样处理</h3>
+<ol>
+<li id="r60" data-search><strong>先看是谁改过部门资料。</strong> 对照上次双方确认的名称、上级和排序。如果只改了一边，并且允许向另一边同步，就更新另一边。两边改成了不同的内容，先列出差异，由管理员选择以哪边为准。查看差异时不改任何资料。</li>
+<li id="r61" data-search><strong>同步部门不能顺带调人。</strong> 新增部门先建上级，再建下级。撤销时先处理下级。同级重名、上级不存在、已有其他部门占用、钉钉一侧看不到部门时，都要先查原因。看不到也可能是权限缩小，不能直接删除。</li>
+<li id="r62" data-search><strong>先判断这条规则当天能不能用。</strong> 已停用、已过期、明确排除该员工或不适用于该岗位的规则，先排除。其余规则先看有没有专门指定这名员工的，再从本人部门向上找。上级必须勾选包含下级。仍没有，再查原来的企业专用规则，最后用集团通用规则。</li>
+<li id="r63" data-search><strong>同一层有多条规则，岗位专用的优先，再取最近生效的。</strong> 条件和生效日仍相同，要求配置人解决冲突。新版过期后，已被替代的旧版不能自行恢复。比如集团和天河店都有全勤奖规则，符合天河店规则的员工只按店里的规则算一次。</li>
+<li id="r64" data-search><strong>不同业务分别判断。</strong> 考勤、审批人和薪酬方案各选一条适用规则。假期按假种分别判断。绩效按业绩归属查方案。岗位薪资标准取同一套完整标准，不能从几个部门拼凑职级金额。每次都保留采用哪条规则和原因。改规则后只重算受影响且未封账的部分。</li>
+</ol>
+</section>
+
+<section id="ding" data-search>
+<div class="kicker"><span>04</span>钉钉对接</div>
+<h2>钉钉能办什么，哪些结果还要核实</h2>
+<p id="r65" data-search><strong>每家企业都要分别核实两件事，一是钉钉是否支持这项操作，二是这家企业是否已经授权。</strong> 下表按企业内部应用说明。使用其他类型的应用时，需要重新核实。蓝色链接可查看钉钉官方说明。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">办理事项</th><th scope="col">钉钉能做什么，有什么限制</th><th scope="col">集团系统怎样处理</th></tr></thead>
+<tbody>
+<tr id="r66" data-search><th scope="row">确认企业和员工身份</th>
+<td data-label="钉钉能做什么，有什么限制">钉钉的<a href="https://open.dingtalk.com/document/development/basic-concepts-beta.md" target="_blank" rel="noopener noreferrer">企业编号和成员编号</a>各有适用范围。每家企业分别提供<a href="https://open.dingtalk.com/document/development/obtain-the-access-token-of-an-internal-app.md" target="_blank" rel="noopener noreferrer">访问授权</a>，并限定<a href="https://open.dingtalk.com/document/development/obtain-corpsecret-authorization-scope.md" target="_blank" rel="noopener noreferrer">能查看的部门和人员</a>。</td>
+<td data-label="集团系统怎样处理">登记企业名称后，还要显示哪些业务已获授权、哪些仍需管理员处理。两家企业的成员编号即使相同，也不能据此认定是同一个人。</td>
+</tr>
+<tr id="r67" data-search><th scope="row">同步部门和员工</th>
+<td data-label="钉钉能做什么，有什么限制">钉钉的<a href="https://open.dingtalk.com/document/development/address-book-creation-department-established-department.md" target="_blank" rel="noopener noreferrer">创建部门</a>、<a href="https://open.dingtalk.com/document/development/user-information-creation.md" target="_blank" rel="noopener noreferrer">添加成员</a>、<a href="https://open.dingtalk.com/document/development/user-information-update.md" target="_blank" rel="noopener noreferrer">修改成员资料</a>各有权限要求。普通成员的手机号不能在同一家企业重复使用。</td>
+<td data-label="集团系统怎样处理">操作完成后，再查员工是否在正确的部门。手机号已占用时先核实原成员。只同步已确认对应的岗位和职级，工资金额不发给钉钉。</td>
+</tr>
+<tr id="r68" data-search><th scope="row">确认员工正式加入</th>
+<td data-label="钉钉能做什么，有什么限制"><a href="https://open.dingtalk.com/document/development/add-employees-to-be-hired-supports-system-and-custom-fields.md" target="_blank" rel="noopener noreferrer">添加待入职员工</a>后拿到的编号是临时的，正式入职后会变化。可以<a href="https://open.dingtalk.com/document/development/query-user-details.md" target="_blank" rel="noopener noreferrer">查询正式成员资料</a>核实是否已加入。</td>
+<td data-label="集团系统怎样处理">发出申请后显示待加入。按企业要求完成人事确认和员工确认，查到本人正式成员资料、所在部门和可用状态后再安排考勤。本人已在新企业的，沿用原成员身份。</td>
+</tr>
+<tr id="r69" data-search><th scope="row">转正和企业内部调岗</th>
+<td data-label="钉钉能做什么，有什么限制"><a href="https://open.dingtalk.com/document/development/intelligent-personnel-staff-to-become-regular.md" target="_blank" rel="noopener noreferrer">转正</a>和<a href="https://open.dingtalk.com/document/development/intelligent-personnel-staff-transfer.md" target="_blank" rel="noopener noreferrer">调岗</a>需要相应的人事权限。钉钉启用职位管理后，直接在通讯录里改部门或职位可能失败。</td>
+<td data-label="集团系统怎样处理">同一企业内部按实际开通的功能办理。跨企业要分别确认新企业加入和原企业移出。到了计划转正日，也要查到实际转正结果才能改员工状态。</td>
+</tr>
+<tr id="r70" data-search><th scope="row">从原企业移出</th>
+<td data-label="钉钉能做什么，有什么限制">登记<a href="https://open.dingtalk.com/document/development/api-empstartdismission.md" target="_blank" rel="noopener noreferrer">待离职</a>和<a href="https://open.dingtalk.com/document/development/api-hrmprocessterminationandhandover.md" target="_blank" rel="noopener noreferrer">确认离职并删除</a>的后果不同。后者还受管理员身份等限制。直接<a href="https://open.dingtalk.com/document/development/delete-a-user.md" target="_blank" rel="noopener noreferrer">删除成员</a>也会影响考勤组和在职花名册。</td>
+<td data-label="集团系统怎样处理">经办人先核对要移出的是哪家企业的哪个人、由谁接手。不能把删除当作临时停用。原企业不能自动办理时，转管理员处理。原企业移出成功，不代表员工离开集团。</td>
+</tr>
+<tr id="r71" data-search><th scope="row">确认考勤组和首班</th>
+<td data-label="钉钉能做什么，有什么限制">钉钉规定同一员工在同一家企业只能属于<a href="https://open.dingtalk.com/document/development/queries-a-user-attendance-group.md" target="_blank" rel="noopener noreferrer">一个考勤组</a>。<a href="https://open.dingtalk.com/document/development/attendance-group-write.md" target="_blank" rel="noopener noreferrer">新建组</a>、<a href="https://open.dingtalk.com/document/development/attendance-group-update-interface.md" target="_blank" rel="noopener noreferrer">调整组</a>和<a href="https://open.dingtalk.com/document/development/query-scheduling-for-a-day.md" target="_blank" rel="noopener noreferrer">查排班</a>需要分别核实权限。</td>
+<td data-label="集团系统怎样处理">调整后查看实际生效的组、首班时间和可打卡地点，并确认同组其他人未受影响。无法立即生效时，提前安排或请管理员处理。</td>
+</tr>
+<tr id="r72" data-search><th scope="row">同步打卡记录</th>
+<td data-label="钉钉能做什么，有什么限制"><a href="https://open.dingtalk.com/document/development/attendance-clock-in-record-is-open.md" target="_blank" rel="noopener noreferrer">打卡详情</a>可查近 180 天，<a href="https://open.dingtalk.com/document/development/open-attendance-clock-in-data.md" target="_blank" rel="noopener noreferrer">打卡结果</a>受半年限制。每次最多查 50 人、7 天。同一分钟多次打卡，可能只收到一次<a href="https://open.dingtalk.com/document/development/employee-clock-in-event.md" target="_blank" rel="noopener noreferrer">打卡通知</a>。</td>
+<td data-label="集团系统怎样处理">收到通知后再查明细。一次打卡的明细和判定结果不能算成两次出勤。按企业定期补查和保存历史，超出范围的从原系统或备份补齐。</td>
+</tr>
+<tr id="r73" data-search><th scope="row">同步请假、补卡等审批</th>
+<td data-label="钉钉能做什么，有什么限制">收到<a href="https://open.dingtalk.com/document/development/event-bpms-instance-change.md" target="_blank" rel="noopener noreferrer">审批变化通知</a>后，要查<a href="https://open.dingtalk.com/document/development/obtains-the-details-of-a-single-approval-instance-pop.md" target="_blank" rel="noopener noreferrer">审批详情</a>。<a href="https://open.dingtalk.com/document/development/obtain-an-approval-list-of-instance-ids.md" target="_blank" rel="noopener noreferrer">审批清单</a>受时间和权限限制。钉钉的<a href="https://open.dingtalk.com/document/development/create-an-approval-instance.md" target="_blank" rel="noopener noreferrer">通用审批发起功能</a>不能直接发起所有假勤和人事审批。</td>
+<td data-label="集团系统怎样处理">钉钉发起的审批在集团系统只供查看。若以后改由集团审批，可按支持的类型通知钉钉<a href="https://open.dingtalk.com/document/development/api-processapprovefinish.md" target="_blank" rel="noopener noreferrer">审批通过</a>、<a href="https://open.dingtalk.com/document/development/make-up-the-card-after-approval.md" target="_blank" rel="noopener noreferrer">补卡通过</a>或<a href="https://open.dingtalk.com/document/development/notify-the-attendance-to-modify-the-punch-result-when-the.md" target="_blank" rel="noopener noreferrer">审批撤销</a>。一张单只由发起方维护，不能来回重复办理。</td>
+</tr>
+<tr id="r74" data-search><th scope="row">核对原企业的审批</th>
+<td data-label="钉钉能做什么，有什么限制"><a href="https://open.dingtalk.com/document/development/api-premiumquerytodotasksbymanager.md" target="_blank" rel="noopener noreferrer">管理员查待办</a>与<a href="https://open.dingtalk.com/document/development/api-premiumredirecttasksbymanager.md" target="_blank" rel="noopener noreferrer">批量转交</a>需要钉钉的高级审批能力。<a href="https://open.dingtalk.com/document/development/transfer-the-oa-approval-task.md" target="_blank" rel="noopener noreferrer">单项转交</a>也有适用范围。</td>
+<td data-label="集团系统怎样处理">分别查“本人发起还没结束的”和“正在等本人审批的”。同一张申请只统计一次，每项待办都要有处理结果。没查全时显示原因，不能当成没有待办。</td>
+</tr>
+<tr id="r75" data-search><th scope="row">钉钉先发生了变动</th>
+<td data-label="钉钉能做什么，有什么限制">钉钉会分别通知<a href="https://open.dingtalk.com/document/development/address-book-user-change.md" target="_blank" rel="noopener noreferrer">通讯录变化</a>、<a href="https://open.dingtalk.com/document/development/address-book-user-resignation.md" target="_blank" rel="noopener noreferrer">成员离职</a>和<a href="https://open.dingtalk.com/document/development/personnel-platform-employee-change-event-v2.md" target="_blank" rel="noopener noreferrer">人事异动</a>。</td>
+<td data-label="集团系统怎样处理">先核对是否对应集团已发起的调动。能对应的，更新该单进度。找不到对应单据的，交人事核实，不能直接改变集团任职、停用账号或冲减工资。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r76" data-search>怎样确认一个人的调动真的办好了</h3>
+<p id="r77" data-search>经办人打开一张调动单，就应该看清哪些事情已经办完、哪些还在等钉钉确认、哪些需要人来处理。下表也适用于整店迁移里的每一位员工。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">核对事项</th><th scope="col">经办人要确认什么</th><th scope="col">怎样判断已经办好</th></tr></thead>
+<tbody>
+<tr id="r78" data-search><th scope="row">检查两家企业的授权</th>
+<td data-label="经办人要确认什么">原企业能否查到员工和未结审批？新企业能否办理入职并安排考勤？</td>
+<td data-label="怎样判断已经办好">分别显示两家企业最近核实的时间、可办事项和缺少的权限。看得见通讯录，不代表能查审批。</td>
+</tr>
+<tr id="r79" data-search><th scope="row">核实新成员</th>
+<td data-label="经办人要确认什么">钉钉中的待入职申请是否已经变成正式成员？是不是同一个人，部门是否正确？</td>
+<td data-label="怎样判断已经办好">把原申请和正式加入结果放在一起。几名同名员工同时办理时，由人事逐一核实，不能按通知先后顺序配对。</td>
+</tr>
+<tr id="r80" data-search><th scope="row">核实岗位和转正</th>
+<td data-label="经办人要确认什么">新部门和岗位是否按申请生效？如果同时有转正申请，转正是否另有确认结果？</td>
+<td data-label="怎样判断已经办好">分别展示调动前后部门、办理人、实际转正日期及依据。调岗成功不能代替转正成功。</td>
+</tr>
+<tr id="r81" data-search><th scope="row">核实首末班和审批</th>
+<td data-label="经办人要确认什么">原企业最后一班有没有缺卡？新企业第一班能否在正确的地方打卡？原企业还剩哪些审批？</td>
+<td data-label="怎样判断已经办好">列出排班、实际打卡和审批明细。补卡还没同步、审批还没查全或新班安排错误时，点明是谁、哪天、哪一班需要处理。</td>
+</tr>
+<tr id="r82" data-search><th scope="row">核实原企业移出</th>
+<td data-label="经办人要确认什么">原企业有没有完成交接？移出的是否为本次调动对应的成员？</td>
+<td data-label="怎样判断已经办好">保留交接人、办理人、确认时间和核实结果。原企业最后工作日、集团内部调动时间分别记录，集团离职日期保持不变。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r83" data-search>同步没完成，下一步由谁处理</h3>
+<ol>
+<li id="r84" data-search><strong>人事提交一次，系统持续跟进。</strong> 保存调动单时一并记下每个人要办理的事项。即使人事重复点击或关闭页面，系统也会接着办理原来的申请。一家企业暂时无法连接，其他企业照常办理。</li>
+<li id="r85" data-search><strong>同一条消息收到两次，只处理一次。</strong> 先核对发来消息的企业和对应单据。较早的消息晚到，不能覆盖较新的结果。无法判断时，向钉钉重新查询。例如补卡已撤销，后来又收到之前的通过通知，仍以核实后的撤销结果为准。</li>
+<li id="r86" data-search><strong>没有收到答复，先查结果。</strong> 查到已办好就继续下一步。确定没办才重新发起。仍查不清时，显示“结果待核实”，由管理员核对，尤其不能重复添加或移出成员。</li>
+<li id="r87" data-search><strong>缺记录时，按缺少的范围补查。</strong> 每家企业分别记录已查到哪一天、哪些人和哪些审批。只查到一部分时，继续查完剩下的记录。查不到结果要注明原因，不能把当天记成没有打卡。未结束的审批持续跟进。每天补查近期变化，移出成员前、月结前再核对一次。</li>
+<li id="r88" data-search><strong>需要人工处理时，必须能找到负责人。</strong> 经办人能看到哪些人没办成、原因是什么、上次何时处理、下一次何时再查。缺权限找企业管理员，身份冲突找人事，缺卡找考勤人员。线下办好的，登记依据并复核，通过后从未完成的步骤继续。</li>
+</ol>
+</section>
+
+<section id="access" data-search>
+<div class="kicker"><span>05</span>权限与查询</div>
+<h2>不用切换企业后，谁能看到哪些资料？</h2>
+<p id="r89" data-search><strong>不再切换企业，仍然要区分谁能看谁的资料。</strong> 登录后按本人当前职责展示有权管理的组织。查历史时，还要看这笔业务当时归谁管理。一个人调去新店后，不能因为以前当过原店店长，就继续查看原店所有员工的工资。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">人员或场景</th><th scope="col">允许查看和办理的范围</th><th scope="col">涉及多个企业时怎么办</th></tr></thead>
+<tbody>
+<tr id="r90" data-search><th scope="row">集团人事、员工关系人员</th>
+<td data-label="允许查看和办理的范围">按授权查看跨区域员工档案、任职经历和调动进度。工资、银行卡、完整证件号码分别授权。</td>
+<td data-label="涉及多个企业时怎么办">办理跨区调动需要两边的办理权限。只有原区权限时，由新区有权人员接办。真正生效前还要确认经办人权限仍然有效。</td>
+</tr>
+<tr id="r91" data-search><th scope="row">区域人事、店长</th>
+<td data-label="允许查看和办理的范围">查看获授权组织内的员工和业务。负责一家店，不代表可以查看该店所有敏感资料。</td>
+<td data-label="涉及多个企业时怎么办">只获原区授权时，只显示原区有权查看的明细。不能展示新区打卡地点或可推算出新区工资的合计。跨区争议交有完整权限的人核对。</td>
+</tr>
+<tr id="r92" data-search><th scope="row">招聘、考勤、薪酬与财务人员</th>
+<td data-label="允许查看和办理的范围">招聘按负责部门看应聘情况，考勤按负责范围核实打卡，薪酬与财务按获授权的月份和发放公司办理。</td>
+<td data-label="涉及多个企业时怎么办">招聘只需知道是否已有档案、目前是否在职。发放、导出工资和冲回提成分别授权，能查工资不等于能发工资。</td>
+</tr>
+<tr id="r93" data-search><th scope="row">搜索、统计、导出和通知</th>
+<td data-label="允许查看和办理的范围">搜索候选人、组织人数、详情和附件遵循同一范围。生成导出文件和下载时都要检查权限。</td>
+<td data-label="涉及多个企业时怎么办">有权看整张单据的人员，按企业筛选后可以查看完整结果。只能看部分明细的人员，要明确标注范围，不能把局部金额当作整单封账。</td>
+</tr>
+<tr id="r94" data-search><th scope="row">调动后谁还能访问</th>
+<td data-label="允许查看和办理的范围">员工调动生效时收回旧岗位不再需要的权限，按新岗位重新授权。敏感信息默认隐藏部分内容。</td>
+<td data-label="涉及多个企业时怎么办">新权限暂时无法开通时通知管理员处理，不扩大到全集团。查看完整证件、导出、合并档案、移出成员、封账等操作都要能查到办理人、时间和依据。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r95" data-search><b>为什么同一张工资单会在两家企业的查询结果中出现</b>“当前主体”看员工现在在哪任职，“历史主体”看他曾在哪里工作，“来源主体”看某次打卡或审批来自哪里。员工本月在两家企业都任过职，分别筛选两家企业都能找到同一张月结单。集团合计只能加一次。要比较两家企业各自承担多少工资，请看成本分摊明细。</div>
+</section>
+
+<section id="move" class="major" data-search>
+<div class="kicker"><span>06</span>调动与竞拍</div>
+<h2>先逐人办理调动，再变更门店归属</h2>
+<p id="r96" data-search>沿用天河店的例子。人事提交一次迁移申请，选好目标部门、生效时间、随店人员和留任人员。系统分别跟进每个人。<strong>能在新区上班、已从原企业移出、门店已归新区管理，这三件事可能在不同时间完成。</strong></p>
+<h3 id="r97" data-search>天河店从广州一区转到广州二区的一天</h3>
+<div class="demo" data-demo>
+<p>天河店有四名正式员工，三人随店调动，一人留在原区。另有一名外店员工临时支援。选择下方时间，可以逐步查看员工和门店的归属怎样变化。</p>
+<div class="demo-controls"><button type="button">08:30</button><button type="button">09:00</button><button type="button">10:15</button><button type="button">11:20</button></div>
+<div id="r98" data-search class="frame"><b>08:30　确认谁跟店走</b><p>小周、小许和小陈随店调到半角。小周已经是半角的正式成员，小许还在等加入确认，小陈已经进了考勤组，但有一张贝颜的审批需要他处理。小郑留在贝颜，安排到番禺店。外店来支援的同事不在调动名单里。</p><strong>已调入半角 0 人，已移出贝颜 0 人。门店仍归一区。</strong></div>
+<div id="r99" data-search class="frame"><b>09:00　先办理符合条件的两个人</b><p>小周和小陈按计划开始在半角任职。小周完成交接，已从贝颜移出。小陈仍要处理原企业的审批，暂时保留贝颜的成员身份。小许尚未正式加入，继续按原任职安排工作，并通知店长核对她的排班。</p><strong>已调入半角 2 人，已移出贝颜 1 人。门店仍归一区。</strong></div>
+<div id="r100" data-search class="frame"><b>10:15　小许办完入组</b><p>系统确认小许已正式加入半角，考勤组和首班也正确。她从 10:15 起调入，09:00 到 10:15 仍按原任职处理。如果她正在上班，这一班要单独核对。原班次资料保存完整并完成交接后，才把她从贝颜移出。</p><strong>已调入半角 3 人，已移出贝颜 2 人。小陈仍有待办。</strong></div>
+<div id="r101" data-search class="frame"><b>11:20　最后一人办完交接</b><p>小陈办完审批，系统再次确认没有新增待办，收到他从贝颜移出的结果。人事核对名单没有变化后，系统把小郑安排到番禺店，将天河店改归二区。小周仍从 09:00 起、小许仍从 10:15 起在半角任职。</p><strong>3 人全部调入并完成交接。天河店从 11:20 起归二区。</strong></div>
+</div>
+<h3 id="r102" data-search>一笔调动从提交到完成，要经过哪些步骤</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">办理步骤</th><th scope="col">系统和经办人要做什么</th><th scope="col">条件不满足时怎么办</th></tr></thead>
+<tbody>
+<tr id="r103" data-search><th scope="row">第一步　检查调动条件</th>
+<td data-label="系统和经办人要做什么">人事选择员工、目标部门、岗位和生效时间。系统核对届时员工是否在职、部门是否启用、两边分别对应哪家企业、是否影响已封账月份。</td>
+<td data-label="条件不满足时怎么办">已有调动或离职申请尚未办完、目标部门停用、申请时间已过，先提示具体原因。同一员工同一时间不能办理两笔相互冲突的调动。</td>
+</tr>
+<tr id="r104" data-search><th scope="row">第二步　确认人员范围</th>
+<td data-label="系统和经办人要做什么">默认选中应当随迁的正式员工。留任人员需安排到迁移范围以外、仍归原企业管理的部门。搜索名单只影响显示，不改变已经选中的人员。</td>
+<td data-label="条件不满足时怎么办">提交时再查人员是否有变化。若预览后有人离职、新入职或已调走，列出变动，让人事重新确认，不擅自增加或减少名单。</td>
+</tr>
+<tr id="r105" data-search><th scope="row">第三步　准备新部门</th>
+<td data-label="系统和经办人要做什么">先建上级部门，再建下级。按目标企业和门店查找常规考勤组。已有正式成员的核对后沿用，其余人员推送待入职申请。</td>
+<td data-label="条件不满足时怎么办">查不到组时，确认确实缺少且有权创建才新建。找到多个组、只有支援组、原组已停用或成员身份与他人冲突时，先由管理员查明。</td>
+</tr>
+<tr id="r106" data-search><th scope="row">第四步　确认能否上班</th>
+<td data-label="系统和经办人要做什么">核实员工已正式加入、所在部门正确、考勤组已生效、首班可以打卡，还要确认请假审批能找到负责人。</td>
+<td data-label="条件不满足时怎么办">只收到待入职通知不能算办好。已经加入新企业却没进考勤组的，只补办进组手续。临近开班仍未办好，通知店长安排并记录实际出勤，不能凭排班补出打卡。</td>
+</tr>
+<tr id="r107" data-search><th scope="row">第五步　按人变更任职</th>
+<td data-label="系统和经办人要做什么">在计划时间前办好的，等到计划时间再调入。计划时间过后才具备条件的，按实际办好时间调入。原任职结束和新任职开始必须是同一时刻。</td>
+<td data-label="条件不满足时怎么办">若只是系统晚收到消息，能证明员工当时已符合条件的，按核实后的时间办理。记录原计划及原因。如果原任职在等待期间又发生变化，先交人事复核。</td>
+</tr>
+<tr id="r108" data-search><th scope="row">第六步　办理原企业移出</th>
+<td data-label="系统和经办人要做什么">满足下方交接条件后，原型由人事确认移出。经<a href="#D3">企业管理员和人事授权</a>的，可在条件全部满足后自动办理。每次只处理本次选中的人。</td>
+<td data-label="条件不满足时怎么办">移出失败的，保留已经生效的新任职，只保留原企业交接所需权限。若对方已先行移出，核实后补记结果，不能再删一次。</td>
+</tr>
+<tr id="r109" data-search><th scope="row">第七步　完成整店交接</th>
+<td data-label="系统和经办人要做什么">所有随迁人都已正式调入并从原企业移出，再核对留任去向、上下级部门和新增人员。确认后变更门店上级或对应企业，并生成当月考勤与工资核对入口。</td>
+<td data-label="条件不满足时怎么办">最后一步失败时，只重新办理门店归属。已调入人员不再调动一次。个人调动或多人调动不涉及整店时，不改变门店归属。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r110" data-search>从原企业移出员工之前，谁来做最后一次检查</h3>
+<ul>
+<li id="r111" data-search><strong>考勤人员核对最后一班和第一班。</strong> 原企业的夜班、出差和支援是否结束？如果跨过交接时间，谁负责核对这一天？新企业的首班能否正常打卡？没打卡时要查实际出勤，不能用调动完成代替上班。</li>
+<li id="r112" data-search><strong>原企业管理员核对审批。</strong> 员工本人发起的未结申请，要先办完或按规定终止。等员工审批的事项，可以办完或转交有权接手的人。查不到、没查全都不能直接移出。由管理员补充证明，再交经办人复核。</li>
+<li id="r113" data-search><strong>人事核对历史资料。</strong> 确认原来的成员和部门信息、排班、打卡、审批及附件、假期占用、合同社保和未结工资都有记录。办结前资料有更新，只重查受影响的项目。办结后收到更正，回到原任职处理。</li>
+<li id="r114" data-search><strong>系统在执行前再查一遍。</strong> 确认名单、原企业成员、新考勤组和授权仍然有效，原企业没有新增待办。涉及部门负责人、管理员、文档或其他资产交接的，必须登记承接人和依据。没有交接完成的，继续保留待办。</li>
+</ul>
+<div class="note" id="r115" data-search><b>临时取消竞拍或选错人，怎么处理</b>尚未调动的，可以撤销。先查钉钉已经办了什么，只清理由这笔申请新建且无人使用的临时安排。已经生效的，另办调回，保留中间实际工作的考勤和成本。部分员工已经办好的，可暂停余下人员，重新确认名单和原因，不能把整批记录删掉重来。</div>
+<h3 id="r116" data-search>这四种情况不能混在一起办理</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">办理事项</th><th scope="col">任职和账号怎样变化</th><th scope="col">对后续业务的影响</th></tr></thead>
+<tbody>
+<tr id="r117" data-search><th scope="row">同一家企业内调店或调岗</th>
+<td data-label="任职和账号怎样变化">沿用原成员和任职记录，补记新部门、岗位和职级，按需要调整考勤组和工作权限。</td>
+<td data-label="对后续业务的影响">调岗不自动调薪。原来录错部门的，可用更正功能，选择是否同步钉钉。涉及跨企业的，按调动办理。</td>
+</tr>
+<tr id="r118" data-search><th scope="row">支援或出差</th>
+<td data-label="任职和账号怎样变化">保留原任职和集团账号。支援按临时排班调整打卡地点，出差按审批行程和实际打卡情况核实。</td>
+<td data-label="对后续业务的影响">留存实际服务门店、打卡来源和恢复时间。不增加入职次数或招聘业绩，也不改变工龄。</td>
+</tr>
+<tr id="r119" data-search><th scope="row">离开集团</th>
+<td data-label="任职和账号怎样变化">确认没有未完成的调动后，结束本次在职经历及最后一段任职，停用集团和微动账号，使原有登录失效。</td>
+<td data-label="对后续业务的影响">保留应结工资和历史资料。各家企业的移出分别跟进。员工仅退出某一家钉钉企业时，不能自动办理集团离职。</td>
+</tr>
+<tr id="r120" data-search><th scope="row">离职后再入职</th>
+<td data-label="任职和账号怎样变化">沿用原员工档案和集团账号，新增一次入职经历和任职。仅因离职停用的集团账号可以恢复，原来人工禁用的仍需另行确认。</td>
+<td data-label="对后续业务的影响">重新确认定薪、合同、社保和招聘归属。微动账号按需启用。上次离职的通知即使现在才收到，也不能停用本次入职的账号。</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="time" data-search>
+<div class="kicker"><span>07</span>考勤与假勤</div>
+<h2>两家企业的打卡，怎样合成一天的考勤？</h2>
+<p id="r121" data-search><strong>先弄清员工今天上了几个班，再看哪些打卡属于同一个班。</strong> 陈芷晴在半角打上班卡，到贝颜打下班卡，如果是同一次出差、同一个班，两张卡就能算出一天的出勤。杨莹上午、下午各有一个班，就要把两个班分开计算，再加在一起。</p>
+<h3 id="r122" data-search>从收到一张打卡，到算出能计薪的时间</h3>
+<ol>
+<li id="r123" data-search><strong>先看哪天应该上班。</strong> 按排班查出每个人应上的班。夜班按开始上班那天统计，下班卡仍保留实际日期。有排班但没收到打卡，也要列出来核对。只有支援安排不能当作已经出勤。</li>
+<li id="r124" data-search><strong>再核实是谁打的卡。</strong> 根据打卡时所在的钉钉企业、成员身份和打卡时间找人。保留上下班方向、设备、地点、考勤组和钉钉给出的判定。同一张卡传来多次只算一次。同一张卡先后报了不同时间，两次记录都保留，查明后再算。迟到、打卡位置异常和无效打卡要分别说明原因，不能一律按没打卡处理。</li>
+<li id="r125" data-search><strong>判断两张卡能否配成一班。</strong> 两张卡必须属于同一名员工、同一个班次。打卡企业不同时，还要核对出差行程、支援安排或调动记录。缺少依据的，先把两张卡放在一起供核对。两个班的卡不能互相补。两份排班重叠时，由考勤人员确认员工实际出勤的班次并说明原因。</li>
+<li id="r126" data-search><strong>分开算打卡时长和计薪时间。</strong> 每个班从最早有效上班卡算到最晚有效下班卡。正常计薪只算其中落在排班内的时间，再扣除这段时间内应当休息的部分。多段休息重叠的部分只扣一次。提前到、延后走不自动算加班。带薪假和加班另按审批及规则处理。同一段时间不能重复发津贴或扣款。</li>
+<li id="r127" data-search><strong>缺卡不等于旷工。</strong> 没收到卡、时间先后矛盾、身份存疑或一个班中途换了企业，都要列明原因。没核清的班先不计入工资，其他正常班仍保留。不能把暂时显示的零分钟当成最终结果封账。</li>
+<li id="r128" data-search><strong>核对之后还可能有变化。</strong> 保留核对人、原因、采用的排班和打卡、关联审批及当时任职。只写跟进说明不能算核对完成。排班更正、收到补卡或审批撤销后，原结论留作查询，重新核对受影响的日期。同步更新异常月报、绩效出勤天数和未封账工资。已封账的只算差额。</li>
+</ol>
+<div class="note" id="r129" data-search><b>“工作时长”和“可计薪”为什么不同</b>原型里有两处都写着“工作时长”，一处算两次打卡之间经过的时间，另一处只算排班内扣掉休息的时间。上线时应分别叫“打卡时长”和“班内有效时长”。核对通过后可用于工资计算的，叫“可计薪时长”。同一天有多个班，核准后只要班内有效时长大于零，出勤天数就记一天。尚未核准的出勤不能计入正式绩效。</div>
+<h3 id="r130" data-search>七种情况，分别应该算出什么结果</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">场景</th><th scope="col">实际打卡和排班</th><th scope="col">核对后的结果</th></tr></thead>
+<tbody>
+<tr id="r131" data-search data-alias="P1050 CC202602"><th scope="row">陈芷晴　跨企业两张卡</th>
+<td data-label="实际打卡和排班">半角只有 08:58 的上班卡，贝颜只有 18:03 的下班卡。出差单能证明是同一个班。</td>
+<td data-label="核对后的结果">保留两张原卡，当天只汇总一次。打卡时长 545 分钟，按 09:00 到 18:00 排班扣除一小时午休，可计薪 480 分钟。</td>
+</tr>
+<tr id="r132" data-search data-alias="P1027 CC202601"><th scope="row">林小满　两边都有打卡</th>
+<td data-label="实际打卡和排班">贝颜 08:53、11:55，半角 13:04、18:12。核实为同一天的出差，排班 09:00 到 18:00，午休一小时。</td>
+<td data-label="核对后的结果">这个班取 08:53 和 18:12，打卡时长 559 分钟，可计薪 480 分钟。当天仍按原任职计算，不能因出差再开一段任职。</td>
+</tr>
+<tr id="r133" data-search data-alias="P1039"><th scope="row">杨莹　上午和下午是两个班</th>
+<td data-label="实际打卡和排班">半角上午班从 09:00 到 12:00，实际打卡 08:56、12:00。贝颜下午班从 13:00 到 18:00，实际打卡 13:00、18:04。</td>
+<td data-label="核对后的结果">上午打卡时长 184 分钟，下午 304 分钟，合计 488 分钟。分别计薪 180 和 300 分钟。日汇总只有一行，计薪明细分两行。</td>
+</tr>
+<tr id="r134" data-search><th scope="row">示例　上班期间调动</th>
+<td data-label="实际打卡和排班">09:00 到 18:00 上班，12:00 到 13:00 午休。14:00 从贝颜调到半角。08:55 在贝颜上班打卡，18:02 在半角下班打卡。</td>
+<td data-label="核对后的结果">先交考勤人员核对。核准后，这一班只计薪一次，共 480 分钟。按上班时的标准算津贴，贝颜和半角各承担 240 分钟的费用。</td>
+</tr>
+<tr id="r135" data-search><th scope="row">示例　夜班跨月</th>
+<td data-label="实际打卡和排班">31 日 22:00 上班，次月 1 日 06:00 下班，中间没有休息。零点从原企业调到新企业，下班卡晚到。</td>
+<td data-label="核对后的结果">整班记在 31 日。核实后原企业承担 120 分钟，新企业承担 360 分钟。次月不另记一班。上月工资已封账时，办理跨月补差。</td>
+</tr>
+<tr id="r136" data-search data-alias="P1033 P1034"><th scope="row">郑秋、张敏　补卡与撤销</th>
+<td data-label="实际打卡和排班">郑秋少一张下班卡，补卡申请先通过，稍后钉钉才补回考勤结果。张敏另一张已经生效的补卡被撤销。</td>
+<td data-label="核对后的结果">郑秋申请中、审批通过但尚未补回时，均暂计 0 分钟。收到有效补卡后计 480 分钟。张敏恢复缺卡状态，原审批和撤销记录都保留。</td>
+</tr>
+<tr id="r137" data-search data-alias="P1030 P1032"><th scope="row">陈佳音、许妍　重复与重叠</th>
+<td data-label="实际打卡和排班">前者同一张卡多次传回，另有一张无效早卡。后者在两个企业各有一套时段重叠的排班。</td>
+<td data-label="核对后的结果">重复卡和无效卡不增加时长。重叠排班先不计薪，确认实际采用的班次后只算一次津贴。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r138" data-search>请假、出差和临时支援怎样影响考勤</h3>
+<ul>
+<li id="r139" data-search><strong>请假只影响批准的时间。</strong> 一张假单跨两天，分别看每天覆盖了哪个班。拒绝或撤销后不再抵扣异常。获准免打卡的行程按批准内容处理，不补造打卡。补卡要等实际考勤结果返回。</li>
+<li id="r140" data-search><strong>一份假期余额只扣一次。</strong> 提交请假后先占用额度，通过后正式扣减，拒绝时释放，撤销后退回已扣余额。换企业后保留余额和使用记录，新岗位暂时不适用时只限制使用。两边都维护余额时，先确定<a href="#D5">由哪边扣减</a>。</li>
+<li id="r141" data-search><strong>临时支援只调整打卡安排。</strong> 收到微动排班后，先记下原考勤组和排班。员工仍在原企业，临时改用支援门店的定位范围打卡，不开放无线网络打卡。日班在次日零点恢复，夜班在最后一班结束时恢复。连续支援等最后一段结束再恢复。缺卡不延长临时权限。</li>
+<li id="r142" data-search><strong>支援期间正式调店，不能再把人调回原组。</strong> 支援取消、延期或换店时按最新安排处理，已经发生的打卡保留原门店。遇到离职、正式调动、原组停用或管理员已经改组，暂停自动恢复，提醒考勤人员核实并及时收回临时打卡权限。如果还没有验证该企业能否限制打卡地点、恢复原排班，每次调整都由管理员核实。</li>
+</ul>
+</section>
+
+<section id="money" data-search>
+<div class="kicker"><span>08</span>薪资与绩效</div>
+<h2>员工收到一份工资，各部门分别承担多少？</h2>
+<p id="r143" data-search><strong>同一名员工在两家企业工作过，当月仍只结算一次。</strong> 算工资时看他每段任职的薪资标准和核准考勤。算提成时看销售或服务发生时归谁。最后再区分成本由哪个部门承担、哪家公司发钱、哪家公司缴社保和报税。这几家公司不一定相同。</p>
+<h3 id="r144" data-search>月底结算时，按什么顺序核对</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">工资项目</th><th scope="col">根据什么计算</th><th scope="col">出现哪些情况要先核实</th></tr></thead>
+<tbody>
+<tr id="r145" data-search><th scope="row">固定工资</th>
+<td data-label="根据什么计算">按调动、调薪或新方案实际生效的时间分段。原型按每段占整月的时间比例折算月薪，周末也计入，精确到分钟。先算到本段结束时的累计金额，保留到分，再减去前面各段的合计，避免逐段取整造成差额。</td>
+<td data-label="出现哪些情况要先核实">入职前和离职后不计入。连续调动没有另行调薪时沿用原标准，返聘需要重新定薪。某段没定薪、日期重叠或找不到适用规则，暂停确认，不能直接按零元算。</td>
+</tr>
+<tr id="r146" data-search><th scope="row">考勤津贴和奖扣</th>
+<td data-label="根据什么计算">一班的津贴按开始上班时适用的标准和核准分钟算。中途换企业时，按两边实际应承担的分钟数拆分费用。按天计算的奖扣，看当天第一个有效班次。</td>
+<td data-label="出现哪些情况要先核实">不能因为两家企业各有打卡就多扣一次迟到或多给一份全勤奖。全勤奖、工龄工资按适用时长分摊。仍有异常未核清时，提醒考勤人员处理后再确认。</td>
+</tr>
+<tr id="r147" data-search><th scope="row">绩效和提成</th>
+<td data-label="根据什么计算">按实际成交、服务和退款时间，分别查员工当时的任职及业绩归属。同一员工当月在同一段任职内，岗位、业绩部门和方案都相同的业绩合并后只判断一次是否达标。</td>
+<td data-label="出现哪些情况要先核实">同一笔销售同时出现在订单和绩效报表，不能加两次。若多个方案都算同一项奖励，要先明确能否同时享受。服务地点本身不能决定销售业绩归谁。</td>
+</tr>
+<tr id="r148" data-search><th scope="row">个人扣款</th>
+<td data-label="根据什么计算">按实际缴费公司和方案核实当月社保、公积金中员工承担的部分。个税按员工本人、税期、收入类型和申报公司的有效金额处理。</td>
+<td data-label="出现哪些情况要先核实">同一项缴费不因调动扣两次。不同公司同时报了缴费或金额不一致的，先让经办人核清。应扣零元、无需缴纳、尚未收到资料是三种不同情况。</td>
+</tr>
+<tr id="r149" data-search><th scope="row">应发、实发和分摊</th>
+<td data-label="根据什么计算">固定工资加上津贴、奖扣、补发和绩效，再减去应冲回的金额，得到应发合计。扣除个人承担的费用后，才是实际发给员工的金额。</td>
+<td data-label="出现哪些情况要先核实">各部门承担的金额合计应等于应发合计，精确到分。原型从底薪扣个人费用。底薪不足、实发为负、付款方不明确或调整尚未批准时，交财务核实，不能擅自从绩效补扣。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r150" data-search>月中调动并调薪，为什么当月固定工资是 7,950 元？</h3>
+<div id="r151" data-search class="ledger"><div><strong>30 天</strong>当月总天数</div><div><strong>6,000 元</strong>原月薪，适用 10 天半</div><div><strong>9,000 元</strong>新月薪，适用 19 天半</div><div><strong>7,950 元</strong>当月固定工资</div></div>
+<p id="r152" data-search>假设这个月有 30 天。一名员工在 11 日中午 12 点调动，新标准也在这个时候获准生效。前 10 天半按月薪 6,000 元计算，得到 2,100 元。后 19 天半按月薪 9,000 元计算，得到 5,850 元。两段合计 7,950 元。<strong>如果只调店、没有调薪，整月固定工资仍是 6,000 元。</strong></p>
+<div class="table four"><table>
+<thead><tr><th scope="col">工资明细</th><th scope="col">原店承担</th><th scope="col">新店承担</th><th scope="col">员工当月合计</th></tr></thead>
+<tbody>
+<tr id="r153" data-search><th scope="row">调动当天的津贴（假设本月只有这一笔）</th>
+<td data-label="原店承担">上午 9 点到 12 点共 180 分钟，每分钟 0.10 元，计 18 元。</td>
+<td data-label="新店承担">下午 1 点到 6 点共 300 分钟，沿用同一班的标准，计 30 元。</td>
+<td data-label="员工当月合计">中午休息一小时。全天计薪 480 分钟，津贴 48 元。</td>
+</tr>
+<tr id="r154" data-search><th scope="row">同一订单的两笔提成</th>
+<td data-label="原店承担">销售在原店成交，3,200 元按 5% 提成，计 160 元。</td>
+<td data-label="新店承担">服务在新店完成，800 元按 10% 提成，计 80 元。</td>
+<td data-label="员工当月合计">销售和服务各有依据，合计 240 元。</td>
+</tr>
+<tr id="r155" data-search><th scope="row">本月应发合计</th>
+<td data-label="原店承担">2,100 元固定工资，加 18 元津贴和 160 元提成，共 2,278 元。</td>
+<td data-label="新店承担">5,850 元固定工资，加 30 元津贴和 80 元提成，共 5,960 元。</td>
+<td data-label="员工当月合计">本例不含其他收入和扣款。合计 8,238 元，两边看到的是同一张月结单。</td>
+</tr>
+<tr id="r156" data-search><th scope="row">封账后次月退款</th>
+<td data-label="原店承担">顾客退了 1,000 元销售款，按原来的 5% 冲回 50 元。</td>
+<td data-label="新店承担">已经完成的服务不受影响，保留 80 元服务提成。</td>
+<td data-label="员工当月合计">原月仍是 8,238 元，下一期扣回 50 元。同一张退款凭证不能再扣一次。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r157" data-search>员工核对、财务封账和实际付款怎样衔接</h3>
+<ol>
+<li id="r158" data-search><strong>先确认这个月需要给谁算工资。</strong> 同一个人本月有几段任职，都放在一起计算。已经离职但仍有补发工资的，单独列明来源，不需要把员工重新改成在职。以前的试算和已经付过的钱不再加一次。</li>
+<li id="r159" data-search><strong>员工核对的是当次工资。</strong> 财务确认底薪后才能发送工资条。员工签名或登记线下核对依据，才算核对完成。提出意见不等于同意金额。同一份工资条重发时沿用原单。核算依据变更后，原签名保留备查，原链接不能再签字。重算后重新发给本人确认。</li>
+<li id="r160" data-search><strong>封账后保留当时的计算结果。</strong> 底薪核对完成、异常全部处理后，才能锁定这个人当月的底薪、绩效计算依据及成本分摊。绩效可以单独核对，但只能按封账时已确认的金额办理。底薪签名不能代替绩效签名。</li>
+<li id="r161" data-search><strong>每笔实际付款都要对得上。</strong> 只列出已封账、员工已核对该项工资、资料完整且没有停发的款项。按付款公司、账户和实际到账金额逐笔核对。付款结果不明时先查账，部分到账只补余款。上传发放记录本身不向银行付款。</li>
+<li id="r162" data-search><strong>封账后发现错误，在后续月份调整。</strong> 工资补发找原任职期间，退款找原销售，考勤补差比较最新核准结果与原工资，扣掉已经补过的部分。正在审批的退款金额要先预留。驳回或撤销后释放，批准后只在尚未封账的后续月份计入一次。</li>
+</ol>
+<div class="note" id="r163" data-search><b>哪两件事还需确认</b>调薪尚未批准时，工资按新标准还是旧标准计算？财务原来登记的发放记录，怎样与新的月结单核对？本文建议先按已批准的标准算薪，付款前查清原来已经付了多少。详见<a href="#D4">调薪与工资计算</a>和<a href="#D6">发放与对账</a>。</div>
+</section>
+
+<section id="pages" class="major" data-search>
+<div class="kicker"><span>09</span>各模块的业务变化</div>
+<h2>同一份档案下有多段任职，各模块怎么处理？</h2>
+<p id="r164" data-search>过去，同一名员工在两家钉钉企业各有一份档案。现在，<strong>查人用同一份档案，查部门和岗位要看当时的任职，核对考勤和业绩还要查原始单据。</strong> 同样是天河店换了管理区域，是否同时调动员工，处理结果就不同。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">天河店发生了什么</th><th scope="col">人事要改哪些记录</th><th scope="col">其他模块应该得到什么结果</th></tr></thead>
+<tbody>
+<tr id="org-only" data-search><th scope="row">只调整门店上级</th>
+<td data-label="人事要改哪些记录">在<a href="#sys">部门管理</a>调整天河店的上级，记下生效时间。门店仍对应原钉钉企业，员工的任职保持不变。</td>
+<td data-label="其他模块应该得到什么结果">新负责人按授权接管门店。<a href="#rec">编制管理</a>仍按天河店原有人员统计。已结算的工资和历史业绩仍可按原区查询。</td></tr>
+<tr id="store-move" data-search><th scope="row">员工随店跨企业调动</th>
+<td data-label="人事要改哪些记录">小周在 09:00 从贝颜调入半角，<a href="#rel">调动管理</a>在她的原档案下结束上一段任职，开始下一段。门店到 11:20 才完成交接。</td>
+<td data-label="其他模块应该得到什么结果">招聘不增加入职人数，假期余额不变。09:30 成交的订单记在新任职下，业绩归哪家店仍要看订单。若同一班的两张卡分属两家企业，<a href="#att">考勤</a>核准后只算一次，<a href="#pay">薪酬</a>按实际任职分摊费用。</td></tr>
+<tr id="return-hire" data-search><th scope="row">员工离开集团后再入职</th>
+<td data-label="人事要改哪些记录">小周离职一段时间后又应聘天河店。人事核实身份后，在<a href="#staff">同一份档案</a>里登记本次入职和新的任职，重新定薪。</td>
+<td data-label="其他模块应该得到什么结果">本次确实通过招聘到岗，计入这次招聘需求。两次任职之间的空档不计在职。上次离职前的提成需要补发时，仍按原任职和原方案核对，<a href="#fin">财务</a>只补未付的差额。</td></tr>
+</tbody></table></div>
+<p id="page-scope" data-search>下面按原型菜单列出 11 个模块、50 个页面。表中只说明这次调整影响的业务判断和处理结果。点击页面名称可查看原型。</p>
+<div id="jump"><a href="#rec">招聘管理 · 7</a>
+<a href="#rel">员工关系 · 3</a>
+<a href="#staff">员工管理 · 2</a>
+<a href="#att">考勤管理 · 8</a>
+<a href="#pay">薪酬管理 · 9</a>
+<a href="#perf">绩效计算 · 5</a>
+<a href="#fin">财务 · 2</a>
+<a href="#approve">薪资异动审批 · 1</a>
+<a href="#leave">假期管理 · 2</a>
+<a href="#biz">业务账号管理 · 4</a>
+<a href="#sys">系统 · 7</a></div>
+<article class="module" id="rec" data-search><h3>招聘管理 <span>7 个入口</span></h3>
+<p id="r165" data-search><strong>招聘统计谁是新招来的，编制统计谁正在这里工作。</strong> 天河店有三人随店加入新区钉钉，即使新区通讯录多了三个人，集团招聘报表的到岗人数也不增加。这三人仍各占天河店一个编制名额。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-recruitmentNeed" data-search><th scope="row"><a href="../oa.html#/recruitment/recruitmentNeed" target="_blank" rel="noopener">招聘需求</a></th>
+<td data-label="为什么要改">用人需求属于具体部门和岗位。天河店由一区转给二区，原先还缺的美容师仍是这家店要招的人。</td>
+<td data-label="改动后的处理规则和结果">保留原单、最初的负责人和已到岗人数，交接时确定谁继续跟进。剩余人数按需求人数减去实际到岗人数计算。多人同时录用时再查一次剩余名额。超过缺口的，提示经办人确认并记录原因。</td>
+</tr>
+<tr id="page-recruitmentDetails" data-search><th scope="row"><a href="../oa.html#/recruitment/recruitmentDetails" target="_blank" rel="noopener">应聘管理</a><small>原名　招聘明细</small></th>
+<td data-label="为什么要改">同一个人可以先后应聘不同区域。招聘部门、录用部门和最终入职企业可能不同。</td>
+<td data-label="改动后的处理规则和结果">每次应聘单独记录招聘人、部门、岗位和渠道。录用时按预计入职日查企业，改选企业后重选部门。录用只产生待入职记录，实际到岗后才给对应需求增加一次到岗人数。</td>
+</tr>
+<tr id="page-interviewSchedule" data-search><th scope="row"><a href="../oa.html#/recruitment/interviewSchedule" target="_blank" rel="noopener">面试日程</a></th>
+<td data-label="为什么要改">面试跟着当次应聘走。候选人在其他企业还有面试，或者后来已经调店，都不能改变这次面试的归属。</td>
+<td data-label="改动后的处理规则和结果">按当次应聘查看部门、岗位和面试官。每轮只保留一个有效安排，改约后仍可查原安排。取消的面试不计到面。重复提交反馈不能多建一轮面试。</td>
+</tr>
+<tr id="page-talentPool" data-search><th scope="row"><a href="../oa.html#/recruitment/talentPool" target="_blank" rel="noopener">人才库</a></th>
+<td data-label="为什么要改">人才资料可以多次使用，应聘和入职经历要逐次保留。曾在集团任职的人回来应聘，也可能换了手机号。</td>
+<td data-label="改动后的处理规则和结果">录用前核实是否已有员工档案。在职人员转调动，已离职人员办理再次入职。保留原来的面试、录用和离职结果，不因为改了手机号就另建一份档案。</td>
+</tr>
+<tr id="page-recruitmentReport" data-search><th scope="row"><a href="../oa.html#/recruitment/recruitmentReport" target="_blank" rel="noopener">招聘报表</a></th>
+<td data-label="为什么要改">招聘成果看哪次应聘真正带来了入职。员工因竞拍加入新区钉钉，不是招聘人员新招到的人。</td>
+<td data-label="改动后的处理规则和结果">应聘次数按记录统计，人数在各组内按人去重。满七天的有效入职计回入职月，转正和试用期离职按实际发生月统计。已封账的招聘绩效只补差额，内部调动不再计奖。</td>
+</tr>
+<tr id="page-establishmentManagement" data-search><th scope="row"><a href="../oa.html#/recruitment/establishmentManagement" target="_blank" rel="noopener">编制管理</a></th>
+<td data-label="为什么要改">编制属于部门和岗位。在岗人数看当时正式任职，不能数钉钉通讯录里有多少人。</td>
+<td data-label="改动后的处理规则和结果">随店人员每人只占一个名额。留在原区的员工从安置生效时起计入接收部门。支援人员不占支援店编制。用编制数减去本部门实际在岗人数，再扣除未招满的名额，就是建议新招人数。最低为零，待入职人员不重复扣减。</td>
+</tr>
+<tr id="page-departmentSystem" data-search><th scope="row"><a href="../oa.html#/recruitment/departmentSystem" target="_blank" rel="noopener">招聘分工</a><small>原名　部门设置</small></th>
+<td data-label="为什么要改">负责范围从用人部门逐级向上查，不再靠当前选择的钉钉企业判断由谁招聘。</td>
+<td data-label="改动后的处理规则和结果">优先使用本部门的有效分工。找不到时，才用明确负责下级部门的最近上级。组织调整后新任务按新分工分配，原任务保留原负责人及交接记录，已发生的业绩不改归属。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+
+<article class="module" id="rel" data-search><h3>员工关系 <span>3 个入口</span></h3>
+<p id="r166" data-search><strong>钉钉通知某人加入或离开一家企业，人事要先查他的集团档案和调动单。</strong> 首次入职要建档，离职后返聘要续用原档，集团内跨企业调动只增加一段任职。三种情况会影响不同的招聘、工龄和薪酬记录。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-onboardingManagement" data-search><th scope="row"><a href="../oa.html#/staffRelations/onboardingManagement" target="_blank" rel="noopener">入职管理</a></th>
+<td data-label="为什么要改">确认到岗要先在集团查人。钉钉里的新成员可能是新员工、返聘员工，也可能是从另一家企业调来的在职员工。</td>
+<td data-label="改动后的处理规则和结果">首次入职才建档。返聘沿用原档并重新定薪，在职人员转调动。按实际入职日核实部门、企业和薪资标准。取消或恢复录用只改待入职记录。集团已办好、钉钉未加入时只补办钉钉，不重复计算到岗或开通账号。</td>
+</tr>
+<tr id="page-transferRecord" data-search><th scope="row"><a href="../oa.html#/staffRelations/transferRecord" target="_blank" rel="noopener">调动管理</a><small>原名　调动记录</small></th>
+<td data-label="为什么要改">原来这里只查钉钉调动审批。现在由人事发起调动，系统按员工实际调入时间更新任职。整店调动时，不同员工可能分批生效。</td>
+<td data-label="改动后的处理规则和结果">同一企业内调岗只记岗位变化。跨企业时结束原任职并开始新任职。关联钉钉审批前核对员工、目标部门和岗位。按调出或调入企业都能查到原单，逐人查看加入、交接、考勤和当月工资。</td>
+</tr>
+<tr id="page-dimissionManagement" data-search><th scope="row"><a href="../oa.html#/staffRelations/dimissionManagement" target="_blank" rel="noopener">离职管理</a></th>
+<td data-label="为什么要改">从钉钉退出的是某家企业，离开集团才结束本次入职经历。两种情况会产生不同的账号和工资处理结果。</td>
+<td data-label="改动后的处理规则和结果">档案和离职管理共用一张离职单。调动未办完先核实或撤销。离职日期须晚于本次入职日且不晚于今天。申请时不停账号，确认离开集团后才停用，更新本次招聘结果并保留待结工资。因调动退出原企业的，只更新交接进度。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r167" data-search><b>转正算在哪一次入职里</b>当前没有独立的转正页面。计划转正日期只作提醒，实际转正依据确认结果登记到本次入职经历。员工在试用期间调到另一家企业，继续原来的试用安排，不能再算一次转正。<a href="#D7">实际转正由谁确认</a></div>
+</article>
+
+<article class="module" id="staff" data-search><h3>员工管理 <span>2 个入口</span></h3>
+<p id="why-staff" data-search><strong>人员名单按人显示，档案详情按任职查看。</strong> 林小满在两家企业有三段任职，列表里只出现一次。选中哪段任职，就看那段时间的工作和待遇。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-staffProfiles" data-search><th scope="row"><a href="../oa.html#/staff/staffProfiles" target="_blank" rel="noopener">员工档案</a></th>
+<td data-label="为什么要改">过去分散在各家企业的档案，合并到同一名员工名下。个人基本资料共用，部门、岗位、考勤、薪酬、绩效、合同和社保要按当时任职区分。</td>
+<td data-label="改动后的处理规则和结果">按当前或历史企业都能查到同一人。用旧钉钉成员编号也能找到。列表展示当前任职，历史详情按所选期间显示。批量同步已推送的待加入人员时，不能只查当前一页。核对本人和对应企业，不能用新编号替换过去的成员记录。</td>
+</tr>
+<tr id="page-contractManagement" data-search><th scope="row"><a href="../oa.html#/staff/contractManagement" target="_blank" rel="noopener">合同管理</a><span class="tag">新增入口</span></th>
+<td data-label="为什么要改">同一员工跨企业后，签合同的公司未必变化。过去在档案内记录的合同，需要按实际签约公司和有效期统一跟进。</td>
+<td data-label="改动后的处理规则和结果">新增合同清单，保留历次签约和续签。未来合同不提前替换现合同。连续续约按延长后的到期日提醒。只提醒本次在职期间已过期或两个月内到期的固定期限合同。首页和档案共用清单，同一用户每天只收到一次提醒。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r168" data-search><b>看历史任职时，其他栏目也要跟着切换</b>在<a href="../oa.html#/staff/staffProfileInfo/27/0" target="_blank" rel="noopener">林小满的档案</a>里选中第一次在贝颜工作的经历，应看见当时的番禺店、合同和工资。切到返聘后在半角工作的经历，仍停留在刚才看的栏目。历史任职只读。个人资料和业务账号始终属于同一个人，查看历史时不能修改当前账号。</div>
+</article>
+
+<article class="module" id="att" data-search><h3>考勤管理 <span>8 个入口</span></h3>
+<p id="why-att" data-search><strong>打卡记录分企业查，出勤按人按天看，工资按核准的班次算。</strong> 陈芷晴在半角打上班卡、在贝颜打下班卡，出差单和排班能证明她只上了一个班。两张卡都保留，日汇总显示一天，工资只算一个班。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-attendanceRule" data-search><th scope="row"><a href="../oa.html#/attendance/attendanceRule" target="_blank" rel="noopener">考勤规则</a></th>
+<td data-label="为什么要改">原来只看一家企业的规则，无法判断跨企业员工在某一天应该遵守哪套规定。现在要看当时的部门、岗位和适用人员。</td>
+<td data-label="改动后的处理规则和结果">每个班都按开始时的任职选用当时有效的规则。新班次用新规则，历史考勤仍按原规则解释。宽限时间只影响是否判迟到，不延长实际出勤。免考勤要说明原因，原始打卡仍保留。</td>
+</tr>
+<tr id="page-frequency" data-search><th scope="row"><a href="../oa.html#/attendance/frequency" target="_blank" rel="noopener">班次</a></th>
+<td data-label="为什么要改">两家钉钉企业可能都有“早班”，班次编号也恰好相同，上下班和休息时间却不同。</td>
+<td data-label="改动后的处理规则和结果">先区分来源企业，再对应集团班次。只有实际排班一致才可合并核对。改了班次时间，过去的考勤仍按当时的安排计算。</td>
+</tr>
+<tr id="page-attendanceTeam" data-search><th scope="row"><a href="../oa.html#/attendance/attendanceTeam" target="_blank" rel="noopener">考勤组</a></th>
+<td data-label="为什么要改">集团规定哪些人需要考勤。员工实际能在哪里打卡，还要看他在任职企业加入了哪个考勤组。</td>
+<td data-label="改动后的处理规则和结果">正式调动按新企业和门店找常规组。一个常规组只对应一家店，同店有多个组时由管理员确认。临时支援用支援组。支援尚未结束或未能恢复原组时，不能解除原组和门店的关联，以免员工回店后无法打卡。</td>
+</tr>
+<tr id="page-scheduling" data-search><th scope="row"><a href="../oa.html#/attendance/scheduling" target="_blank" rel="noopener">排班管理</a><small>原名　排班组</small></th>
+<td data-label="为什么要改">同月调动的人，月初和月末可能不在同一家企业。支援员工的上班门店也可能不是任职门店。</td>
+<td data-label="改动后的处理规则和结果">按考勤组排班时，逐日核对当时任职和微动支援安排。查看人员归属时，过去月份看月末，本月看今天，未来月份看月初。不能用月底所在门店替换整月班次。改排班时保留原安排和实际打卡。</td>
+</tr>
+<tr id="page-originalPunch" data-search><th scope="row"><a href="../oa.html#/attendance/originalPunch" target="_blank" rel="noopener">原始打卡</a></th>
+<td data-label="为什么要改">一份档案现在可以对应多家企业的打卡记录。考勤人员必须能查到每一张卡从哪里来、当时以什么身份打。</td>
+<td data-label="改动后的处理规则和结果">按来源企业查询时只列该企业的打卡。无法确定是谁打的卡时，先列入待核清单，查明后补入本人当天考勤。重复、无效和更正过的记录保留原因，不能为了合并考勤而删除原卡。</td>
+</tr>
+<tr id="page-attendanceSummary" data-search><th scope="row"><a href="../oa.html#/attendance/attendanceSummary" target="_blank" rel="noopener">每日考勤汇总</a></th>
+<td data-label="为什么要改">同一个人一天跨两家企业打卡，不应产生两天出勤。若当天有两个独立班次，也不能把班间休息算进去。</td>
+<td data-label="改动后的处理规则和结果">先按人找齐打卡和审批，再逐班核对。有完整权限的人按任一家企业筛选都能查到这一天。同一班跨企业只算一次，归到上班时的任职，注明两张卡的来源。两个班分开算。只把已核准且大于零的分钟数交给薪酬核算。</td>
+</tr>
+<tr id="page-attendanceStatistics" data-search><th scope="row"><a href="../oa.html#/attendance/attendanceStatistics" target="_blank" rel="noopener">异常考勤统计</a></th>
+<td data-label="为什么要改">原企业少下班卡、新企业少上班卡，可能实际是同一个人完整出勤的一天。分别统计会多报两次缺卡。</td>
+<td data-label="改动后的处理规则和结果">按每日核对结果汇总，每人每月一份。一天有多项异常，异常天数只加一天，待核实的另列。补卡或审批更正后更新原月报。单独发送和批量发送共用同一份结果，失败时只补发给未收到的人。</td>
+</tr>
+<tr id="page-attendanceApproval" data-search><th scope="row"><a href="../oa.html#/attendance/attendanceApproval" target="_blank" rel="noopener">假勤审批</a></th>
+<td data-label="为什么要改">请假、补卡或出差由当时所在企业审批。员工已经调走，原来的审批仍可能通过、被拒绝或撤销。</td>
+<td data-label="改动后的处理规则和结果">保留原企业、申请人和审批结果。集团页面只读。原单变化后，重新核对实际请假或出差的日期，更新余额和未结工资。不能用现在的企业重新发起相同审批。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+
+<article class="module" id="pay" data-search><h3>薪酬管理 <span>9 个入口</span></h3>
+<p id="why-pay" data-search><strong>员工每月收到一份结算结果，负责算薪的人能看清每段任职各算了多少。</strong> 月中调店时，先看有没有同时调薪，再核对两段任职的考勤和提成。按企业查到同一张月结单时，集团合计只加一次。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-basePackage" data-search><th scope="row"><a href="../oa.html#/salary/basePackage" target="_blank" rel="noopener">基础包</a></th>
+<td data-label="为什么要改">基础包提供参考金额，员工最终工资取决于本人在那段任职里确认过的标准。</td>
+<td data-label="改动后的处理规则和结果">沿用基础包和城市补贴配置。入职定薪或调薪时记录实际采用的金额。员工调店后，即使新店模板不同，也不能据此自动改薪。已经确认的补贴不得重复添加。</td>
+</tr>
+<tr id="page-salaryRule" data-search><th scope="row"><a href="../oa.html#/salary/salaryRule" target="_blank" rel="noopener">计薪规则</a></th>
+<td data-label="为什么要改">员工当月可能在两个部门工作，各自适用的迟到扣款、津贴和全勤奖规定可能不同。</td>
+<td data-label="改动后的处理规则和结果">按相关日期和班次选当时有效的规定。日常奖扣只认一次实际出勤，月度奖励按规定分摊。旧规则到期后仍能解释历史工资。调动后不能把两份整月全勤奖都发给同一个人。</td>
+</tr>
+<tr id="page-salaryAccount" data-search><th scope="row"><a href="../oa.html#/salary/salaryAccount" target="_blank" rel="noopener">薪酬方案</a></th>
+<td data-label="为什么要改">员工适用哪套方案，取决于当时的任职和适用范围。仅看目前所属企业，会把调动前的工资一起算错。</td>
+<td data-label="改动后的处理规则和结果">按任职期间分别查找适用方案，再使用方案指定的计薪规则。保留旧计薪规则对人员的限制，未经确认不能扩大范围。遇到没有方案、规则已过期或同时适用两套的情况，列出受影响员工和日期，先核实再确认。</td>
+</tr>
+<tr id="page-socialSecurity" data-search><th scope="row"><a href="../oa.html#/salary/socialSecurity" target="_blank" rel="noopener">社保</a></th>
+<td data-label="为什么要改">员工从一家企业调到另一家，实际缴费公司和参保方案可能没有变。</td>
+<td data-label="改动后的处理规则和结果">按缴费月份查当时的参保安排，已确认的个人金额优先。只扣员工承担的部分。同一缴费公司、同一方案下的同一项费用当月只扣一次。两边金额不同或缴费期间重叠时，核对实际缴费凭据。</td>
+</tr>
+<tr id="page-individualTax" data-search><th scope="row"><a href="../oa.html#/salary/individualTax" target="_blank" rel="noopener">个税</a></th>
+<td data-label="为什么要改">钉钉企业和实际申报公司不一定相同。一名员工同月可能有多家申报公司的记录。</td>
+<td data-label="改动后的处理规则和结果">按本人、税期、收入类型和申报公司核对。工资只取对应的工资薪金应扣金额，以财税人员确认的资料为准。缺少资料时列为待核实，不能当成零，也不能默认归到最后一家任职企业。</td>
+</tr>
+<tr id="page-salaryCalculation" data-search><th scope="row"><a href="../oa.html#/salary/salaryCalculation" target="_blank" rel="noopener">算薪员工</a></th>
+<td data-label="为什么要改">算薪资格按人和月份确认。员工月中换了企业，不能既算原企业离职又算新企业新增。</td>
+<td data-label="改动后的处理规则和结果">同月只列一次，月中离职但仍有工资要结的也在名单内。移除或恢复只影响所选未封账月份，原试算结果须重新核算。员工档案状态和其他月份的算薪资格不变。</td>
+</tr>
+<tr id="page-accounting" data-search><th scope="row"><a href="../oa.html#/salary/accounting" target="_blank" rel="noopener">薪酬核算</a></th>
+<td data-label="为什么要改">固定工资按任职和薪资标准分段，津贴来自核准班次，绩效来自已确认的业务归属，最后合成个人月结单。</td>
+<td data-label="改动后的处理规则和结果">可以查清每笔金额属于哪段任职、由谁承担。有整单权限的人按任一家企业查，看到的是同一份月结单。集团汇总只加一次，部门只合计自己承担的明细。各部门分摊总额必须等于应发总额。试算独立保留，封账后的更正走跨期调整。</td>
+</tr>
+<tr id="page-payStub" data-search><th scope="row"><a href="../oa.html#/salary/payStub" target="_blank" rel="noopener">工资单</a></th>
+<td data-label="为什么要改">员工看的是本人这个月应得的底薪，不能因为调动收到两张重复的工资单。</td>
+<td data-label="改动后的处理规则和结果">合并当月各段底薪，明细保留各段标准和天数。确认后才交员工核对，试算结果不能发放。缺少收款资料时可核算，补齐前暂停发放。停发底薪不取消算薪资格，也不连带停发绩效。</td>
+</tr>
+<tr id="page-salaryVerification" data-search><th scope="row"><a href="../oa.html#/salary/salaryVerification" target="_blank" rel="noopener">工资核对</a></th>
+<td data-label="为什么要改">员工签收的是某一次计算出来的金额。调动日期、打卡或定薪一旦更正，之前的签名可能不再适用。</td>
+<td data-label="改动后的处理规则和结果">未封账时重新计算受影响的工资，金额或依据改变就重新确认和发送。原签名只保留在原单上。撤回底薪核对时，相关绩效也要重新确认。已付款或正在付款的先交财务核实。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+
+<article class="module" id="perf" data-search><h3>绩效计算 <span>5 个入口</span></h3>
+<p id="why-perf" data-search><strong>员工的任职门店、实际服务门店和业绩归属门店可能各不相同。</strong> 计算提成要看业务发生时的实际归属。调店之后再查旧订单，业绩归属不能跟着员工移动。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-dataOrigin" data-search><th scope="row"><a href="../oa.html#/salaryCustomCount/dataOrigin" target="_blank" rel="noopener">数据源</a></th>
+<td data-label="为什么要改">一名员工同月可能在多家门店产生业绩。同一张订单也可能先成交、后履约、再退款，只留员工月合计就无法分清。</td>
+<td data-label="改动后的处理规则和结果">按业务明细保留发生时间、本人当时的任职、服务店和业绩归属。重复导入同一笔只更新这笔，不能覆盖同单其他服务。调动日只填日期无法判断归属时，要求补充时间或核实任职。</td>
+</tr>
+<tr id="page-emolument" data-search><th scope="row"><a href="../oa.html#/salaryCustomCount/emolument" target="_blank" rel="noopener">绩效方案</a><small>原名　薪酬包</small></th>
+<td data-label="为什么要改">同一员工在不同任职期间、不同业绩部门可能适用不同方案。跨企业打卡和招聘到岗也会影响绩效指标。</td>
+<td data-label="改动后的处理规则和结果">按业绩发生时的归属选方案。员工、任职、岗位、业绩归属和适用方案均相同的，汇总后判断是否达标。出勤按人和日期去重，招聘只算实际到岗。跨月指标先逐月去重再相加。复制原企业方案时须重新确认人员范围。</td>
+</tr>
+<tr id="page-statementData" data-search><th scope="row"><a href="../oa.html#/salaryCustomCount/statementData" target="_blank" rel="noopener">报表数据</a></th>
+<td data-label="为什么要改">一条销售业绩可能属于天河店，实际服务却在越秀店。按服务门店查询与按业绩归属汇总的含义不同。</td>
+<td data-label="改动后的处理规则和结果">报表分别列出任职部门、服务门店和业绩归属。筛选越秀店可查到相关记录，但不把整笔提成改归越秀店。重算后替换未封账的对应结果，不能再增加一笔。</td>
+</tr>
+<tr id="page-performanceSheet" data-search><th scope="row"><a href="../oa.html#/salaryCustomCount/performanceSheet" target="_blank" rel="noopener">绩效单</a></th>
+<td data-label="为什么要改">员工多段任职产生的提成要汇到本人当月绩效里，保留每笔销售与服务的归属。</td>
+<td data-label="改动后的处理规则和结果">底薪核对完成后才能确认绩效。退销售款时按原销售提成比例冲回，已经履约的服务提成保留。已封账月份继续看原金额，差额另列。</td>
+</tr>
+<tr id="page-performanceVerification" data-search><th scope="row"><a href="../oa.html#/salaryCustomCount/performanceVerification" target="_blank" rel="noopener">绩效核对</a></th>
+<td data-label="为什么要改">底薪和绩效属于同一员工、同一月份，但需分别确认。员工换企业后也不能沿用另一张单据的签收结果。</td>
+<td data-label="改动后的处理规则和结果">只向本人发送已确认的绩效条。保留每次反馈、签名和线下依据。底薪的停发或签收不能代替绩效处理。绩效金额更正后，按是否封账分别重核或补差。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+
+<article class="module" id="fin" data-search><h3>财务 <span>2 个入口</span></h3>
+<p id="why-fin" data-search><strong>同一张月结单可以由几家公司分别付款。</strong> 例如应付 8,000 元，甲公司已付 3,000 元，乙公司应付 5,000 元。员工名下还有 5,000 元未到账，乙公司的待付清单只能列这 5,000 元。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-baseSalaryCheck" data-search><th scope="row"><a href="../oa.html#/finance/baseSalaryCheck" target="_blank" rel="noopener">底薪发放</a></th>
+<td data-label="为什么要改">同一份工资可能由不同公司分笔支付。只看姓名和月份，无法区分同名员工、已经付过的部分和当前还要付的部分。</td>
+<td data-label="改动后的处理规则和结果">按已封账且员工核对过的底薪明细，逐笔登记付款公司、账户和金额。部分到账只记实际已付，后续仅补剩余金额。同一笔付款结果重复上传不能增加已付金额。</td>
+</tr>
+<tr id="page-performanceCheck" data-search><th scope="row"><a href="../oa.html#/finance/performanceCheck" target="_blank" rel="noopener">绩效发放</a></th>
+<td data-label="为什么要改">绩效与底薪可以有不同的支付公司、核对结果和付款时间。</td>
+<td data-label="改动后的处理规则和结果">只核对该员工当月已确认的绩效付款明细。底薪已发不代表绩效已发。付款方、金额或到账结果不一致时先列为待核实，不能再次按整单发放。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r169" data-search><b>为什么财务发放还需要单独对账</b>原型的财务页面仍使用原来的发放记录。上线时，历史已付款项只能查询。未付部分要先核实剩余金额，再与新结算单对应。同一笔款在新旧两边都出现时，财务核对清楚前暂停发放。</div>
+</article>
+
+<article class="module" id="approve" data-search><h3>薪资异动审批 <span>1 个入口</span></h3>
+<p id="why-approve" data-search><strong>调动决定员工到哪里工作，调薪决定从什么时候开始按新金额计薪。</strong> 两者可以同日生效，也可能只有调动、没有调薪。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-payrollTransactionApproval" data-search><th scope="row"><a href="../oa.html#/examineApprove/payrollTransactionApproval" target="_blank" rel="noopener">薪资异动审批</a></th>
+<td data-label="为什么要改">员工跨企业后，审批人和新标准适用的任职都可能变化。只看员工当前部门，容易让新区负责人审批原区的调薪。</td>
+<td data-label="改动后的处理规则和结果">按调薪生效日的任职找审批人，列出原金额、新金额和影响月份。审批人无权办理或是员工本人时，交上级复核。批量确认时逐人检查最新任职和审批权限。调动后情况已有变化的单独复核，不能因调店就自动改薪。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r170" data-search><b>待确认的调薪能不能进入工资单</b>原型里，调薪标准和待确认记录可能同时保存。建议审批通过前继续用原标准，拒绝或撤回也不改变原标准。批准时若生效月份已经过去，未封账的重新计算，已封账的另做补差。<a href="#D4">由薪酬负责人确认</a></div>
+</article>
+
+<article class="module" id="leave" data-search><h3>假期管理 <span>2 个入口</span></h3>
+<p id="why-leave" data-search><strong>请假资格看请假当天的任职，余额看员工本人历次增减记录。</strong> 例如员工调动前还剩两天年假，调动后仍符合条件，就继续使用这两天。原企业的假单后来撤销，也只退回一次。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-vacationType" data-search><th scope="row"><a href="../oa.html#/vacation/vacationType" target="_blank" rel="noopener">假期类型</a></th>
+<td data-label="为什么要改">不同部门、岗位和人员适用的假期可能不同。员工调动后，能申请的假期要按新任职判断。</td>
+<td data-label="改动后的处理规则和结果">按请假日期核实适用范围。假期改名后原余额继续使用。单位从天改成小时，原来的非零余额单独保留，未经确认不能换算。停用后仍能办理原申请的撤销。</td>
+</tr>
+<tr id="page-vacationBalanceNew" data-search><th scope="row"><a href="../oa.html#/vacation/vacationBalanceNew" target="_blank" rel="noopener">假期余额</a></th>
+<td data-label="为什么要改">原来分散在不同企业的余额，要按本人、假期种类和单位统一核对。</td>
+<td data-label="改动后的处理规则和结果">调动沿用余额和增减明细。新岗位不适用的假仍可查历史。原审批撤销只退回一次，重复导入同一批发假名单不能再次增加余额。返聘时先核实原余额能否继续用。离职满 90 天当天仍可按条件查询。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+
+<article class="module" id="biz" data-search><h3>业务账号管理 <span>4 个入口</span></h3>
+<p id="r171" data-search><strong>员工换了任职，业务账号继续使用，能操作的门店随任职变化。</strong> 入职时先开通集团账号。需要操作微动业务时，由有权人员在员工档案的“数字资产”中开通。退出一家钉钉企业不等于停用集团账号。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-businessAccount" data-search><th scope="row"><a href="../oa.html#/unifiedAccountManagement/businessAccount" target="_blank" rel="noopener">账号助手</a><small>原名　业务账号助手</small></th>
+<td data-label="为什么要改">用集团统一岗位判断应分配哪类业务权限，再按当前任职部门确定具体可操作的门店。</td>
+<td data-label="改动后的处理规则和结果">同一岗位只允许一套启用配置。旧配置只覆盖个别部门的，先停用并核实范围。找不到配置或有冲突时暂停授权。配置变化后复核现有权限，保留原账号和启停状态，不自动开新账号。</td>
+</tr>
+<tr id="page-systemDepartment" data-search><th scope="row"><a href="../oa.html#/unifiedAccountManagement/systemDepartment" target="_blank" rel="noopener">部门关联</a><small>原名　业务系统部门</small></th>
+<td data-label="为什么要改">集团部门、钉钉部门和微动门店各有用途。门店换了钉钉企业，实际经营的店可能完全没变。</td>
+<td data-label="改动后的处理规则和结果">通过集团组织确认对应的微动门店或部门。同名或已有其他关联时先核实。解除关联要列出受影响账号，暂停对应权限，不能默认开放所有门店。</td>
+</tr>
+<tr id="page-systemPosition" data-search><th scope="row"><a href="../oa.html#/unifiedAccountManagement/systemPosition" target="_blank" rel="noopener">业务岗位</a><small>原名　业务系统岗位</small></th>
+<td data-label="为什么要改">员工的人事岗位决定集团内部任职，微动岗位决定可承担的门店业务。两个名称相同也不能默认等同。</td>
+<td data-label="改动后的处理规则和结果">沿用微动岗位目录。岗位停用后提示哪些开通配置需要调整，不再按失效岗位授权。微动岗位的变化不反过来修改员工的人事岗位或工资。</td>
+</tr>
+<tr id="page-systemRole" data-search><th scope="row"><a href="../oa.html#/unifiedAccountManagement/systemRole" target="_blank" rel="noopener">业务角色</a><small>原名　业务系统角色</small></th>
+<td data-label="为什么要改">员工跨企业调动后，业务角色可能保留，但可以查看和操作的门店会变化。</td>
+<td data-label="改动后的处理规则和结果">按有效角色和新任职重新核实权限。角色停用时收回相应业务权限，不改变集团登录账号和人事档案。单独禁用微动账号不影响集团系统登录。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r172" data-search data-alias="P1028"><b>调店后怎样核对账号</b>沈望舒调店后仍使用原来的微动账号，生效时收回原店权限，按新店和新岗位重新授权。仅退出原钉钉企业不影响登录。确认集团离职才停用两个账号。返聘时，微动账号仍需单独确认是否启用。</div>
+</article>
+
+<article class="module" id="sys" data-search><h3>系统 <span>7 个入口</span></h3>
+<p id="why-sys" data-search><strong>部门管理回答“这家店由谁管”，主体管理回答“去哪个钉钉企业办事”，账号和角色管理回答“谁能看、谁能办”。</strong> 三者分开维护，避免改一次组织关系就把所有历史和权限一起改掉。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">业务页面</th><th scope="col">为什么要改</th><th scope="col">改动后的处理规则和结果</th></tr></thead>
+<tbody>
+<tr id="page-department" data-search><th scope="row"><a href="../oa.html#/system/department" target="_blank" rel="noopener">部门管理</a></th>
+<td data-label="为什么要改">集团有独立的组织架构。同一家门店可以换上级，部门负责人也可能同时管理多家店。</td>
+<td data-label="改动后的处理规则和结果">只调上级时保留员工任职。整店迁移时，员工先逐人调动，门店最后交接。保留历次上下级关系和生效时间。不能把部门调到自己的下级。有在用下级部门或直属在职员工时不能停用。</td>
+</tr>
+<tr id="page-upperLowerEnterprises" data-search><th scope="row"><a href="../oa.html#/system/upperLowerEnterprises" target="_blank" rel="noopener">主体管理</a><small>原名　上下级企业</small></th>
+<td data-label="为什么要改">各家钉钉企业独立授权，集团部门可以直接关联企业，也可以沿用上级关联。企业接入、换绑、解绑不等同于员工调动。</td>
+<td data-label="改动后的处理规则和结果">逐家核验通讯录、人事、考勤和审批权限，缺哪项就暂停哪项。更换关联前列出受影响部门，保留下级单独关联的企业。只同步部门不调动员工。确需随迁的，逐人办理，保留两边的历史资料。</td>
+</tr>
+<tr id="page-account" data-search><th scope="row"><a href="../oa.html#/system/account" target="_blank" rel="noopener">账号管理</a></th>
+<td data-label="为什么要改">一个员工只有一个主要集团账号，不能每加入一家钉钉企业就重新开户。</td>
+<td data-label="改动后的处理规则和结果">按员工档案找到已有账号。调动生效时更新可操作的部门。独立管理账号不产生员工档案。停用或删除账号不自动办理人事离职，离开一家企业也不自动停用集团账号。</td>
+</tr>
+<tr id="page-job" data-search><th scope="row"><a href="../oa.html#/system/job" target="_blank" rel="noopener">岗位管理</a></th>
+<td data-label="为什么要改">集团统一维护岗位和职级，不同地区可以为同一岗位制定不同工资标准。</td>
+<td data-label="改动后的处理规则和结果">按任职部门和生效日期查最近一级适用的完整标准。旧职级停用后历史仍可查。向各家企业同步时只发支持的岗位、职级和状态，不能把工资金额带过去。</td>
+</tr>
+<tr id="page-menu" data-search><th scope="row"><a href="../oa.html#/system/menu" target="_blank" rel="noopener">菜单管理</a></th>
+<td data-label="为什么要改">登录后不再按企业切换菜单。原有页面换了名称或分组，也不能让原本无权的人获得新权限。</td>
+<td data-label="改动后的处理规则和结果">保留原有页面授权关系。合同管理、批量移出、导出工资等权限分别确认。能打开列表不代表能查看所有详情或办理全部操作。</td>
+</tr>
+<tr id="page-role" data-search><th scope="row"><a href="../oa.html#/system/role" target="_blank" rel="noopener">角色管理</a></th>
+<td data-label="为什么要改">同一个角色可能需要管理多个区域的员工，但只允许查看其中一部分资料。</td>
+<td data-label="改动后的处理规则和结果">分别设置能办的操作、能看的部门和能看的资料。调动或停用角色后及时收回旧权限。详情、统计和导出与列表遵循同一授权范围。</td>
+</tr>
+<tr id="page-personalInformation" data-search><th scope="row"><a href="../oa.html#/system/personalInformation" target="_blank" rel="noopener">人员信息字段</a></th>
+<td data-label="为什么要改">员工的基本资料可以共用，签约公司、合同状态等资料则要看具体任职。只查当前档案可能误判历史月份的发薪资料。</td>
+<td data-label="改动后的处理规则和结果">沿用发薪必填设置。按对应任职检查应有资料，列出缺少的项目。付款前再核实当前收款资料。改必填设置不改过去封账时的资料记录。</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+</section>
+
+<section id="migration" class="major" data-search>
+<div class="kicker"><span>10</span>历史资料迁移</div>
+<h2>怎样把各家企业的旧资料合到同一份档案？</h2>
+<p id="r173" data-search><strong>合并后档案数量可能减少，员工过去的每一笔业务都要有去处。</strong> 例如一名员工原来有三份档案，合并成一份后，三份档案里的合同、打卡、工资和附件仍然都应查得到。已经离职、钉钉里查不到的人也要保留。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">迁移步骤</th><th scope="col">要做什么</th><th scope="col">怎样确认没有遗漏</th></tr></thead>
+<tbody>
+<tr id="r174" data-search><th scope="row">先把资料备齐</th>
+<td data-label="要做什么">按原企业列出可查年份、原员工名册、业务单据、工资发放和附件。优先保存即将停用或注销企业的资料，同时记录保存之后又发生了哪些变动。</td>
+<td data-label="怎样确认没有遗漏">逐家列出缺哪个月、哪类资料、由谁补。钉钉查不到的旧记录从原系统或备份补齐。确实没有找到的，标明缺失原因，不能写成零。</td>
+</tr>
+<tr id="r175" data-search><th scope="row">再确认哪些档案是同一个人</th>
+<td data-label="要做什么">先整理历次部门和门店关系，再按已核验证件、原员工编号及入离职记录核实员工。逐次区分集团离职、再次入职和内部调动。每个旧档号都能查到对应员工、当时的任职和钉钉成员身份。</td>
+<td data-label="怎样确认没有遗漏">原编号都能找到对应的新档案。同证多档、信息不全或任职时间冲突由人事逐一确认。不能拿最后一次打卡日期当作离职日。</td>
+</tr>
+<tr id="r176" data-search><th scope="row">把原业务放回当时的任职</th>
+<td data-label="要做什么">按实际发生时间整理排班、打卡、审批、合同、社保、工资、绩效、假期及附件。原来已经完成的结算和付款保留原金额和依据。</td>
+<td data-label="怎样确认没有遗漏">如果旧工资单只有当月总额，这个月又涉及两段任职，保留原单，列为待核实。不能把整笔平均分给两段，也不能因归属待查就删除原单。</td>
+</tr>
+<tr id="r177" data-search><th scope="row">新旧结果并排核对</th>
+<td data-label="要做什么">选取发生过竞拍的两家企业，完整试算一个月。按企业、门店、人员和月份比较人数、单据、计薪分钟、假期余额、应发、扣款和实发。</td>
+<td data-label="怎样确认没有遗漏">每条旧记录要么已找到对应档案，要么在待核实清单中。历史已发金额必须一致到分。影响身份、出勤或工资的差异未核清前，相关范围暂不上线。</td>
+</tr>
+<tr id="r178" data-search><th scope="row">分批启用新系统</th>
+<td data-label="要做什么">原系统停止新增相关记录，把最后发生的变动补齐。核对无误后逐家启用，旧系统保留查询。新旧两边可以同时算薪、核对差异，付款只能由一边办理。</td>
+<td data-label="怎样确认没有遗漏">出现故障先暂停对外办理和发放。已经在钉钉办过或已经付过款的，逐单核实后再决定如何恢复。不能恢复一份旧资料就把全部操作再办一遍。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r179" data-search>两个人同时办理，或者同一笔业务重复提交，怎么办？</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">办理事项</th><th scope="col">提交时核对什么</th><th scope="col">发现变化或重复时怎么办</th></tr></thead>
+<tbody>
+<tr id="r180" data-search><th scope="row">查人和查部门</th>
+<td data-label="提交时核对什么">经办人能否查看？要查的是哪一天？当时在哪家企业任职？</td>
+<td data-label="发现变化或重复时怎么办">无权查看时不透露其他区域资料。没有找到和找到多份档案要分别提示。查旧单据时显示当时的部门和岗位。</td>
+</tr>
+<tr id="r181" data-search><th scope="row">确认迁移</th>
+<td data-label="提交时核对什么">从预览到确认之间，原部门、目标部门、随迁名单和留任安排有没有变化？</td>
+<td data-label="发现变化或重复时怎么办">有变动先列清差异，确认后再继续。两人重复提交同一张申请，只保留一张迁移单和一份人员进度。</td>
+</tr>
+<tr id="r182" data-search><th scope="row">移出原企业</th>
+<td data-label="提交时核对什么">每个选中的员工是否已调入、完成交接且没有新增待办？</td>
+<td data-label="发现变化或重复时怎么办">已经完成的显示原办理结果，未办完的列明原因。部分员工失败的，只继续办理这些人。未选中的人不受影响。</td>
+</tr>
+<tr id="r183" data-search><th scope="row">核对考勤和工资</th>
+<td data-label="提交时核对什么">两位经办人使用的是不是同一份排班、打卡、审批和工资依据？</td>
+<td data-label="发现变化或重复时怎么办">核对过程中收到新卡或新审批时，提醒经办人看最新内容。前一人已经完成核对后，后一人不能用旧资料覆盖结果。</td>
+</tr>
+<tr id="r184" data-search><th scope="row">封账和登记付款</th>
+<td data-label="提交时核对什么">本次要发的是哪个月、哪类工资、哪家公司承担的哪一笔？员工确认以后金额是否又改过？</td>
+<td data-label="发现变化或重复时怎么办">金额变了先重新核对。同一笔款重复上传不累加。若同一付款凭据上的金额不一致，交财务查账，并显示累计已付和剩余金额。</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" id="r185" data-search><b>发生异常后怎样跟进</b>逐家企业查看上次同步成功时间、还缺哪几天的资料、哪些员工尚未确认身份或移出、哪些班次没核完、还有多少钱没对上。临近首班、迁移日和发薪日时，分别提醒企业管理员、人事、考勤或财务负责人。点开员工能看到具体原因和下一步。</div>
+</section>
+
+<section id="test" data-search>
+<div class="kicker"><span>11</span>验收与决策</div>
+<h2>怎样确认人员、工时和金额都对得上？</h2>
+<p id="r186" data-search>以下用例供研发和业务共同验收。有员工姓名的例子可在原型中对照。实际企业授权、多人同时操作、系统中断后的恢复以及付款对账，仍需在测试环境验证。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">验收场景</th><th scope="col">怎样验证</th><th scope="col">应该得到什么结果</th></tr></thead>
+<tbody>
+<tr id="r187" data-search data-alias="P1027 DT-OLD-1027"><th scope="row">离职、返聘、再调动</th>
+<td data-label="怎样验证">用林小满最早的钉钉成员编号查询，依次查看她在番禺店、半角天河店和贝颜天河店的经历。</td>
+<td data-label="应该得到什么结果">只有一份员工档案、两次入职、三段任职。出差不增加次数。第一次离职的通知即使晚到，也不能停用她现在的账号。</td>
+</tr>
+<tr id="r188" data-search><th scope="row">下级自己关联了另一家企业</th>
+<td data-label="怎样验证">在广州一区保留一个独立关联佳创的事业部。分别试办只改上级、解除关联、更换企业。</td>
+<td data-label="应该得到什么结果">只改上级不迁人。解除关联不删除记录。更换企业时，佳创的人员和目录保持不变。原企业后来发来的消息不会改掉新归属。</td>
+</tr>
+<tr id="r189" data-search><th scope="row">整店只办成一部分</th>
+<td data-label="怎样验证">按第六章依次模拟目标企业已有成员、员工晚确认、加入考勤组失败、重复提交和办理中途名单变化。</td>
+<td data-label="应该得到什么结果">已调入的人不重复办理，未调入的仍留在原企业。最后一人办完交接才能改门店上级。留任者和支援人员没被误移出。</td>
+</tr>
+<tr id="r190" data-search><th scope="row">原企业还有审批</th>
+<td data-label="怎样验证">分别模拟查询失败、只查到第一页、尚有审批、确认前又新增待办，以及原企业已先行移出。</td>
+<td data-label="应该得到什么结果">前四种都不能自动移出。最后一种先查实再补记结果，不能重复删除成员，也不能把员工改为集团离职。</td>
+</tr>
+<tr id="r191" data-search><th scope="row">跨企业打卡和补卡</th>
+<td data-label="怎样验证">按第七章七个例子核对，重复发送以前的审批结果，再试一次跨月补卡。</td>
+<td data-label="应该得到什么结果">陈芷晴当日一条结果。杨莹两个班共计薪 480 分钟。郑秋只通过补卡审批、未收到考勤结果时仍待核。已封账的原金额不变。</td>
+</tr>
+<tr id="r192" data-search data-alias="P1041"><th scope="row">支援结束</th>
+<td data-label="怎样验证">让华瑶到海珠店支援，分别模拟缺下班卡、连续支援、恢复期间系统中断和正式调店。</td>
+<td data-label="应该得到什么结果">缺卡不延长临时权限。连续支援在最后一次结束后恢复。中断后能继续办理。正式调店后，不能再调回原店考勤组。</td>
+</tr>
+<tr id="r193" data-search><th scope="row">月中调薪和退款</th>
+<td data-label="怎样验证">按第八章例子重算、重发并撤回底薪核对。再次核对后封账，重复导入同一张退款单。</td>
+<td data-label="应该得到什么结果">应发 8,238 元，与两个部门的承担金额相符。撤回后原签名不再生效。下月只冲回 50 元。底薪停发不改变绩效状态。</td>
+</tr>
+<tr id="r194" data-search><th scope="row">重复建档和越权查询</th>
+<td data-label="怎样验证">两名人事同时确认同一人的入职。另一个人使用相同手机号。区域人员尝试用历史成员编号导出其他区域工资。</td>
+<td data-label="应该得到什么结果">同一人只建一份档案。只有手机号相同的两个人不能自动合并。无权查看的明细、附件和合计都不能通过导出取得。</td>
+</tr>
+<tr id="r195" data-search><th scope="row">招聘和假期</th>
+<td data-label="怎样验证">同一候选人两次应聘，一次取消后恢复，月底到岗，次月满七天。调动后重复导入同一份发假名单。</td>
+<td data-label="应该得到什么结果">实际到岗只计一次，有效入职仍算在实际入职的月份。已封账的绩效只处理差额。假期余额继续保留，重复导入不增加第二份额度。</td>
+</tr>
+<tr id="r196" data-search><th scope="row">撤销授权和重复到账</th>
+<td data-label="怎样验证">撤回一家企业的钉钉授权，查询旧记录。再模拟同一笔付款重复通知，第二次通知金额与第一次不一致。</td>
+<td data-label="应该得到什么结果">其他企业继续同步，已保存的历史仍可查。缺失部分单独提示。付款不累加，金额不一致的交财务核实，旧试算不会产生新付款。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r197" data-search>原型能演示，但上线前还要补齐的四件事</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">业务环节</th><th scope="col">原型目前的做法</th><th scope="col">上线前必须解决的问题</th></tr></thead>
+<tbody>
+<tr id="r198" data-search><th scope="row">调动进度</th>
+<td data-label="原型目前的做法">原型里部分新办的调动刷新页面后会还原，也允许重复演示。</td>
+<td data-label="上线前必须解决的问题">关闭页面、换经办人或系统重启后，仍能接着办理。重复提交只显示原单进度。</td>
+</tr>
+<tr id="r199" data-search><th scope="row">考勤时长</th>
+<td data-label="原型目前的做法">每日汇总里的工作时长看首末打卡间隔，绩效判断出勤时用的是班内有效时间。</td>
+<td data-label="上线前必须解决的问题">两种时长分别说明。核准后再给工资使用。员工一天工作两个班，也只计一天出勤。</td>
+</tr>
+<tr id="r200" data-search><th scope="row">当日调动的业绩和补贴</th>
+<td data-label="原型目前的做法">原型对一些只有日期的记录暂按中午判断当时的部门。</td>
+<td data-label="上线前必须解决的问题">当天只有一段任职可以直接判断。当天换过企业的，要核实实际时间或指定归属。缺少依据先待核，不能默认算给新区。</td>
+</tr>
+<tr id="r201" data-search><th scope="row">调薪和发放</th>
+<td data-label="原型目前的做法">档案可能已保存新薪资，但审批还没确认。财务发放页面仍展示原来的发放记录。</td>
+<td data-label="上线前必须解决的问题">明确<a href="#D4">调薪生效条件</a>和<a href="#D6">新旧付款衔接规则</a>。未获批准的调整和已经付过的历史金额不能混进新的待付清单。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r202" data-search>开发定版前，需要业务负责人确认的七件事</h3>
+<div class="table"><table>
+<thead><tr><th scope="col">由谁确认</th><th scope="col">需要决定什么</th><th scope="col">建议怎样处理</th></tr></thead>
+<tbody>
+<tr id="D1" data-search><th scope="row">一　人力负责人</th>
+<td data-label="需要决定什么">一个人是否可以同时有两份正式计薪的主要任职？</td>
+<td data-label="建议怎样处理">建议同一时间只有一份主要任职。兼岗、管理多个部门和临时支援分别记录。确实存在两份正式任职时，先确定工时、社保和成本怎么分。</td>
+</tr>
+<tr id="D2" data-search><th scope="row">二　员工关系负责人</th>
+<td data-label="需要决定什么">离职日期是最后工作日，还是从这天起不再工作？整店是否必须同一时间调动？</td>
+<td data-label="建议怎样处理">建议沿用原型，离职日从零点起不再在职。员工逐人确认生效，最后办理整店交接。若业务要求统一按竞拍日核算，另行确认补差办法。</td>
+</tr>
+<tr id="D3" data-search><th scope="row">三　人事与钉钉管理员</th>
+<td data-label="需要决定什么">哪些企业需要员工确认加入？哪些能自动移出？谁负责接收原来的审批和资产？</td>
+<td data-label="建议怎样处理">逐家验证。默认由人事确认移出。只有权限、交接和查询结果全部符合约定，且事先授权的企业才允许自动移出。查不全时必须人工复核。</td>
+</tr>
+<tr id="D4" data-search><th scope="row">四　薪酬负责人</th>
+<td data-label="需要决定什么">月中调薪如何折算？跨班次的津贴、全勤奖按哪套规则算？调薪要先审批还是事后核对？</td>
+<td data-label="建议怎样处理">建议按当月自然时间折算固定工资，按上班时的标准算津贴，调薪批准后才影响正式工资。未确认的规则先用于试算。</td>
+</tr>
+<tr id="D5" data-search><th scope="row">五　考勤负责人</th>
+<td data-label="需要决定什么">假期由哪边扣减？返聘如何处理旧余额？没有行程的两张跨企业打卡能否直接计薪？</td>
+<td data-label="建议怎样处理">每种假期只指定一方扣减。返聘余额单独核实。打卡依据不全先核对，未验证支援调组的企业先由管理员安排。</td>
+</tr>
+<tr id="D6" data-search><th scope="row">六　财务负责人</th>
+<td data-label="需要决定什么">付款公司和账户如何确定？底薪不足以扣减时怎么办？原有发放台账怎样接到新的月结单？</td>
+<td data-label="建议怎样处理">建议按已核实的付款明细对账。历史已付不再发。付款方不明确、两边金额不同或出现负数时先暂停，由财务确认。</td>
+</tr>
+<tr id="D7" data-search><th scope="row">七　人力与绩效负责人</th>
+<td data-label="需要决定什么">实际转正以哪里为准？同一业绩能否同时领取多项奖励？跨月招聘和已离职人员补差如何发放？</td>
+<td data-label="建议怎样处理">转正以核实过的结果为准。默认不重复计提同一项业绩。不能确定原归属的先列出来核实，离职人员应补发的另列清单。</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+
+<section id="index" data-search>
+<div class="kicker"><span>12</span>实施顺序与索引</div>
+<h2>从一份档案查到一笔工资</h2>
+<div id="r203" data-search class="order"><div><b>01　先认人和门店</b><p>把原有资料对应到同一个人和实际门店，确认每段任职及当时的管理关系。</p></div><div><b>02　再办理调动</b><p>逐人确认新企业能上班、原企业交接完成，最后核对整店归属。</p></div><div><b>03　核对一天考勤</b><p>找齐两家企业的打卡与审批，按实际班次确认一天能计薪多久。</p></div><div><b>04　结清当月工资</b><p>汇总工资和绩效，核对各部门承担金额与实际到账金额。</p></div></div>
+<h3 id="r204" data-search>从一笔业务查到前后环节</h3>
+<p id="r205" data-search>遇到争议时，先找这笔业务最初的办理依据，再看它影响了哪些结果。点击下表的页面名即可打开原型。</p>
+<div class="table"><table>
+<thead><tr><th scope="col">要核实的问题</th><th scope="col">从哪些页面查起</th><th scope="col">重点核对什么</th></tr></thead>
+<tbody>
+<tr id="r206" data-search><th scope="row">为什么有人看不到这名员工？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/system/account" target="_blank" rel="noopener">账号管理</a>、<a href="../oa.html#/system/role" target="_blank" rel="noopener">角色管理</a></td>
+<td data-label="重点核对什么">先查经办人能查看的部门和资料，再看员工当时在哪任职。不要为了解决一次查不到的问题，开放全集团权限。</td>
+</tr>
+<tr id="r207" data-search><th scope="row">门店究竟归谁管理？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/system/department" target="_blank" rel="noopener">部门管理</a>、<a href="../oa.html#/system/upperLowerEnterprises" target="_blank" rel="noopener">主体管理</a></td>
+<td data-label="重点核对什么">先核实门店上级何时改变，再查对应的钉钉企业。两种变动可能不是同一天发生。</td>
+</tr>
+<tr id="r208" data-search><th scope="row">员工从何时开始在新区工作？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/staffRelations/transferRecord" target="_blank" rel="noopener">调动管理</a>、<a href="../oa.html#/staff/staffProfiles" target="_blank" rel="noopener">员工档案</a></td>
+<td data-label="重点核对什么">查看个人实际生效时间，再核对新旧任职。整店交接时间和原企业移出时间都不能代替它。</td>
+</tr>
+<tr id="r209" data-search><th scope="row">为什么两张卡只算一次出勤？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/attendance/originalPunch" target="_blank" rel="noopener">原始打卡</a>、<a href="../oa.html#/attendance/attendanceApproval" target="_blank" rel="noopener">假勤审批</a>、<a href="../oa.html#/attendance/attendanceSummary" target="_blank" rel="noopener">每日考勤汇总</a></td>
+<td data-label="重点核对什么">先核实同一个人、同一个班和出差依据，再看汇总采用了哪两张卡、核准了多少分钟。</td>
+</tr>
+<tr id="r210" data-search><th scope="row">这次加入钉钉是否算一次招聘？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/recruitment/recruitmentDetails" target="_blank" rel="noopener">应聘管理</a>、<a href="../oa.html#/staffRelations/onboardingManagement" target="_blank" rel="noopener">入职管理</a>、<a href="../oa.html#/recruitment/recruitmentReport" target="_blank" rel="noopener">招聘报表</a></td>
+<td data-label="重点核对什么">查看是否有对应的应聘和实际入职。仅因门店竞拍加入新企业，招聘报表不增加入职人数。</td>
+</tr>
+<tr id="r211" data-search><th scope="row">工资是否算对、发对？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/salary/accounting" target="_blank" rel="noopener">薪酬核算</a>、<a href="../oa.html#/salary/salaryVerification" target="_blank" rel="noopener">工资核对</a>、<a href="../oa.html#/finance/baseSalaryCheck" target="_blank" rel="noopener">底薪发放</a></td>
+<td data-label="重点核对什么">逐段看标准和计薪时间，再核对员工签收金额、各公司应付金额和实际到账情况。</td>
+</tr>
+<tr id="r212" data-search><th scope="row">为什么退款只扣了一部分提成？</th>
+<td data-label="从哪些页面查起"><a href="../oa.html#/salaryCustomCount/dataOrigin" target="_blank" rel="noopener">数据源</a>、<a href="../oa.html#/salaryCustomCount/statementData" target="_blank" rel="noopener">报表数据</a>、<a href="../oa.html#/salaryCustomCount/performanceSheet" target="_blank" rel="noopener">绩效单</a></td>
+<td data-label="重点核对什么">找到原销售和服务记录，核对各自归属及退款金额。已经履约的服务不能随着销售退款一起扣回。</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="r213" data-search>最后回到天河店，看这次交接是否完成</h3>
+<p id="r214" data-search><strong>查人，能在一份档案里看到每次入职和每段任职。查店，能说明门店和员工各自从什么时候开始归新区。查工资，能从到账金额追到每个班次、每笔业绩和采用的标准。</strong> 再收到一次相同的入职通知、打卡或付款记录，员工人数、计薪时间和已发金额都不会增加。</p>
+<div id="r215" data-search class="endnote">对照范围　<a target="_blank" rel="noopener" href="https://github.com/qiuhuandeng/weidong/tree/5f4468d9c450d8830b0921aeb7a3888f2e389895/oa/">12 月 23 日上线版</a>　／　<a target="_blank" rel="noopener" href="https://github.com/qiuhuandeng/weidong/tree/06f3b398b75247cbd13e937c66754f9e055f34fc/oa/">12 月 30 日原型</a>　／　<a target="_blank" rel="noopener" href="https://github.com/qiuhuandeng/weidong/compare/5f4468d...06f3b39">两版改动对照</a>　／　<a href="#ding">钉钉官方说明</a></div>
+</section>
+</main>
+</div>
+<dialog id="search" aria-label="搜索文档">
+<form id="query"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><input id="term" type="search" placeholder="搜索页面、员工或业务规则" aria-label="搜索页面、员工或业务规则" autocomplete="off"><button type="button" id="close">关闭</button></form>
+<div id="hint" aria-live="polite"></div>
+<div id="results"></div>
+</dialog>
+<script>
+'use strict';
+document.documentElement.classList.add('js');
+const one = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
+const menu = one('#menu'), nav = one('nav'), subs = one('#subs'), dlg = one('#search'), term = one('#term');
+const anchors = all('nav a'), sections = anchors.map(a => document.querySelector(a.hash));
+const mobile = window.matchMedia('(max-width: 940px)');
+function showMenu(open) {
+  document.body.classList.toggle('menu',open);
+  menu.setAttribute('aria-expanded', String(open));
+  if (open) {
+    subs.hidden=false;
+    const active=nav.querySelector('[aria-current]');
+    if (active) active.scrollIntoView({block:'nearest'});
+  }
+}
+menu.onclick = () => showMenu(!document.body.classList.contains('menu'));
+one('#shade').onclick=()=>showMenu(false);
+nav.addEventListener('click',e=>{ if(e.target.closest('a')) showMenu(false); });
+one('#print').onclick=()=>window.print();
+let activeIndex=-1, deferred=false;
+function track() {
+  deferred=false;
+  const doc=document.documentElement;
+  const max=Math.max(1,doc.scrollHeight-innerHeight);
+  one('#read').style.width=Math.min(100,100*scrollY/max)+'%';
+  let i=sections.findLastIndex(el=>el.getBoundingClientRect().top<=Math.min(165,innerHeight*.3));
+  if (scrollY>=max-2) i=sections.length-1;
+  if(i<0)i=0;
+  if(activeIndex===i)return;
+  activeIndex=i;
+  anchors.forEach((a,j)=>j===i?a.setAttribute('aria-current','location'):a.removeAttribute('aria-current'));
+  if(!mobile.matches){
+    subs.hidden=!(sections[i].id==='pages'||sections[i].classList.contains('module'));
+    const a=anchors[i], side=one('#nav'), y=a.getBoundingClientRect().top, start=side.getBoundingClientRect().top;
+    if(y<start+24||y>innerHeight-54)side.scrollTop+=y-(innerHeight+start)*.5;
+  }
+}
+addEventListener('scroll',()=>{if(!deferred){deferred=true;requestAnimationFrame(track)}},{passive:true});
+addEventListener('resize',()=>{activeIndex=-1;track()});
+mobile.addEventListener('change',()=>{showMenu(false);activeIndex=-1;track()});
+addEventListener('load',()=>{activeIndex=-1;track()});
+track();
+const steps=all('.demo-controls button'),frames=all('.frame');
+function changeStep(index){
+  frames.forEach((f,j)=>{f.hidden=j!==index;steps[j].setAttribute('aria-pressed',String(index===j))});
+}
+steps.forEach((b,i)=>b.onclick=()=>changeStep(i));
+changeStep(0);
+function reveal(){
+  const f=document.getElementById(location.hash.slice(1));
+  if(f&&frames.includes(f)){changeStep(frames.indexOf(f)); f.scrollIntoView();}
+}
+addEventListener('hashchange',reveal);
+reveal();
+const clean=s=>s.replace(/\s+/g,' ').trim();
+const index=all('main [data-search]').map(el=>({
+  id:el.id,
+  title:el.closest('article,section').querySelector('h2,h3').textContent.trim()+(el.matches('tr')?'　/　'+el.querySelector('th').textContent.trim():''),
+  aliases:(el.dataset.alias||'').toLowerCase(),
+  body:clean(el.matches('section')?el.querySelector('.kicker').textContent+' '+el.querySelector('h2').textContent:el.matches('article')?el.querySelector('h3').textContent:el.textContent)
+}));
+function searchNow(){
+  const q=term.value.trim().toLowerCase(),words=q.split(/\s+/).filter(Boolean);
+  const box=one('#results');box.replaceChildren();
+  const found=q ? index.filter(x=>words.every(w=>x.body.toLowerCase().includes(w)||x.aliases.includes(w)))
+    .sort((a,b)=>Number(b.body.toLowerCase().startsWith(q))-Number(a.body.toLowerCase().startsWith(q))) :
+    index.filter(x=>['scope','ding','move','time','money','pages','migration','test'].includes(x.id));
+  one('#hint').textContent=q?('找到 '+found.length+' 处'+(found.length>80?'，显示前 80 处，请增加关键词':'')+(found.length?'':'，可换用菜单名称或员工姓名')):'常用章节 · 可用空格组合关键词';
+  for(const x of found.slice(0,80)){
+    const link=document.createElement('a'), title=document.createElement('b'), snippet=document.createElement('span');
+    link.href='#'+x.id;title.textContent=x.title;
+    if(q){
+      const start=Math.max(0,x.body.toLowerCase().indexOf(words[0])), end=x.body.toLowerCase().includes(words[0])?start+words[0].length:start,mark=document.createElement('mark');
+      mark.textContent=x.body.slice(start,end);
+      snippet.append((start>34?'…':'')+x.body.slice(Math.max(0,start-34),start),mark,x.body.slice(end,end+83)+(x.body.length>end+83?'…':''));
+    }
+    link.append(title,snippet);
+    link.onclick=e=>{
+      e.preventDefault();dlg.close();
+      const target=document.getElementById(x.id);
+      if(frames.includes(target))changeStep(frames.indexOf(target));
+      if(location.hash===link.hash)target.scrollIntoView();
+      else location.hash=x.id;
+    };
+    box.append(link);
+  }
+  box.scrollTop=0;
+}
+function openSearch(){showMenu(false);dlg.showModal();term.focus();term.select();searchNow()}
+one('#find').onclick=openSearch;
+one('#close').onclick=()=>dlg.close();
+dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+term.oninput=searchNow;
+one('#query').onsubmit=e=>{e.preventDefault();one('#results a')?.click()};
+one('kbd').textContent=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K';
+addEventListener('keydown',e=>{
+  if(e.key==='Escape')showMenu(false);
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch()}
+});
+</script>
+</body>
+</html>
