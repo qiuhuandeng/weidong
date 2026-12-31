@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>系统架构总览 - AI销售客服</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .scroll-thin::-webkit-scrollbar { width: 6px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+  /* 层级卡片 */
+  .layer-card { position: relative; }
+  .layer-card::after {
+    content: ''; position: absolute; left: 50%; bottom: -24px;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+    border-top: 12px solid #cbd5e1;
+  }
+  .layer-card:last-child::after { display: none; }
+
+  /* 知识库卡片 hover */
+  .kb-card { transition: all 0.2s; cursor: pointer; }
+  .kb-card:hover { transform: translateY(-3px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+
+  /* 虚线连线 */
+  .dashed-line {
+    background-image: linear-gradient(to right, #cbd5e1 50%, transparent 50%);
+    background-size: 10px 2px; background-repeat: repeat-x;
+    background-position: center;
+    height: 2px;
+  }
+
+  /* 数据流动画 */
+  @keyframes flow {
+    0% { transform: translateX(-100%); opacity: 0; }
+    50% { opacity: 1; }
+    100% { transform: translateX(100%); opacity: 0; }
+  }
+  .flow-dot {
+    position: absolute; width: 8px; height: 8px;
+    background: #3b82f6; border-radius: 50%;
+    animation: flow 2s infinite linear;
+  }
+</style>
+</head>
+<body class="bg-slate-50">
+<div class="flex min-h-screen">
+
+  <!-- 主区 -->
+  <div class="flex-1 flex flex-col">
+    <header class="h-14 bg-white border-b border-slate-200 flex items-center px-6">
+      <div class="flex items-center gap-2 text-sm text-slate-500">
+        <a href="index.html" class="hover:text-blue-600">首页</a>
+        <i data-lucide="chevron-right" class="w-3 h-3"></i>
+        <span class="text-slate-800 font-medium">系统架构总览</span>
+      </div>
+      <div class="ml-auto flex gap-2">
+        <button onclick="toggleScene()" id="sceneBtn" class="px-3 py-1.5 text-sm bg-blue-600 text-white rounded flex items-center gap-1.5">
+          <i data-lucide="play" class="w-3.5 h-3.5"></i>演示：沉默客户唤醒数据流
+        </button>
+      </div>
+    </header>
+
+    <div class="flex-1 overflow-auto scroll-thin p-6">
+      <div class="max-w-7xl mx-auto">
+
+        <!-- 顶部说明 -->
+        <div class="mb-6 bg-gradient-to-r from-blue-50 to-violet-50 border border-blue-200 rounded-xl p-5">
+          <div class="flex items-start gap-3">
+            <i data-lucide="info" class="w-5 h-5 text-blue-600 mt-0.5"></i>
+            <div>
+              <div class="font-semibold text-slate-800 mb-1">AI 销售系统五层架构</div>
+              <div class="text-sm text-slate-600">
+                整个 AI 销售系统由五层架构组成，自上而下依次为：<span class="font-medium">触发层 → 知识调用层 → 生成层 → 输出层 → 反馈层</span>。
+                五大知识库在"知识调用层"协同工作，每次 AI 回复都是一次完整的跨层调用。点击右上角"演示"按钮查看一次沉默唤醒的完整数据流。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 架构主图 -->
+        <div class="space-y-8">
+
+          <!-- 第一层：触发层 -->
+          <div class="layer-card bg-white rounded-xl border-2 border-blue-200 p-5 relative" id="layer1">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center text-white font-bold">1</div>
+              <div class="flex-1">
+                <div class="font-semibold text-slate-800">触发层 · 场景识别与策略决策</div>
+                <div class="text-xs text-slate-500">监听 · 分类 · 决策</div>
+              </div>
+              <span class="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded">规则引擎驱动 · 不调用大模型</span>
+            </div>
+            <div class="grid grid-cols-3 gap-4">
+              <div class="bg-blue-50 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="radar" class="w-4 h-4 text-blue-600"></i>
+                  <span class="font-medium text-sm text-slate-800">对话状态监听器</span>
+                </div>
+                <div class="text-xs text-slate-600">每 5 分钟扫描所有对话，监控：最后回复时间、销售阶段、意向分变化</div>
+              </div>
+              <div class="bg-blue-50 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="tag" class="w-4 h-4 text-blue-600"></i>
+                  <span class="font-medium text-sm text-slate-800">沉默分类识别</span>
+                </div>
+                <div class="text-xs text-slate-600">自动判断：沉默阶段（开场/种草/报价/临门）× 时长 × 原因</div>
+              </div>
+              <div class="bg-blue-50 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="git-branch" class="w-4 h-4 text-blue-600"></i>
+                  <span class="font-medium text-sm text-slate-800">唤醒策略决策器</span>
+                </div>
+                <div class="text-xs text-slate-600">查询策略库决定：话术类型 + 发送形式 + 是否转人工</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第二层：知识调用层 -->
+          <div class="layer-card bg-white rounded-xl border-2 border-emerald-200 p-5 relative" id="layer2">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center text-white font-bold">2</div>
+              <div class="flex-1">
+                <div class="font-semibold text-slate-800">知识调用层 · 五大知识库协同供给</div>
+                <div class="text-xs text-slate-500">这是整个系统的核心，由知识路由器统一调度</div>
+              </div>
+              <span class="text-xs px-2 py-1 bg-emerald-100 text-emerald-700 rounded">按需调用 · 不是全部调用</span>
+            </div>
+
+            <!-- 动态数据源 -->
+            <div class="mb-4">
+              <div class="text-xs text-slate-500 mb-2 font-medium">动态数据源（每次都要调用）</div>
+              <div class="grid grid-cols-3 gap-3">
+                <div class="bg-amber-50 border border-amber-200 rounded p-3">
+                  <div class="flex items-center gap-1.5 mb-1"><i data-lucide="user" class="w-3.5 h-3.5 text-amber-700"></i><span class="text-sm font-medium text-slate-800">客户画像</span></div>
+                  <div class="text-xs text-slate-600">这个客户是谁（标签+历史行为）</div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded p-3">
+                  <div class="flex items-center gap-1.5 mb-1"><i data-lucide="history" class="w-3.5 h-3.5 text-amber-700"></i><span class="text-sm font-medium text-slate-800">对话历史记忆</span></div>
+                  <div class="text-xs text-slate-600">之前聊过什么（话题延续依据）</div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded p-3">
+                  <div class="flex items-center gap-1.5 mb-1"><i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-700"></i><span class="text-sm font-medium text-slate-800">当前卡点标签</span></div>
+                  <div class="text-xs text-slate-600">卡在哪里（决定调用什么话术）</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 知识路由器 -->
+            <div class="bg-gradient-to-r from-emerald-100 to-blue-100 rounded-lg p-3 mb-4 flex items-center justify-center gap-2">
+              <i data-lucide="router" class="w-5 h-5 text-emerald-700"></i>
+              <span class="font-medium text-slate-800">知识路由器（Knowledge Router）</span>
+              <span class="text-xs text-slate-500">· 根据场景决定调用哪些知识库的哪些字段</span>
+            </div>
+
+            <!-- 五大知识库 -->
+            <div class="grid grid-cols-5 gap-3">
+              <div class="kb-card bg-white border-2 border-slate-200 rounded-lg p-3">
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="w-5 h-5 bg-blue-500 text-white text-xs rounded flex items-center justify-center">1</span>
+                  <span class="text-xs font-medium text-slate-800">项目知识库</span>
+                </div>
+                <div class="text-xs text-slate-600 mb-2">产品侧事实</div>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-2">
+                  项目卡片 · 卖点 · 禁忌 · 价格体系
+                </div>
+                <div class="text-xs text-blue-600 mt-2">调用方式：字段提取</div>
+              </div>
+
+              <div class="kb-card bg-white border-2 border-slate-200 rounded-lg p-3">
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="w-5 h-5 bg-violet-500 text-white text-xs rounded flex items-center justify-center">2</span>
+                  <span class="text-xs font-medium text-slate-800">顾虑应对库</span>
+                </div>
+                <div class="text-xs text-slate-600 mb-2">话术矩阵</div>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-2">
+                  卡点 × 画像 × 阶段的三维话术
+                </div>
+                <div class="text-xs text-violet-600 mt-2">调用方式：模板匹配</div>
+              </div>
+
+              <div class="kb-card bg-white border-2 border-slate-200 rounded-lg p-3">
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="w-5 h-5 bg-pink-500 text-white text-xs rounded flex items-center justify-center">3</span>
+                  <span class="text-xs font-medium text-slate-800">客户案例库</span>
+                </div>
+                <div class="text-xs text-slate-600 mb-2">真实效果背书</div>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-2">
+                  对比图 · 反馈文案 · 多维标签
+                </div>
+                <div class="text-xs text-pink-600 mt-2">调用方式：标签匹配</div>
+              </div>
+
+              <div class="kb-card bg-white border-2 border-slate-200 rounded-lg p-3">
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="w-5 h-5 bg-orange-500 text-white text-xs rounded flex items-center justify-center">4</span>
+                  <span class="text-xs font-medium text-slate-800">流程规则库</span>
+                </div>
+                <div class="text-xs text-slate-600 mb-2">业务硬信息</div>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-2">
+                  价格 · 门店 · 流程 · 禁用词
+                </div>
+                <div class="text-xs text-orange-600 mt-2">调用方式：精确查询</div>
+              </div>
+
+              <div class="kb-card bg-white border-2 border-slate-200 rounded-lg p-3">
+                <div class="flex items-center gap-1 mb-2">
+                  <span class="w-5 h-5 bg-emerald-500 text-white text-xs rounded flex items-center justify-center">5</span>
+                  <span class="text-xs font-medium text-slate-800">优秀对话库</span>
+                </div>
+                <div class="text-xs text-slate-600 mb-2">风格示范</div>
+                <div class="text-xs text-slate-500 border-t border-slate-100 pt-2">
+                  真人销售对话片段 · 带场景标签
+                </div>
+                <div class="text-xs text-emerald-600 mt-2">调用方式：few-shot注入</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第三层：生成层 -->
+          <div class="layer-card bg-white rounded-xl border-2 border-violet-200 p-5 relative" id="layer3">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 bg-violet-500 rounded-lg flex items-center justify-center text-white font-bold">3</div>
+              <div class="flex-1">
+                <div class="font-semibold text-slate-800">生成层 · Prompt 组装与大模型调用</div>
+                <div class="text-xs text-slate-500">所有知识临时打包 → 大模型看着示例生成 → 风控过滤</div>
+              </div>
+              <span class="text-xs px-2 py-1 bg-violet-100 text-violet-700 rounded">大模型 API 调用</span>
+            </div>
+
+            <div class="grid grid-cols-5 gap-4">
+              <!-- Prompt 组装器 -->
+              <div class="col-span-3 bg-violet-50 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-3">
+                  <i data-lucide="layers" class="w-4 h-4 text-violet-600"></i>
+                  <span class="font-medium text-sm text-slate-800">Prompt 组装器</span>
+                </div>
+                <div class="bg-white rounded p-3 text-xs text-slate-700 space-y-1 font-mono border border-violet-100">
+                  <div><span class="text-slate-400">#</span> <span class="text-violet-600">角色设定</span>：你是美容顾问小雅...</div>
+                  <div><span class="text-slate-400">#</span> <span class="text-blue-600">基础事实</span>：水光针单次980... <span class="text-slate-400">← 第1类</span></div>
+                  <div><span class="text-slate-400">#</span> <span class="text-amber-600">客户画像</span>：价格敏感型/35岁 <span class="text-slate-400">← 画像中心</span></div>
+                  <div><span class="text-slate-400">#</span> <span class="text-amber-600">对话历史</span>：最后聊到恢复期就断了</div>
+                  <div><span class="text-slate-400">#</span> <span class="text-pink-600">本次任务</span>：第1次唤醒·关怀型话术</div>
+                  <div><span class="text-slate-400">#</span> <span class="text-violet-600">话术模板</span>：轻关怀+延续话题 <span class="text-slate-400">← 第2类</span></div>
+                  <div><span class="text-slate-400">#</span> <span class="text-pink-600">附加素材</span>：可推送恢复期对比图 <span class="text-slate-400">← 第3类</span></div>
+                  <div><span class="text-slate-400">#</span> <span class="text-orange-600">风控约束</span>：禁用"保证""同行名" <span class="text-slate-400">← 第4类</span></div>
+                  <div><span class="text-slate-400">#</span> <span class="text-emerald-600">风格示例</span>：</div>
+                  <div class="pl-3"><span class="text-slate-400">示例1</span>：真实销售的关怀唤醒... <span class="text-slate-400">← 第5类</span></div>
+                  <div class="pl-3"><span class="text-slate-400">示例2</span>：另一条成交案例... <span class="text-slate-400">← 第5类</span></div>
+                </div>
+              </div>
+
+              <!-- 大模型 -->
+              <div class="col-span-1 bg-violet-100 rounded-lg p-4 flex flex-col items-center justify-center text-center">
+                <i data-lucide="brain-circuit" class="w-10 h-10 text-violet-700 mb-2"></i>
+                <div class="font-medium text-sm text-slate-800 mb-1">大模型</div>
+                <div class="text-xs text-slate-600">通用 LLM API</div>
+                <div class="text-xs text-violet-600 mt-2">看示例·生成·遗忘</div>
+              </div>
+
+              <!-- 风控过滤 -->
+              <div class="col-span-1 bg-red-50 rounded-lg p-4 flex flex-col items-center justify-center text-center">
+                <i data-lucide="shield-check" class="w-10 h-10 text-red-600 mb-2"></i>
+                <div class="font-medium text-sm text-slate-800 mb-1">风控过滤</div>
+                <div class="text-xs text-slate-600">禁用词 · 脱敏 · 承诺拦截</div>
+                <div class="text-xs text-red-600 mt-2">合规最后防线</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第四层：输出层 -->
+          <div class="layer-card bg-white rounded-xl border-2 border-pink-200 p-5 relative" id="layer4">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 bg-pink-500 rounded-lg flex items-center justify-center text-white font-bold">4</div>
+              <div class="flex-1">
+                <div class="font-semibold text-slate-800">输出层 · 发送决策与人机协同</div>
+                <div class="text-xs text-slate-500">根据风险等级和客户价值决定发送路径</div>
+              </div>
+              <span class="text-xs px-2 py-1 bg-pink-100 text-pink-700 rounded">拟人化节奏控制</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4 mb-4">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="send" class="w-4 h-4 text-emerald-700"></i>
+                  <span class="font-medium text-sm text-slate-800">AI 直接发送</span>
+                </div>
+                <div class="text-xs text-slate-600">低风险场景（关怀型唤醒等）</div>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="user-check" class="w-4 h-4 text-amber-700"></i>
+                  <span class="font-medium text-sm text-slate-800">推销售确认</span>
+                </div>
+                <div class="text-xs text-slate-600">关键节点（首次提预约金等）</div>
+              </div>
+              <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <i data-lucide="hand" class="w-4 h-4 text-red-700"></i>
+                  <span class="font-medium text-sm text-slate-800">转人工接管</span>
+                </div>
+                <div class="text-xs text-slate-600">高价值客户 / AI 推进失败</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-100 rounded-lg p-3 flex items-center gap-2 text-sm">
+              <i data-lucide="message-circle" class="w-4 h-4 text-slate-600"></i>
+              <span class="text-slate-700 font-medium">拟人化节奏控制：</span>
+              <span class="text-xs text-slate-600">长消息拆分 · 打字延迟（1-8秒） · emoji注入 · 偶发不完美表达</span>
+            </div>
+          </div>
+
+          <!-- 第五层：反馈层 -->
+          <div class="layer-card bg-white rounded-xl border-2 border-cyan-200 p-5 relative" id="layer5">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-10 h-10 bg-cyan-500 rounded-lg flex items-center justify-center text-white font-bold">5</div>
+              <div class="flex-1">
+                <div class="font-semibold text-slate-800">反馈层 · 效果追踪与数据回流</div>
+                <div class="text-xs text-slate-500">形成闭环，让系统越用越聪明</div>
+              </div>
+              <span class="text-xs px-2 py-1 bg-cyan-100 text-cyan-700 rounded">数据飞轮</span>
+            </div>
+
+            <div class="grid grid-cols-4 gap-3">
+              <div class="bg-cyan-50 rounded-lg p-3">
+                <div class="flex items-center gap-1.5 mb-1"><i data-lucide="user-plus" class="w-3.5 h-3.5 text-cyan-700"></i><span class="text-sm font-medium text-slate-800">画像更新</span></div>
+                <div class="text-xs text-slate-600">客户反应 → 新标签入库</div>
+              </div>
+              <div class="bg-cyan-50 rounded-lg p-3">
+                <div class="flex items-center gap-1.5 mb-1"><i data-lucide="repeat" class="w-3.5 h-3.5 text-cyan-700"></i><span class="text-sm font-medium text-slate-800">状态流转</span></div>
+                <div class="text-xs text-slate-600">解除沉默 / 调度下次唤醒</div>
+              </div>
+              <div class="bg-cyan-50 rounded-lg p-3">
+                <div class="flex items-center gap-1.5 mb-1"><i data-lucide="trending-up" class="w-3.5 h-3.5 text-cyan-700"></i><span class="text-sm font-medium text-slate-800">效果分析</span></div>
+                <div class="text-xs text-slate-600">话术A/B → 策略优化</div>
+              </div>
+              <div class="bg-emerald-50 border border-emerald-300 rounded-lg p-3">
+                <div class="flex items-center gap-1.5 mb-1"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-700"></i><span class="text-sm font-medium text-slate-800">优秀对话回流 ⭐</span></div>
+                <div class="text-xs text-slate-600">成交对话 → 第5类库（飞轮核心）</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 演示浮层 -->
+        <div id="scenePanel" class="hidden mt-8 bg-gradient-to-br from-blue-600 to-violet-600 text-white rounded-xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <i data-lucide="play-circle" class="w-5 h-5"></i>
+              <h3 class="font-semibold">沉默客户唤醒 · 完整数据流演示</h3>
+            </div>
+            <button onclick="toggleScene()" class="text-sm opacity-80 hover:opacity-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="space-y-3 text-sm">
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">🎬 场景</div>
+              <div class="opacity-90">美容客户陈**，昨天聊到水光针恢复期后沉默 24 小时。意向分 72，画像："价格敏感型 + 职场妈妈 + 35岁"。</div>
+            </div>
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">① 触发层</div>
+              <div class="opacity-90">监听器扫描到该对话沉默 24h → 分类为"种草中沉默·信任未建立" → 决策：第1次唤醒·关怀型·发文字</div>
+            </div>
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">② 知识调用层</div>
+              <div class="opacity-90">路由器调出：第1类"水光针恢复期字段" + 第2类"关怀型唤醒话术框架" + 第3类"同类客户恢复期对比图" + 第4类"禁用词清单" + 第5类"2段真人关怀唤醒示例" + 客户画像 + 最后3轮对话</div>
+            </div>
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">③ 生成层</div>
+              <div class="opacity-90">组装成完整 Prompt → 大模型生成 → 风控过滤（无违规）</div>
+            </div>
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">④ 输出层</div>
+              <div class="opacity-90">生成 2 条消息（AI 判断为低风险，直接发送）：<br>
+              <span class="pl-2 opacity-80">· "姐～昨天聊到水光针的恢复期就没下文啦 😊 是不是忙去了呀"</span><br>
+              <span class="pl-2 opacity-80">· "不急哈，刚好今天有位客户拍了她做完 6 小时的恢复照，发您看看就知道啦～📸"</span>
+              </div>
+            </div>
+            <div class="bg-white/10 rounded p-3">
+              <div class="font-medium mb-1">⑤ 反馈层</div>
+              <div class="opacity-90">客户回复"哈哈好啊发我看看" → 解除沉默 + 意向分 +3 + 更新画像"关注恢复期" + 本次唤醒话术回流到第5类库（标记为"关怀型唤醒·回复成功"）</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 关键原则 -->
+        <div class="mt-8 grid grid-cols-3 gap-4">
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i>
+              <span class="font-medium text-slate-800">关键原则 1</span>
+            </div>
+            <div class="text-sm text-slate-600">大模型<span class="font-medium">不记住</span>任何知识，每次都是"临时看示例→生成→遗忘"。所以知识库可以快速迭代，改完立即生效。</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i>
+              <span class="font-medium text-slate-800">关键原则 2</span>
+            </div>
+            <div class="text-sm text-slate-600">五大知识库<span class="font-medium">按需调用</span>，不是每次全部调用。知识路由器的智能度直接决定系统效果。</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-4">
+            <div class="flex items-center gap-2 mb-2">
+              <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i>
+              <span class="font-medium text-slate-800">关键原则 3</span>
+            </div>
+            <div class="text-sm text-slate-600">优秀对话回流形成<span class="font-medium">数据飞轮</span>。3 个月内第 5 类库从 50 条涨到 500 条，拟人度指数级提升。</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let sceneVisible = false;
+function toggleScene(){
+  sceneVisible = !sceneVisible;
+  const panel = document.getElementById('scenePanel');
+  const btn = document.getElementById('sceneBtn');
+  if(sceneVisible){
+    panel.classList.remove('hidden');
+    panel.scrollIntoView({behavior:'smooth', block:'start'});
+    btn.innerHTML = '<i data-lucide="x" class="w-3.5 h-3.5"></i>关闭演示';
+  } else {
+    panel.classList.add('hidden');
+    btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i>演示：沉默客户唤醒数据流';
+  }
+  lucide.createIcons();
+}
+lucide.createIcons();
+</script>
+</body>
+</html>
